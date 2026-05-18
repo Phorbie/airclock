@@ -10,3 +10,9 @@ dist/
 
 # Local-only Claude IDE state (per-user, not shared)
 .claude/settings.local.json
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example
