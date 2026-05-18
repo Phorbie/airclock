@@ -1,0 +1,17 @@
+{
+  "name": "air-clock",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "A highly customizable, URL-configurable clock for any screen.",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "devDependencies": {
+    "astro": "^4.16.0"
+  }
+}

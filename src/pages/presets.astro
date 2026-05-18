@@ -1,0 +1,139 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/global.css';
+
+const presets = [
+  {
+    title: 'Minimal — just the time',
+    href: '/?s=0&d=0',
+    desc: 'A single big HH:MM in the local timezone. No date, no seconds. Great for an always-on display you glance at.',
+  },
+  {
+    title: 'Bedside',
+    href: '/?t=dark&s=0&k=1',
+    desc: 'Dark, no seconds, kiosk mode. Tap once to enter fullscreen and keep the screen awake.',
+  },
+  {
+    title: 'World clocks — NYC / London / Tokyo',
+    href: '/?z=nyc,london,tokyo&s=0',
+    desc: 'Three timezones side-by-side. City shortcuts beat typing IANA names.',
+  },
+  {
+    title: 'Local weather, mono font',
+    href: '/?f=mono&w=1&u=f',
+    desc: 'JetBrains Mono face, current weather for wherever you are (browser will ask for location). No API key.',
+  },
+  {
+    title: 'Light theme, serif',
+    href: '/?t=light&f=serif&s=0',
+    desc: 'EB Garamond on a paper-white background. Bookish and quiet.',
+  },
+  {
+    title: 'Custom colors with blink',
+    href: '/?fg=ffd700&bg=1a0033&f=display&b=1',
+    desc: 'Override fg/bg directly via hex (no #). Blink is opt-in via `b=1`.',
+  },
+  {
+    title: 'Analog face',
+    href: '/?fc=analog&as=1',
+    desc: 'SVG dial with hour/minute/second hands. Hands stay synced to the OS clock; the second hand uses the accent color.',
+  },
+  {
+    title: 'Analog sweep, numerals, arrows',
+    href: '/?fc=analog&as=1&sa=sweep&an=1&aa=1',
+    desc: 'Watch-style analog: smooth-sweeping second hand, 1–12 numerals around the dial, arrow-tipped hour and minute hands.',
+  },
+  {
+    title: 'Linear',
+    href: '/?fc=linear&as=1&sa=sweep',
+    desc: 'Three stacked horizontal tracks — hour, minute, second. Each track shows a filled bar from start to "now" with a dot indicator. Reads like an instrument panel.',
+  },
+  {
+    title: 'Analog world clocks',
+    href: '/?fc=analog&z=nyc,london,tokyo&ls=code',
+    desc: 'Three analog dials side by side, EST/GMT/JST labels above each.',
+  },
+];
+---
+<Base title="Air Clock — presets" description="A few example Air Clock configurations.">
+  <main class="presets-page">
+    <h1>Air Clock</h1>
+    <p class="lede">
+      A clock you configure entirely through the URL. Build a link, paste it
+      into a kiosk browser, an always-on display, or just a tab you keep open.
+      Below are some starting points — click any preset to launch it.
+    </p>
+
+    <ul class="preset-list">
+      {presets.map(p => (
+        <li>
+          <a href={p.href}>{p.title}</a>
+          <span class="desc">{p.desc}</span>
+          <code style="color: var(--muted); font-size: 0.8rem;">{p.href}</code>
+        </li>
+      ))}
+    </ul>
+
+    <h2 style="margin-top: 3rem; font-weight: 500; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; font-size: 1rem;">URL parameters</h2>
+    <p style="color: var(--muted); font-size: 0.9rem;">
+      Every param has a one-letter alias. Type whichever — both parse. The
+      settings panel writes back the short form.
+    </p>
+    <table class="schema-table">
+      <thead>
+        <tr><th>Long</th><th>Short</th><th>Values</th><th>Default</th><th>Notes</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>tz</code></td><td><code>z</code></td><td>city shortcuts or IANA</td><td>browser</td><td><code>z=nyc,london,tokyo</code></td></tr>
+        <tr><td><code>label</code></td><td><code>l</code></td><td>strings, comma-separated</td><td>derived</td><td>positional with <code>z</code></td></tr>
+        <tr><td><code>labelStyle</code></td><td><code>ls</code></td><td><code>full</code> · <code>code</code></td><td><code>full</code></td><td><code>New York</code> vs <code>EST</code> auto-derivation</td></tr>
+        <tr><td><code>format</code></td><td><code>h</code></td><td><code>12</code> · <code>24</code></td><td><code>12</code></td><td>hour format</td></tr>
+        <tr><td><code>seconds</code></td><td><code>s</code></td><td><code>0</code> · <code>1</code></td><td><code>0</code></td><td>show seconds</td></tr>
+        <tr><td><code>date</code></td><td><code>d</code></td><td><code>0</code> · <code>1</code></td><td><code>1</code></td><td>show the corner date</td></tr>
+        <tr><td><code>dateFormat</code></td><td><code>df</code></td><td><code>short</code> · <code>med</code> · <code>long</code> · <code>iso</code></td><td><code>med</code></td><td><code>5/17/2026</code> · <code>Sat, May 17</code> · <code>Saturday, May 17, 2026</code> · <code>2026-05-17</code></td></tr>
+        <tr><td><code>datePos</code></td><td><code>dp</code></td><td><code>tl</code> · <code>tr</code> · <code>bl</code> · <code>br</code> · <code>under</code> · <code>right</code></td><td><code>tr</code></td><td>screen corner, or attached to the clock</td></tr>
+        <tr><td><code>size</code></td><td><code>sz</code></td><td><code>xs</code> · <code>s</code> · <code>m</code> · <code>l</code> · <code>xl</code></td><td><code>m</code></td><td>time digit scale</td></tr>
+        <tr><td><code>dateSize</code></td><td><code>ds</code></td><td><code>xs</code> · <code>s</code> · <code>m</code> · <code>l</code> · <code>xl</code></td><td><code>m</code></td><td>date text scale</td></tr>
+        <tr><td><code>globalSize</code></td><td><code>gs</code></td><td><code>xs</code> · <code>s</code> · <code>m</code> · <code>l</code> · <code>xl</code></td><td><code>m</code></td><td>master multiplier on every element</td></tr>
+        <tr><td><code>meridian</code></td><td><code>mer</code></td><td><code>0</code> · <code>1</code></td><td><code>1</code></td><td>show AM/PM in 12-hour mode</td></tr>
+        <tr><td><code>weatherIcon</code></td><td><code>wi</code></td><td><code>0</code> · <code>1</code></td><td><code>1</code></td><td>show weather glyph</td></tr>
+        <tr><td><code>weatherStyle</code></td><td><code>wst</code></td><td><code>color</code> · <code>mono</code> · <code>outline</code></td><td><code>color</code></td><td>glyph rendering — emoji, mono, or line-art SVG</td></tr>
+        <tr><td><code>weatherSun</code></td><td><code>wsn</code></td><td><code>0</code> · <code>1</code></td><td><code>0</code></td><td>show today's sunrise / sunset line</td></tr>
+        <tr><td><code>weatherCondition</code></td><td><code>wc</code></td><td><code>0</code> · <code>1</code></td><td><code>1</code></td><td>show weather condition label</td></tr>
+        <tr><td><code>weatherSize</code></td><td><code>ws</code></td><td><code>xs</code> · <code>s</code> · <code>m</code> · <code>l</code> · <code>xl</code></td><td><code>m</code></td><td>weather widget scale</td></tr>
+        <tr><td><code>weatherPos</code></td><td><code>wp</code></td><td><code>tl</code> · <code>tr</code> · <code>bl</code> · <code>br</code></td><td><code>br</code></td><td>weather widget corner</td></tr>
+        <tr><td><code>weather</code></td><td><code>w</code></td><td><code>1</code> · <code>lat,lon</code></td><td>off</td><td><code>w=1</code> uses browser geolocation</td></tr>
+        <tr><td><code>units</code></td><td><code>u</code></td><td><code>c</code> · <code>f</code></td><td><code>f</code></td><td>temperature units</td></tr>
+        <tr><td><code>font</code></td><td><code>f</code></td><td><code>sans</code> · <code>mono</code> · <code>serif</code> · <code>display</code></td><td><code>sans</code></td><td>Inter / JetBrains Mono / EB Garamond / Space Grotesk</td></tr>
+        <tr><td><code>theme</code></td><td><code>t</code></td><td><code>dark</code> · <code>light</code> · <code>auto</code></td><td><code>auto</code></td><td>follows system if <code>auto</code></td></tr>
+        <tr><td><code>fg</code></td><td><code>fg</code></td><td>hex (no <code>#</code>)</td><td>—</td><td>main time digits</td></tr>
+        <tr><td><code>bg</code></td><td><code>bg</code></td><td>hex (no <code>#</code>)</td><td>—</td><td>page background</td></tr>
+        <tr><td><code>accent</code></td><td><code>ac</code></td><td>hex (no <code>#</code>)</td><td>muted</td><td>secondary text — colon · seconds · AM/PM · labels · date · weather</td></tr>
+        <tr><td><code>kiosk</code></td><td><code>k</code></td><td><code>0</code> · <code>1</code></td><td><code>0</code></td><td>hide UI, wake-lock, fullscreen-on-tap</td></tr>
+        <tr><td><code>blink</code></td><td><code>b</code></td><td><code>0</code> · <code>1</code></td><td><code>0</code></td><td>blink the colon (opt-in)</td></tr>
+        <tr><td><code>layout</code></td><td><code>ly</code></td><td><code>auto</code> · <code>row</code> · <code>column</code> · <code>grid</code></td><td><code>auto</code></td><td>multi-clock arrangement</td></tr>
+      </tbody>
+    </table>
+
+    <h2 style="margin-top: 3rem; font-weight: 500; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; font-size: 1rem;">City shortcuts</h2>
+    <p style="color: var(--muted); font-size: 0.9rem;">
+      A small built-in table maps common city names to IANA zones so URLs stay
+      short. Examples: <code>nyc</code>, <code>la</code>, <code>sf</code>,
+      <code>chicago</code>, <code>denver</code>, <code>toronto</code>,
+      <code>london</code>, <code>paris</code>, <code>berlin</code>,
+      <code>madrid</code>, <code>rome</code>, <code>amsterdam</code>,
+      <code>zurich</code>, <code>stockholm</code>, <code>istanbul</code>,
+      <code>moscow</code>, <code>dubai</code>, <code>mumbai</code>,
+      <code>delhi</code>, <code>bangkok</code>, <code>singapore</code>,
+      <code>hk</code>, <code>shanghai</code>, <code>tokyo</code>,
+      <code>seoul</code>, <code>sydney</code>, <code>melbourne</code>,
+      <code>auckland</code>, <code>honolulu</code>, <code>utc</code>.
+      Anything not in the table is treated as a raw IANA zone.
+    </p>
+
+    <p style="margin-top: 3rem; color: var(--muted); font-size: 0.85rem;">
+      Press <kbd>s</kbd> on any clock to open the settings panel.
+      <kbd>f</kbd> for fullscreen. <kbd>Esc</kbd> to close.
+    </p>
+  </main>
+</Base>

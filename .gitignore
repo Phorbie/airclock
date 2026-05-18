@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.astro/
+.env
+.env.production
+.DS_Store
+*.log
+.vscode/
+.idea/
+
+# Local-only Claude IDE state (per-user, not shared)
+.claude/settings.local.json

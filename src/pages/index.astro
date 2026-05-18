@@ -1,0 +1,1536 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/global.css';
+---
+<Base title="Air Clock">
+  <main class="stage">
+    <div class="clocks" id="clocks" data-blink="0"></div>
+
+    <div class="date-corner" id="date-corner" data-pos="tr" hidden>
+      <span class="date-line"></span>
+      <span class="big-sec"></span>
+      <span class="big-num"></span>
+    </div>
+
+    <div class="weather" id="weather" hidden>
+      <span class="weather-spinner" aria-hidden="true"></span>
+      <span class="glyph"></span>
+      <span class="weather-text">
+        <span class="weather-primary">
+          <span class="temp"></span>
+          <span class="label"></span>
+        </span>
+        <span class="sun"></span>
+      </span>
+    </div>
+
+    <a class="logo" href="/presets" aria-label="Air Clock — presets">Air<span class="colon">:</span>Clock</a>
+
+    <button class="hint" id="settings-toggle" aria-label="Open settings" title="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+      </svg>
+    </button>
+  </main>
+
+  <aside class="panel" id="panel" role="region" aria-labelledby="panel-title">
+      <div class="panel-inner">
+        <form class="panel-main" id="panel-form" onsubmit="return false">
+          <header class="panel-head">
+            <h2 id="panel-title">Settings</h2>
+            <button type="button" class="close-x" id="panel-close" aria-label="Close">×</button>
+          </header>
+
+          <h3 class="section">Presets</h3>
+
+          <div class="field">
+            <div class="preset-chips" id="preset-chips" role="list"></div>
+            <div class="preset-actions">
+              <button type="button" class="link-btn" id="save-preset">+ Save current as preset…</button>
+            </div>
+          </div>
+
+          <h3 class="section">Clock</h3>
+
+          <!-- Display mode first; everything face-specific groups directly under it. -->
+          <div class="field">
+            <label>Face</label>
+            <div class="segment" data-name="face">
+              <button type="button" data-value="digital">Digital</button>
+              <button type="button" data-value="analog">Analog</button>
+              <button type="button" data-value="linear">Linear</button>
+            </div>
+          </div>
+
+          <!-- Digital-only: hour format + display toggles inline. -->
+          <div class="field" id="hour-format-field">
+            <label>Hour format</label>
+            <div class="segment" data-name="format">
+              <button type="button" data-value="24">24</button>
+              <button type="button" data-value="12">12</button>
+            </div>
+          </div>
+          <div class="row row-toggles" id="digital-toggles-row">
+            <label class="toggle"><input type="checkbox" id="opt-seconds"><span>Seconds</span></label>
+            <label class="toggle"><input type="checkbox" id="opt-blink"><span>Blink colon</span></label>
+            <label class="toggle"><input type="checkbox" id="opt-meridian"><span>AM/PM</span></label>
+          </div>
+
+          <!-- Analog-only options. -->
+          <div class="row row-toggles" id="analog-only-row" hidden>
+            <label class="toggle"><input type="checkbox" id="opt-analog-dial"><span>Dial</span></label>
+            <label class="toggle"><input type="checkbox" id="opt-analog-numerals"><span>Numerals</span></label>
+            <label class="toggle"><input type="checkbox" id="opt-analog-arrows"><span>Arrows</span></label>
+          </div>
+
+          <!-- Linear-only options. -->
+          <div class="row row-toggles" id="linear-only-row" hidden>
+            <label class="toggle"><input type="checkbox" id="opt-linear-numerals"><span>Numerals</span></label>
+            <label class="toggle"><input type="checkbox" id="opt-linear-ticks"><span>Tick marks</span></label>
+            <label class="toggle"><input type="checkbox" id="opt-linear-full"><span>Full width</span></label>
+          </div>
+
+          <div class="row" id="linear-dot-row" hidden>
+            <div class="field">
+              <label>Indicator style</label>
+              <div class="segment" data-name="linearDot">
+                <button type="button" data-value="circle">●</button>
+                <button type="button" data-value="line">│</button>
+                <button type="button" data-value="triangle">▼</button>
+                <button type="button" data-value="diamond">◆</button>
+                <button type="button" data-value="none">—</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Indicator size</label>
+              <div class="segment" data-name="linearDotSize">
+                <button type="button" data-value="xs">XS</button>
+                <button type="button" data-value="s">S</button>
+                <button type="button" data-value="m">M</button>
+                <button type="button" data-value="l">L</button>
+                <button type="button" data-value="xl">XL</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Second hand: visible for analog OR linear. -->
+          <div class="row row-toggles" id="second-hand-row" hidden>
+            <label class="toggle"><input type="checkbox" id="opt-analog-second"><span>Second hand</span></label>
+          </div>
+
+          <div class="field" id="analog-anim-field" hidden>
+            <label>Second hand motion</label>
+            <div class="segment" data-name="secondAnim">
+              <button type="button" data-value="tick">Tick</button>
+              <button type="button" data-value="sweep">Sweep</button>
+            </div>
+          </div>
+
+          <!-- Universal options — what to show, how to arrange, how big. -->
+          <div class="field">
+            <label for="opt-tz">Timezones</label>
+            <input type="text" id="opt-tz" placeholder="nyc, london, tokyo" autocomplete="off" spellcheck="false" />
+            <p class="hint-text">City shortcut (<code>nyc</code>, <code>tokyo</code>) or IANA (<code>Europe/Paris</code>). Comma-separated.</p>
+          </div>
+
+          <div class="row">
+            <div class="field">
+              <label for="opt-labels">Labels</label>
+              <input type="text" id="opt-labels" placeholder="(auto)" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="field">
+              <label>Auto-label style</label>
+              <div class="segment" data-name="labelStyle">
+                <button type="button" data-value="full">Full</button>
+                <button type="button" data-value="code">Code</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="opt-layout">Layout</label>
+            <select id="opt-layout">
+              <option value="auto">Auto</option>
+              <option value="row">Row</option>
+              <option value="column">Column</option>
+              <option value="grid">Grid</option>
+            </select>
+          </div>
+
+          <div class="row">
+            <div class="field">
+              <label>Size</label>
+              <div class="segment" data-name="size">
+                <button type="button" data-value="xs">XS</button>
+                <button type="button" data-value="s">S</button>
+                <button type="button" data-value="m">M</button>
+                <button type="button" data-value="l">L</button>
+                <button type="button" data-value="xl">XL</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Global size</label>
+              <div class="segment" data-name="globalSize">
+                <button type="button" data-value="xs">XS</button>
+                <button type="button" data-value="s">S</button>
+                <button type="button" data-value="m">M</button>
+                <button type="button" data-value="l">L</button>
+                <button type="button" data-value="xl">XL</button>
+              </div>
+            </div>
+          </div>
+
+          <h3 class="section">Date</h3>
+
+          <div class="row row-toggles">
+            <label class="toggle"><input type="checkbox" id="opt-date"><span>Show date</span></label>
+            <label class="toggle"><input type="checkbox" id="opt-big-date"><span>Big date</span></label>
+          </div>
+
+          <div class="row">
+            <div class="field">
+              <label for="opt-date-format">Format</label>
+              <select id="opt-date-format">
+                <option value="short">Short — 5/17/2026</option>
+                <option value="med">Medium — Sat, May 17</option>
+                <option value="long">Long — Saturday, May 17, 2026</option>
+                <option value="iso">ISO — 2026-05-17</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Size</label>
+              <div class="segment" data-name="dateSize">
+                <button type="button" data-value="xs">XS</button>
+                <button type="button" data-value="s">S</button>
+                <button type="button" data-value="m">M</button>
+                <button type="button" data-value="l">L</button>
+                <button type="button" data-value="xl">XL</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Position</label>
+            <div class="segment segment-pos" data-name="datePos">
+              <button type="button" data-value="tl" aria-label="Top left">↖</button>
+              <button type="button" data-value="tr" aria-label="Top right">↗</button>
+              <button type="button" data-value="bl" aria-label="Bottom left">↙</button>
+              <button type="button" data-value="br" aria-label="Bottom right">↘</button>
+              <button type="button" data-value="under" aria-label="Under clock">Under</button>
+              <button type="button" data-value="right" aria-label="Right of clock">Right</button>
+            </div>
+          </div>
+
+          <h3 class="section">Weather</h3>
+
+          <div class="row">
+            <div class="field">
+              <label>Source</label>
+              <div class="segment" data-name="weatherMode">
+                <button type="button" data-value="off">Off</button>
+                <button type="button" data-value="auto">Here</button>
+                <button type="button" data-value="fixed">Coords</button>
+              </div>
+            </div>
+            <div class="field" id="weather-units-field" hidden>
+              <label>Units</label>
+              <div class="segment" data-name="units">
+                <button type="button" data-value="c">°C</button>
+                <button type="button" data-value="f">°F</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field" id="weather-coords-field" hidden>
+            <label for="opt-weather-coords">Lat, Lon</label>
+            <input type="text" id="opt-weather-coords" placeholder="40.71, -74.01" autocomplete="off" spellcheck="false" />
+          </div>
+
+          <div class="row" id="weather-display-row" hidden>
+            <div class="field">
+              <label>Position</label>
+              <div class="segment" data-name="weatherPos">
+                <button type="button" data-value="tl" aria-label="Top left">↖</button>
+                <button type="button" data-value="tr" aria-label="Top right">↗</button>
+                <button type="button" data-value="bl" aria-label="Bottom left">↙</button>
+                <button type="button" data-value="br" aria-label="Bottom right">↘</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Size</label>
+              <div class="segment" data-name="weatherSize">
+                <button type="button" data-value="xs">XS</button>
+                <button type="button" data-value="s">S</button>
+                <button type="button" data-value="m">M</button>
+                <button type="button" data-value="l">L</button>
+                <button type="button" data-value="xl">XL</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field" id="weather-style-field" hidden>
+            <label>Icon style</label>
+            <div class="segment" data-name="weatherStyle">
+              <button type="button" data-value="color">Color</button>
+              <button type="button" data-value="mono">Mono</button>
+              <button type="button" data-value="outline">Outline</button>
+            </div>
+          </div>
+
+          <div class="row row-toggles" id="weather-toggles-row" hidden>
+            <label class="toggle"><input type="checkbox" id="opt-weather-icon"><span>Show icon</span></label>
+            <label class="toggle"><input type="checkbox" id="opt-weather-condition"><span>Show condition</span></label>
+            <label class="toggle"><input type="checkbox" id="opt-weather-sun"><span>Sunrise / sunset</span></label>
+            <label class="toggle"><input type="checkbox" id="opt-big-weather-icon"><span>Big icon</span></label>
+            <label class="toggle"><input type="checkbox" id="opt-big-weather-temp"><span>Big temp</span></label>
+          </div>
+
+          <h3 class="section">Appearance</h3>
+
+          <div class="row">
+            <div class="field">
+              <label>Theme</label>
+              <div class="segment" data-name="theme">
+                <button type="button" data-value="auto">Auto</button>
+                <button type="button" data-value="dark">Dark</button>
+                <button type="button" data-value="light">Light</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="opt-font">Font</label>
+              <select id="opt-font">
+                <option value="sans">Sans (Inter)</option>
+                <option value="mono">Mono (JetBrains)</option>
+                <option value="serif">Serif (Garamond)</option>
+                <option value="display">Display (Grotesk)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="field">
+              <label for="opt-fg">Foreground</label>
+              <div class="color-row">
+                <input type="color" id="opt-fg" />
+                <button type="button" class="link-btn" id="opt-fg-clear">Reset</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="opt-bg">Background</label>
+              <div class="color-row">
+                <input type="color" id="opt-bg" />
+                <button type="button" class="link-btn" id="opt-bg-clear">Reset</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="opt-accent">Accent</label>
+              <div class="color-row">
+                <input type="color" id="opt-accent" />
+                <button type="button" class="link-btn" id="opt-accent-clear">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <h3 class="section">Other</h3>
+
+          <div class="row row-toggles">
+            <label class="toggle"><input type="checkbox" id="opt-kiosk"><span>Kiosk mode</span></label>
+            <label class="toggle"><input type="checkbox" id="opt-logo"><span>Show logo</span></label>
+          </div>
+
+          <div class="field url-row">
+            <label for="opt-url">Share URL</label>
+            <div class="url-box">
+              <input type="text" id="opt-url" readonly />
+              <button type="button" id="copy-url">Copy</button>
+            </div>
+          </div>
+
+          <footer class="panel-foot">
+            <button type="button" class="link-btn" id="reset-all">Reset all</button>
+            <button type="button" class="close" id="panel-done">Done</button>
+          </footer>
+        </form>
+
+        <aside class="panel-side" aria-label="Keyboard shortcuts">
+          <h3>Shortcuts</h3>
+          <dl class="keys">
+            <dt><kbd>S</kbd></dt><dd>Open settings</dd>
+            <dt><kbd>F</kbd></dt><dd>Fullscreen</dd>
+            <dt><kbd>T</kbd></dt><dd>Cycle theme</dd>
+            <dt><kbd>H</kbd></dt><dd>12 / 24 hour</dd>
+            <dt><kbd>D</kbd></dt><dd>Toggle date</dd>
+            <dt><kbd>K</kbd></dt><dd>Toggle kiosk</dd>
+            <dt><kbd>+</kbd></dt><dd>Larger</dd>
+            <dt><kbd>−</kbd></dt><dd>Smaller</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Close panel</dd>
+          </dl>
+          <p class="side-note">
+            The panel writes back into the URL — copy it from above to save
+            this configuration.
+          </p>
+        </aside>
+      </div>
+    </aside>
+
+  <script>
+    import { parseSettings, resolveTheme, serializeSettings, defaultLabelFor, FONTS, CITY_ALIASES, SIZE_SCALE } from '../lib/settings.js';
+    import { renderClock, formatDate, formatBigDate, clockAngles, startTicker } from '../lib/clock.js';
+    import { startWeatherPoll, weatherSvg, weatherEmojiGlyph } from '../lib/weather.js';
+    import { requestWakeLock, toggleFullscreen, autoHideCursor } from '../lib/kiosk.js';
+
+    // ---- State ----
+    let settings = parseSettings();
+    // The raw weather value as the user expressed it, so the URL serializer
+    // can write back exactly what was meant (e.g. "auto" vs explicit coords).
+    let weatherRaw = (() => {
+      const p = new URLSearchParams(location.search);
+      return p.get('w') ?? p.get('weather') ?? '';
+    })();
+
+    let tickerStop = null;
+    let weatherStop = null;
+    let fontLink = null;
+
+    // ---- Body shell + theme ----
+    const root = document.documentElement;
+    function applyTheme() {
+      const theme = resolveTheme(settings);
+      root.style.setProperty('--fg', theme.fg);
+      root.style.setProperty('--bg', theme.bg);
+      root.style.setProperty('--muted', theme.muted);
+      root.style.setProperty('--accent', theme.accent);
+      root.style.setProperty('--date-scale', SIZE_SCALE[settings.dateSize] ?? 1);
+      root.style.setProperty('--global-scale', SIZE_SCALE[settings.globalSize] ?? 1);
+      root.style.setProperty('--weather-scale', SIZE_SCALE[settings.weatherSize] ?? 1);
+    }
+
+    function applyFont() {
+      root.style.setProperty('--font', FONTS[settings.font].family);
+      const href = FONTS[settings.font].stylesheet;
+      if (!fontLink) {
+        fontLink = document.createElement('link');
+        fontLink.rel = 'stylesheet';
+        document.head.appendChild(fontLink);
+      }
+      if (fontLink.href !== href) fontLink.href = href;
+    }
+
+    // ---- Clock DOM ----
+    const container = document.getElementById('clocks');
+
+    function chooseLayout(count) {
+      if (settings.layout !== 'auto') return settings.layout;
+      if (count === 1) return 'column';
+      const wide = window.innerWidth >= window.innerHeight;
+      if (count <= 3) return wide ? 'row' : 'column';
+      return 'grid';
+    }
+
+    const inlineDate = () => settings.datePos === 'under' || settings.datePos === 'right';
+
+    // SVG markup for an analog dial. viewBox is -50..50 so 0,0 is the center.
+    function analogSvgMarkup(s) {
+      const markers = [];
+      for (let i = 0; i < 12; i++) {
+        const angle = i * 30 * Math.PI / 180;
+        const major = i % 3 === 0;
+        const r1 = major ? 38 : 42;
+        const r2 = 46;
+        const x1 = (r1 * Math.sin(angle)).toFixed(2);
+        const y1 = (-r1 * Math.cos(angle)).toFixed(2);
+        const x2 = (r2 * Math.sin(angle)).toFixed(2);
+        const y2 = (-r2 * Math.cos(angle)).toFixed(2);
+        markers.push(
+          `<line class="marker" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${major ? 2.2 : 1}" />`
+        );
+      }
+
+      // 1–12 numerals — rendered regardless; visibility toggled via CSS data-numerals.
+      const numerals = [];
+      for (let i = 1; i <= 12; i++) {
+        const angle = i * 30 * Math.PI / 180;
+        const r = 33;
+        const x = (r * Math.sin(angle)).toFixed(2);
+        const y = (-r * Math.cos(angle)).toFixed(2);
+        numerals.push(
+          `<text class="numeral" x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central">${i}</text>`
+        );
+      }
+
+      // Hand shapes — line (default) or polygon (arrow tip).
+      let hourHand, minuteHand;
+      if (s.analogArrows) {
+        // Polygon: stubby base, arrow head at the tip. Filled, no stroke.
+        hourHand   = '<polygon class="hand-hour"   points="-2.2,4 2.2,4 1.4,-18 3.4,-18 0,-26 -3.4,-18 -1.4,-18" stroke="none" />';
+        minuteHand = '<polygon class="hand-minute" points="-1.4,4 1.4,4 1.0,-30 2.6,-30 0,-38 -2.6,-30 -1.0,-30" stroke="none" />';
+      } else {
+        hourHand   = '<line class="hand-hour"   x1="0" y1="4"  x2="0" y2="-26" stroke-width="3.2" />';
+        minuteHand = '<line class="hand-minute" x1="0" y1="4"  x2="0" y2="-38" stroke-width="2"   />';
+      }
+      const secondHand = '<line class="hand-second" x1="0" y1="6"  x2="0" y2="-42" stroke-width="1" />';
+
+      return `<svg viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid meet">
+        <circle class="face" cx="0" cy="0" r="48" fill="none" stroke-width="1" />
+        ${markers.join('')}
+        ${numerals.join('')}
+        ${hourHand}
+        ${minuteHand}
+        ${secondHand}
+        <circle class="pivot" cx="0" cy="0" r="2.4" />
+      </svg>`;
+    }
+
+    // Linear face — three stacked tracks (hour, minute, second).
+    // Each track has: background bar · filled portion · tick marks ·
+    // optional numerals · a positioned <g> containing all dot-shape variants
+    // (only the one matching settings.linearDot is shown via CSS).
+    // ViewBox height grows when numerals are on so the labels have room to
+    // breathe — the container's aspect-ratio (set in CSS) matches.
+    function linearSvgMarkup(s) {
+      const showSec = s.analogSecond;
+      const useNumerals = s.linearNumerals;
+      const vbH = useNumerals ? 56 : 40;
+
+      // Track Y positions chosen so numerals fit ~6 viewBox-units below
+      // a track and still leave ~10 units to the next track above.
+      let yPositions;
+      if (showSec) {
+        yPositions = useNumerals ? [9, 25, 41] : [10, 20, 30];
+      } else {
+        yPositions = useNumerals ? [14, 38] : [13, 27];
+      }
+      const tracks = showSec ? ['hour', 'minute', 'second'] : ['hour', 'minute'];
+
+      const labels = {
+        hour:   ['12', '3', '6', '9'],
+        minute: ['0', '15', '30', '45'],
+        second: ['0', '15', '30', '45'],
+      };
+
+      const trackMarkup = (y, name) => {
+        const ticks = [];
+        for (let i = 0; i <= 12; i++) {
+          const x = 4 + (92 / 12) * i;
+          const major = i % 3 === 0;
+          const len = major ? 2.2 : 1.4;
+          ticks.push(
+            `<line class="lin-tick" x1="${x.toFixed(2)}" y1="${(y - len).toFixed(2)}" x2="${x.toFixed(2)}" y2="${(y + len).toFixed(2)}" stroke-width="${major ? 0.8 : 0.5}" />`
+          );
+        }
+        const nums = [];
+        const labelSet = labels[name] || labels.minute;
+        for (let i = 0; i < 4; i++) {
+          const x = 4 + (92 / 12) * (i * 3);
+          nums.push(
+            `<text class="lin-num" x="${x.toFixed(2)}" y="${(y + 6).toFixed(2)}" text-anchor="middle">${labelSet[i]}</text>`
+          );
+        }
+        // Dot shapes — proportional to bar weight at scale 1. All four exist;
+        // CSS hides the unselected ones. Wrapped in a scale-able group so the
+        // indicator-size setting can resize them in place.
+        const scale = (SIZE_SCALE[s.linearDotSize] ?? 1.0).toFixed(3);
+        const dotShapes = `<g class="lin-dot-scale" transform="scale(${scale})">
+          <circle class="lin-dot lin-dot-circle" cx="0" cy="0" r="1.6" />
+          <rect   class="lin-dot lin-dot-line"   x="-0.4" y="-2.6" width="0.8" height="5.2" />
+          <polygon class="lin-dot lin-dot-triangle" points="0,2 -1.7,5 1.7,5" />
+          <polygon class="lin-dot lin-dot-diamond"  points="0,-2.2 1.9,0 0,2.2 -1.9,0" />
+        </g>`;
+        return `<g class="lin-track lin-track-${name}">
+          <line class="lin-bg"   x1="4" y1="${y}" x2="96" y2="${y}" stroke-width="0.8" />
+          <line class="lin-fill" x1="4" y1="${y}" x2="4"  y2="${y}" stroke-width="1.4" stroke-linecap="round" />
+          ${ticks.join('')}
+          ${nums.join('')}
+          <g class="lin-dot-pos" transform="translate(4 ${y})">${dotShapes}</g>
+        </g>`;
+      };
+
+      return `<svg viewBox="0 0 100 ${vbH}" preserveAspectRatio="xMidYMid meet">
+        ${tracks.map((name, i) => trackMarkup(yPositions[i], name)).join('')}
+      </svg>`;
+    }
+
+    let blocks = [];
+    function buildClocks() {
+      container.innerHTML = '';
+      container.dataset.blink = settings.blink ? '1' : '0';
+      container.dataset.layout = chooseLayout(settings.timezones.length);
+
+      blocks = settings.timezones.map((tz, i) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'clock';
+        wrap.dataset.tz = tz;
+        if (inlineDate() && settings.showDate) wrap.dataset.datepos = settings.datePos;
+
+        if (settings.timezones.length > 1) {
+          const label = document.createElement('div');
+          label.className = 'label';
+          label.textContent = settings.labels[i] || tz;
+          wrap.appendChild(label);
+        }
+
+        let block;
+        if (settings.face === 'analog') {
+          const dial = document.createElement('div');
+          dial.className = 'analog';
+          dial.dataset.dial     = settings.analogDial ? '1' : '0';
+          dial.dataset.numerals = settings.analogNumerals ? '1' : '0';
+          dial.dataset.arrows   = settings.analogArrows ? '1' : '0';
+          dial.innerHTML = analogSvgMarkup(settings);
+          wrap.appendChild(dial);
+
+          const handSecond = dial.querySelector('.hand-second');
+          // Hide the second hand if disabled.
+          if (!settings.analogSecond) handSecond.style.display = 'none';
+          // Configure sweep animation, synced to current wall-clock seconds.
+          if (settings.analogSecond && settings.secondAnim === 'sweep') {
+            handSecond.classList.add('sweep');
+            const now = new Date();
+            const offset = -(now.getSeconds() + now.getMilliseconds() / 1000);
+            handSecond.style.animationDelay = `${offset}s`;
+          }
+          block = {
+            wrap, tz,
+            handHour:   dial.querySelector('.hand-hour'),
+            handMinute: dial.querySelector('.hand-minute'),
+            handSecond,
+          };
+        } else if (settings.face === 'linear') {
+          const lin = document.createElement('div');
+          lin.className = 'linear';
+          lin.dataset.ticks    = settings.linearTicks ? '1' : '0';
+          lin.dataset.numerals = settings.linearNumerals ? '1' : '0';
+          lin.dataset.dot      = settings.linearDot || 'circle';
+          lin.dataset.full     = settings.linearFull ? '1' : '0';
+          lin.innerHTML = linearSvgMarkup(settings);
+          wrap.appendChild(lin);
+
+          // Cache element refs once. The dot-pos <g> gets translated each tick;
+          // the fill line's x2 gets updated. Y-positions are baked into the SVG
+          // markup, so JS only needs to know the X.
+          const trackHour   = lin.querySelector('.lin-track-hour');
+          const trackMinute = lin.querySelector('.lin-track-minute');
+          const trackSecond = lin.querySelector('.lin-track-second');
+          // The track's Y is read off the bg line so we can compose the
+          // transform attribute correctly for the dot-pos group.
+          const yOf = (track) => parseFloat(track.querySelector('.lin-bg').getAttribute('y1'));
+          block = {
+            wrap, tz,
+            linHourY: yOf(trackHour),
+            linMinY:  yOf(trackMinute),
+            linSecY:  trackSecond ? yOf(trackSecond) : 0,
+            fillHour:   trackHour.querySelector('.lin-fill'),
+            dotHour:    trackHour.querySelector('.lin-dot-pos'),
+            fillMinute: trackMinute.querySelector('.lin-fill'),
+            dotMinute:  trackMinute.querySelector('.lin-dot-pos'),
+            fillSecond: trackSecond ? trackSecond.querySelector('.lin-fill')    : null,
+            dotSecond:  trackSecond ? trackSecond.querySelector('.lin-dot-pos') : null,
+          };
+        } else {
+          const time = document.createElement('div');
+          time.className = 'time';
+          const showAmpm = settings.format === 12 && settings.meridian;
+          time.innerHTML = '<span class="hh">--</span><span class="colon">:</span><span class="mm">--</span>' +
+            (settings.showSeconds ? '<span class="seconds"><span class="ss">--</span></span>' : '') +
+            (showAmpm ? '<span class="ampm"></span>' : '');
+          wrap.appendChild(time);
+          block = {
+            wrap, tz,
+            hh: time.querySelector('.hh'),
+            mm: time.querySelector('.mm'),
+            ss: time.querySelector('.ss'),
+            ampm: time.querySelector('.ampm'),
+          };
+        }
+
+        if (inlineDate() && settings.showDate) {
+          const dateInline = document.createElement('div');
+          dateInline.className = 'date-inline';
+          dateInline.dataset.big = settings.bigDate ? '1' : '0';
+          dateInline.innerHTML = '<span class="date-line"></span><span class="big-sec"></span><span class="big-num"></span>';
+          wrap.appendChild(dateInline);
+          block.dateInline = dateInline;
+          block.dateInlineLine = dateInline.querySelector('.date-line');
+          block.dateInlineSec = dateInline.querySelector('.big-sec');
+          block.dateInlineNum = dateInline.querySelector('.big-num');
+        }
+
+        container.appendChild(wrap);
+        return block;
+      });
+
+      fitTimes();
+    }
+
+    // ---- Logo placement ----
+    const logoEl = document.querySelector('.logo');
+    const LOGO_CORNER_ORDER = ['tl', 'tr', 'br', 'bl'];
+    function applyLogoPosition() {
+      if (!logoEl) return;
+      if (!settings.showLogo) { logoEl.hidden = true; return; }
+      logoEl.hidden = false;
+      const taken = new Set();
+      if (settings.showDate && ['tl','tr','bl','br'].includes(settings.datePos)) {
+        taken.add(settings.datePos);
+      }
+      if (settings.weather.mode !== 'off') taken.add(settings.weatherPos);
+      logoEl.dataset.pos = LOGO_CORNER_ORDER.find(c => !taken.has(c)) || 'bl';
+    }
+
+    // ---- Date display ----
+    const dateCorner = document.getElementById('date-corner');
+    function applyDateCorner() {
+      // Corner element is only used for tl/tr/bl/br. Inline modes hide it.
+      const corner = !inlineDate();
+      dateCorner.dataset.pos = settings.datePos || 'tr';
+      dateCorner.dataset.big = settings.bigDate ? '1' : '0';
+      dateCorner.hidden = !settings.showDate || !corner;
+      if (settings.showDate && corner) {
+        const now = new Date();
+        const tz = settings.timezones[0];
+        if (settings.bigDate) {
+          const { secondary, primary } = formatBigDate(now, tz);
+          dateCorner.querySelector('.big-sec').textContent = secondary;
+          dateCorner.querySelector('.big-num').textContent = primary;
+        } else {
+          dateCorner.querySelector('.date-line').textContent = formatDate(now, tz, settings.dateFormat);
+        }
+      }
+    }
+
+    function fitTimes() {
+      const n = blocks.length || 1;
+      let base;
+      // Dialed down from previous values so the clock doesn't drown out the date/weather.
+      if (n === 1)        base = settings.showSeconds ? 16 : 22;
+      else if (n === 2)   base = settings.showSeconds ? 11 : 14;
+      else if (n === 3)   base = settings.showSeconds ? 8  : 10;
+      else                base = settings.showSeconds ? 6.5 : 8;
+      const aspect = window.innerWidth / window.innerHeight;
+      if (container.dataset.layout === 'row' && aspect < 1) base *= 0.7;
+      if (container.dataset.layout === 'column' && aspect > 1.6 && n === 1) base *= 1.1;
+      const scale = SIZE_SCALE[settings.size] ?? 1.0;
+      container.style.setProperty('--tsize', (base * scale) + 'vmin');
+    }
+    window.addEventListener('resize', fitTimes);
+
+    function paint(now) {
+      const face = settings.face;
+      for (const b of blocks) {
+        if (face === 'analog') {
+          const a = clockAngles(now, b.tz);
+          b.handHour.setAttribute('transform',   `rotate(${a.hour})`);
+          b.handMinute.setAttribute('transform', `rotate(${a.minute})`);
+          if (settings.analogSecond && settings.secondAnim !== 'sweep') {
+            b.handSecond.setAttribute('transform', `rotate(${a.second})`);
+          }
+        } else if (face === 'linear') {
+          const a = clockAngles(now, b.tz);
+          const xFrom = (deg) => 4 + 92 * (deg / 360);
+          const hX = xFrom(a.hour), mX = xFrom(a.minute);
+          b.fillHour.setAttribute('x2', hX.toFixed(2));
+          b.dotHour.setAttribute('transform', `translate(${hX.toFixed(2)} ${b.linHourY})`);
+          b.fillMinute.setAttribute('x2', mX.toFixed(2));
+          b.dotMinute.setAttribute('transform', `translate(${mX.toFixed(2)} ${b.linMinY})`);
+          if (settings.analogSecond && b.dotSecond && settings.secondAnim !== 'sweep') {
+            const sX = xFrom(a.second);
+            b.fillSecond.setAttribute('x2', sX.toFixed(2));
+            b.dotSecond.setAttribute('transform', `translate(${sX.toFixed(2)} ${b.linSecY})`);
+          }
+        } else {
+          const parts = renderClock(now, b.tz, settings);
+          b.hh.textContent = parts.hour;
+          b.mm.textContent = parts.minute;
+          if (b.ss) b.ss.textContent = parts.second;
+          if (b.ampm) b.ampm.textContent = parts.dayPeriod;
+        }
+        if (b.dateInline) {
+          if (settings.bigDate) {
+            const { secondary, primary } = formatBigDate(now, b.tz);
+            b.dateInlineSec.textContent = secondary;
+            b.dateInlineNum.textContent = primary;
+          } else {
+            b.dateInlineLine.textContent = formatDate(now, b.tz, settings.dateFormat);
+          }
+        }
+      }
+      if (settings.showDate && !inlineDate()) {
+        const tz = settings.timezones[0];
+        if (settings.bigDate) {
+          const { secondary, primary } = formatBigDate(now, tz);
+          dateCorner.querySelector('.big-sec').textContent = secondary;
+          dateCorner.querySelector('.big-num').textContent = primary;
+        } else {
+          dateCorner.querySelector('.date-line').textContent = formatDate(now, tz, settings.dateFormat);
+        }
+      }
+    }
+
+    function startTickerIfNeeded() {
+      if (tickerStop) tickerStop();
+      tickerStop = startTicker(paint);
+      stopLinearSweep();
+      if (settings.face === 'linear' && settings.analogSecond && settings.secondAnim === 'sweep') {
+        startLinearSweep();
+      }
+    }
+
+    // Linear sweep — smooth motion for the second indicator. Uses rAF so the
+    // dot shape (which is positioned via the <g> transform) can be anything.
+    let linearSweepRaf = null;
+    function stopLinearSweep() {
+      if (linearSweepRaf) { cancelAnimationFrame(linearSweepRaf); linearSweepRaf = null; }
+    }
+    function startLinearSweep() {
+      const tick = () => {
+        if (settings.face !== 'linear' || !settings.analogSecond || settings.secondAnim !== 'sweep') {
+          linearSweepRaf = null;
+          return;
+        }
+        const ms = Date.now() % 60000;             // ms since the start of this minute
+        const x = 4 + 92 * (ms / 60000);
+        for (const b of blocks) {
+          if (!b.dotSecond) continue;
+          b.fillSecond.setAttribute('x2', x.toFixed(2));
+          b.dotSecond.setAttribute('transform', `translate(${x.toFixed(2)} ${b.linSecY})`);
+        }
+        linearSweepRaf = requestAnimationFrame(tick);
+      };
+      linearSweepRaf = requestAnimationFrame(tick);
+    }
+
+    // ---- Weather ----
+    const weatherEl = document.getElementById('weather');
+    // Cache the latest weather data so style/option changes can re-render
+    // without waiting for the next poll.
+    let lastWeather = null;
+
+    function renderWeatherGlyph(data) {
+      const gly = weatherEl.querySelector('.glyph');
+      if (!data) { gly.textContent = ''; return; }
+      if (settings.weatherStyle === 'outline' || settings.weatherStyle === 'mono') {
+        gly.innerHTML = weatherSvg(data.cat || 'cloud');
+      } else {
+        gly.textContent = weatherEmojiGlyph(data.glyph, 'color');
+      }
+    }
+    function formatSunTime(isoString, hour12) {
+      try {
+        return new Intl.DateTimeFormat('en-US', {
+          hour: 'numeric', minute: '2-digit', hour12,
+        }).format(new Date(isoString));
+      } catch (_) { return ''; }
+    }
+    function renderWeatherSun(data) {
+      const sun = weatherEl.querySelector('.sun');
+      if (!data || !data.sunrise || !data.sunset) { sun.textContent = ''; return; }
+      const h12 = settings.format === 12;
+      sun.textContent = `↑ ${formatSunTime(data.sunrise, h12)}   ↓ ${formatSunTime(data.sunset, h12)}`;
+    }
+    function showWeatherLoading() {
+      weatherEl.dataset.loading = '1';
+      weatherEl.querySelector('.temp').textContent = '—°';
+      weatherEl.querySelector('.label').textContent = 'Loading';
+      weatherEl.hidden = false;
+    }
+    function stopWeather() {
+      if (weatherStop) { weatherStop(); weatherStop = null; }
+      weatherEl.hidden = true;
+      weatherEl.dataset.loading = '0';
+      lastWeather = null;
+    }
+    function startWeather(coords) {
+      if (weatherStop) { weatherStop(); weatherStop = null; }
+      const temp = weatherEl.querySelector('.temp');
+      const lbl = weatherEl.querySelector('.label');
+      showWeatherLoading();
+      weatherStop = startWeatherPoll(coords, settings.units, (data, err) => {
+        if (err || !data) { weatherEl.hidden = true; weatherEl.dataset.loading = '0'; lastWeather = null; return; }
+        weatherEl.dataset.loading = '0';
+        lastWeather = data;
+        renderWeatherGlyph(data);
+        renderWeatherSun(data);
+        temp.textContent = `${data.temperature}${data.unit}`;
+        lbl.textContent = data.label;
+        weatherEl.hidden = false;
+      });
+    }
+    // Pure display: data attrs + glyph re-render. Safe for style/position/
+    // toggle changes — does not touch the poller.
+    function applyWeatherDisplay() {
+      weatherEl.dataset.pos = settings.weatherPos || 'br';
+      weatherEl.dataset.icon = settings.weatherIcon ? '1' : '0';
+      weatherEl.dataset.condition = settings.weatherCondition ? '1' : '0';
+      weatherEl.dataset.bigIcon = settings.bigWeatherIcon ? '1' : '0';
+      weatherEl.dataset.bigTemp = settings.bigWeatherTemp ? '1' : '0';
+      weatherEl.dataset.style = settings.weatherStyle || 'color';
+      weatherEl.dataset.sun = settings.weatherSun ? '1' : '0';
+      if (lastWeather) {
+        renderWeatherGlyph(lastWeather);
+        renderWeatherSun(lastWeather);
+      }
+    }
+
+    // Source change: restart the poll with new coords/units.
+    function applyWeather() {
+      applyWeatherDisplay();
+      stopWeather();
+      const w = settings.weather;
+      if (w.mode === 'off') return;
+      if (w.mode === 'fixed') { startWeather({ lat: w.lat, lon: w.lon }); return; }
+      if (w.mode === 'auto') {
+        if (!('geolocation' in navigator)) return;
+        // Show the spinner immediately during the permission prompt + lookup.
+        showWeatherLoading();
+        navigator.geolocation.getCurrentPosition(
+          (pos) => startWeather({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+          () => { weatherEl.hidden = true; weatherEl.dataset.loading = '0'; },
+          { timeout: 10000, maximumAge: 30 * 60 * 1000 }
+        );
+      }
+    }
+
+    // ---- Kiosk ----
+    let kioskCursorStop = null;
+    let kioskGestureBound = false;
+    function applyKiosk() {
+      document.body.dataset.kiosk = settings.kiosk ? '1' : '0';
+      if (settings.kiosk) {
+        requestWakeLock();
+        if (!kioskCursorStop) kioskCursorStop = autoHideCursor(2000);
+        if (!kioskGestureBound) {
+          const enter = () => { toggleFullscreen().catch(() => {}); };
+          window.addEventListener('click', enter, { once: true });
+          window.addEventListener('keydown', enter, { once: true });
+          kioskGestureBound = true;
+        }
+      } else {
+        if (kioskCursorStop) { kioskCursorStop(); kioskCursorStop = null; }
+      }
+    }
+
+    // ---- URL sync ----
+    function pushUrl() {
+      const qs = serializeSettings(settings, weatherRaw);
+      const next = location.pathname + qs + location.hash;
+      history.replaceState(null, '', next);
+    }
+
+    // ---- Initial render ----
+    applyTheme();
+    applyFont();
+    buildClocks();
+    applyDateCorner();
+    startTickerIfNeeded();
+    applyWeather();
+    applyKiosk();
+    applyLogoPosition();
+
+    // =========================================================================
+    // Settings panel
+    // =========================================================================
+    const panel = document.getElementById('panel');
+    const form = document.getElementById('panel-form');
+    const $ = (id) => document.getElementById(id);
+
+    const reverseCity = (() => {
+      // Pick the *shortest* alias per IANA zone for round-tripping.
+      const r = {};
+      for (const [alias, iana] of Object.entries(CITY_ALIASES)) {
+        if (!r[iana] || alias.length < r[iana].length) r[iana] = alias;
+      }
+      return r;
+    })();
+
+    function tzToDisplay(zones) {
+      return zones.map(z => reverseCity[z] || z).join(', ');
+    }
+
+    function populatePanel() {
+      $('opt-tz').value = tzToDisplay(settings.timezones);
+
+      // Labels: blank if all match the current auto-derivation
+      const derived = settings.timezones.map(z => defaultLabelFor(z, settings.labelStyle));
+      const customLabels = settings.labels.some((l, i) => l !== derived[i]);
+      $('opt-labels').value = customLabels ? settings.labels.join(', ') : '';
+      setSegment('labelStyle', settings.labelStyle);
+
+      setSegment('face', settings.face);
+      const isDigital = settings.face === 'digital';
+      const isAnalog = settings.face === 'analog';
+      const isLinear = settings.face === 'linear';
+      const hasSecondHand = isAnalog || isLinear;
+      $('hour-format-field').hidden = !isDigital;
+      $('digital-toggles-row').hidden = !isDigital;
+      $('analog-only-row').hidden  = !isAnalog;
+      $('linear-only-row').hidden  = !isLinear;
+      $('linear-dot-row').hidden   = !isLinear;
+      $('second-hand-row').hidden  = !hasSecondHand;
+      $('analog-anim-field').hidden = !hasSecondHand;
+      $('opt-analog-dial').checked = settings.analogDial;
+      $('opt-analog-numerals').checked = settings.analogNumerals;
+      $('opt-analog-arrows').checked = settings.analogArrows;
+      $('opt-analog-second').checked = settings.analogSecond;
+      $('opt-linear-numerals').checked = settings.linearNumerals;
+      $('opt-linear-ticks').checked = settings.linearTicks;
+      $('opt-linear-full').checked = settings.linearFull;
+      setSegment('linearDot', settings.linearDot);
+      setSegment('linearDotSize', settings.linearDotSize);
+      setSegment('secondAnim', settings.secondAnim);
+      setSegment('format', String(settings.format));
+      setSegment('theme', settings.theme);
+      $('opt-font').value = settings.font;
+      $('opt-layout').value = settings.layout;
+
+      $('opt-seconds').checked = settings.showSeconds;
+      $('opt-date').checked = settings.showDate;
+      $('opt-blink').checked = settings.blink;
+      $('opt-kiosk').checked = settings.kiosk;
+      $('opt-meridian').checked = settings.meridian;
+      $('opt-logo').checked = settings.showLogo;
+
+      $('opt-date-format').value = settings.dateFormat;
+      setSegment('datePos', settings.datePos);
+      setSegment('size', settings.size);
+      setSegment('dateSize', settings.dateSize);
+      setSegment('globalSize', settings.globalSize);
+
+      const weatherActive = settings.weather.mode !== 'off';
+      setSegment('weatherMode', settings.weather.mode);
+      $('weather-coords-field').hidden = settings.weather.mode !== 'fixed';
+      $('weather-units-field').hidden = !weatherActive;
+      $('weather-display-row').hidden = !weatherActive;
+      $('weather-toggles-row').hidden = !weatherActive;
+      $('weather-style-field').hidden = !weatherActive;
+      setSegment('weatherStyle', settings.weatherStyle);
+      $('opt-weather-coords').value = settings.weather.mode === 'fixed'
+        ? `${settings.weather.lat}, ${settings.weather.lon}`
+        : '';
+      setSegment('units', settings.units);
+      setSegment('weatherPos', settings.weatherPos);
+      setSegment('weatherSize', settings.weatherSize);
+      $('opt-weather-icon').checked = settings.weatherIcon;
+      $('opt-weather-condition').checked = settings.weatherCondition;
+      $('opt-weather-sun').checked = settings.weatherSun;
+      $('opt-big-weather-icon').checked = settings.bigWeatherIcon;
+      $('opt-big-weather-temp').checked = settings.bigWeatherTemp;
+      $('opt-big-date').checked = settings.bigDate;
+
+      // Color inputs need a concrete value; use the resolved theme color when unset.
+      const resolved = resolveTheme(settings);
+      $('opt-fg').value = settings.fg || resolved.fg;
+      $('opt-bg').value = settings.bg || resolved.bg;
+      $('opt-accent').value = settings.accent || resolved.accent;
+
+      $('opt-url').value = location.href;
+    }
+
+    function setSegment(name, value) {
+      const buttons = form.querySelectorAll(`.segment[data-name="${name}"] button`);
+      buttons.forEach(b => b.classList.toggle('on', b.dataset.value === String(value)));
+    }
+
+    function isPanelOpen() { return document.body.dataset.panelOpen === '1'; }
+    function openPanel()   { populatePanel(); document.body.dataset.panelOpen = '1'; }
+    function closePanel()  { document.body.dataset.panelOpen = '0'; }
+    function togglePanel() { isPanelOpen() ? closePanel() : openPanel(); }
+
+    $('settings-toggle').addEventListener('click', togglePanel);
+    $('panel-close').addEventListener('click', closePanel);
+    $('panel-done').addEventListener('click', closePanel);
+    // No more click-outside-to-close — the sidebar is meant to stay open
+    // while you compare changes against the live clock.
+
+    // Cycle helpers for keyboard shortcuts.
+    const THEMES_CYCLE = ['auto', 'dark', 'light'];
+    const SIZES_CYCLE = ['xs', 's', 'm', 'l', 'xl'];
+
+    window.addEventListener('keydown', (e) => {
+      // Escape always closes the panel
+      if (e.key === 'Escape') { closePanel(); return; }
+
+      // Shortcuts are blocked while a text input/select/textarea has focus,
+      // so users can type freely in the panel.
+      const tag = document.activeElement?.tagName || '';
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+      // Avoid colliding with browser modifier shortcuts (Ctrl+T, Cmd+S, etc.)
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      switch (e.key.toLowerCase()) {
+        case 's': togglePanel(); break;
+        case 'f': toggleFullscreen(); break;
+        case 't': {
+          const i = THEMES_CYCLE.indexOf(settings.theme);
+          settings.theme = THEMES_CYCLE[(i + 1) % THEMES_CYCLE.length];
+          changeAppearance();
+          break;
+        }
+        case 'k':
+          settings.kiosk = !settings.kiosk;
+          changeKiosk();
+          break;
+        case 'h':
+          settings.format = settings.format === 12 ? 24 : 12;
+          changeStructural();
+          break;
+        case 'd':
+          settings.showDate = !settings.showDate;
+          changeDate();
+          break;
+        case '+':
+        case '=': {
+          const i = SIZES_CYCLE.indexOf(settings.size);
+          if (i < SIZES_CYCLE.length - 1) {
+            settings.size = SIZES_CYCLE[i + 1];
+            fitTimes();
+            pushUrl(); refreshUrlBox();
+          }
+          break;
+        }
+        case '-':
+        case '_': {
+          const i = SIZES_CYCLE.indexOf(settings.size);
+          if (i > 0) {
+            settings.size = SIZES_CYCLE[i - 1];
+            fitTimes();
+            pushUrl(); refreshUrlBox();
+          }
+          break;
+        }
+      }
+    });
+
+    // ---- Apply helpers for each kind of change ----
+    function refreshUrlBox() { $('opt-url').value = location.href; }
+
+    function changeAppearance() {
+      applyTheme();
+      applyFont();
+      container.dataset.blink = settings.blink ? '1' : '0';
+      pushUrl(); refreshUrlBox();
+    }
+    function changeStructural() {
+      buildClocks();
+      startTickerIfNeeded();
+      pushUrl(); refreshUrlBox();
+    }
+    function changeKiosk() {
+      applyKiosk();
+      pushUrl(); refreshUrlBox();
+    }
+    function changeWeather() {
+      applyWeather();
+      applyLogoPosition();
+      pushUrl(); refreshUrlBox();
+    }
+    function changeDate() {
+      buildClocks();           // inline/corner toggling changes DOM
+      applyDateCorner();
+      startTickerIfNeeded();   // tickers reference the new block list
+      applyLogoPosition();
+      pushUrl(); refreshUrlBox();
+    }
+
+    // ---- Bindings ----
+
+    // Timezones (text)
+    $('opt-tz').addEventListener('change', (e) => {
+      const raw = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
+      const resolved = raw.map(name => {
+        const key = name.toLowerCase().replace(/[\s-]/g, '');
+        return CITY_ALIASES[key] || name;
+      });
+      if (resolved.length === 0) {
+        settings.timezones = [Intl.DateTimeFormat().resolvedOptions().timeZone];
+      } else {
+        settings.timezones = resolved;
+      }
+      // Refresh labels to match new count, preserving any that still apply
+      settings.labels = settings.timezones.map(z => defaultLabelFor(z, settings.labelStyle));
+      changeStructural();
+      // Refresh tz box with canonical short names
+      e.target.value = tzToDisplay(settings.timezones);
+      $('opt-labels').value = '';
+    });
+
+    $('opt-labels').addEventListener('change', (e) => {
+      const raw = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
+      settings.labels = settings.timezones.map((_, i) => raw[i] || defaultLabelFor(settings.timezones[i], settings.labelStyle));
+      changeStructural();
+    });
+
+    // Segments (radio-like button groups)
+    form.querySelectorAll('.segment').forEach(seg => {
+      seg.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const name = seg.dataset.name;
+        const value = btn.dataset.value;
+        setSegment(name, value);
+        if (name === 'face') {
+          settings.face = value;
+          const isDigital = value === 'digital';
+          const isAnalog = value === 'analog';
+          const isLinear = value === 'linear';
+          const hasSecondHand = isAnalog || isLinear;
+          $('hour-format-field').hidden = !isDigital;
+          $('digital-toggles-row').hidden = !isDigital;
+          $('analog-only-row').hidden  = !isAnalog;
+          $('linear-only-row').hidden  = !isLinear;
+          $('linear-dot-row').hidden   = !isLinear;
+          $('second-hand-row').hidden  = !hasSecondHand;
+          $('analog-anim-field').hidden = !hasSecondHand;
+          changeStructural();
+        } else if (name === 'linearDotSize') {
+          settings.linearDotSize = value;
+          changeStructural();
+        } else if (name === 'linearDot') {
+          settings.linearDot = value;
+          // CSS-only change; just flip the data attribute on each dial.
+          for (const b of blocks) b.wrap.querySelector('.linear')?.setAttribute('data-dot', value);
+          pushUrl(); refreshUrlBox();
+        } else if (name === 'secondAnim') {
+          settings.secondAnim = value;
+          changeStructural();
+        } else if (name === 'format') {
+          settings.format = value === '12' ? 12 : 24;
+          changeStructural();
+        } else if (name === 'theme') {
+          settings.theme = value;
+          changeAppearance();
+        } else if (name === 'weatherMode') {
+          if (value === 'off') {
+            settings.weather = { mode: 'off' };
+            weatherRaw = '';
+          } else if (value === 'auto') {
+            settings.weather = { mode: 'auto' };
+            weatherRaw = 'auto';
+          } else if (value === 'fixed') {
+            // Keep existing coords if any, else placeholder
+            const v = $('opt-weather-coords').value.trim();
+            const parts = v.split(',').map(s => parseFloat(s));
+            if (parts.length === 2 && !parts.some(Number.isNaN)) {
+              settings.weather = { mode: 'fixed', lat: parts[0], lon: parts[1] };
+              weatherRaw = `${parts[0]},${parts[1]}`;
+            } else {
+              settings.weather = { mode: 'off' }; // wait for coords
+              weatherRaw = '';
+            }
+          }
+          const active = value !== 'off';
+          $('weather-coords-field').hidden = value !== 'fixed';
+          $('weather-units-field').hidden = !active;
+          $('weather-display-row').hidden = !active;
+          $('weather-toggles-row').hidden = !active;
+          $('weather-style-field').hidden = !active;
+          changeWeather();
+        } else if (name === 'units') {
+          settings.units = value;
+          changeWeather();
+        } else if (name === 'datePos') {
+          settings.datePos = value;
+          changeDate();
+        } else if (name === 'size') {
+          settings.size = value;
+          fitTimes();
+          pushUrl(); refreshUrlBox();
+        } else if (name === 'dateSize') {
+          settings.dateSize = value;
+          applyTheme();  // re-applies --date-scale
+          pushUrl(); refreshUrlBox();
+        } else if (name === 'globalSize') {
+          settings.globalSize = value;
+          applyTheme();  // re-applies --global-scale
+          pushUrl(); refreshUrlBox();
+        } else if (name === 'weatherSize') {
+          settings.weatherSize = value;
+          applyTheme();  // re-applies --weather-scale
+          pushUrl(); refreshUrlBox();
+        } else if (name === 'weatherPos') {
+          settings.weatherPos = value;
+          applyWeatherDisplay();
+          applyLogoPosition();
+          pushUrl(); refreshUrlBox();
+        } else if (name === 'weatherStyle') {
+          settings.weatherStyle = value;
+          applyWeatherDisplay();
+          pushUrl(); refreshUrlBox();
+        } else if (name === 'labelStyle') {
+          settings.labelStyle = value;
+          // Re-derive labels for any that weren't user-overridden
+          settings.labels = settings.timezones.map((z, i) => {
+            const oldDerived = defaultLabelFor(z, value === 'code' ? 'full' : 'code');
+            return settings.labels[i] === oldDerived ? defaultLabelFor(z, value) : settings.labels[i];
+          });
+          changeStructural();
+        }
+      });
+    });
+
+    // Selects
+    $('opt-font').addEventListener('change', (e) => {
+      settings.font = e.target.value;
+      changeAppearance();
+    });
+    $('opt-layout').addEventListener('change', (e) => {
+      settings.layout = e.target.value;
+      container.dataset.layout = chooseLayout(settings.timezones.length);
+      fitTimes();
+      pushUrl(); refreshUrlBox();
+    });
+
+    // Toggles
+    $('opt-seconds').addEventListener('change', (e) => {
+      settings.showSeconds = e.target.checked;
+      changeStructural();
+    });
+    $('opt-date').addEventListener('change', (e) => {
+      settings.showDate = e.target.checked;
+      changeDate();
+    });
+    $('opt-date-format').addEventListener('change', (e) => {
+      settings.dateFormat = e.target.value;
+      changeDate();
+    });
+    $('opt-blink').addEventListener('change', (e) => {
+      settings.blink = e.target.checked;
+      changeAppearance();
+    });
+    $('opt-kiosk').addEventListener('change', (e) => {
+      settings.kiosk = e.target.checked;
+      changeKiosk();
+    });
+    $('opt-meridian').addEventListener('change', (e) => {
+      settings.meridian = e.target.checked;
+      changeStructural();
+    });
+    $('opt-logo').addEventListener('change', (e) => {
+      settings.showLogo = e.target.checked;
+      applyLogoPosition();
+      pushUrl(); refreshUrlBox();
+    });
+    $('opt-analog-dial').addEventListener('change', (e) => {
+      settings.analogDial = e.target.checked;
+      changeStructural();
+    });
+    $('opt-analog-numerals').addEventListener('change', (e) => {
+      settings.analogNumerals = e.target.checked;
+      changeStructural();
+    });
+    $('opt-analog-arrows').addEventListener('change', (e) => {
+      settings.analogArrows = e.target.checked;
+      changeStructural();
+    });
+    $('opt-analog-second').addEventListener('change', (e) => {
+      settings.analogSecond = e.target.checked;
+      changeStructural();
+    });
+    $('opt-linear-numerals').addEventListener('change', (e) => {
+      settings.linearNumerals = e.target.checked;
+      changeStructural();   // numerals change the SVG layout (track Y spacing)
+    });
+    $('opt-linear-ticks').addEventListener('change', (e) => {
+      settings.linearTicks = e.target.checked;
+      // CSS-only flip
+      for (const b of blocks) b.wrap.querySelector('.linear')?.setAttribute('data-ticks', e.target.checked ? '1' : '0');
+      pushUrl(); refreshUrlBox();
+    });
+    $('opt-linear-full').addEventListener('change', (e) => {
+      settings.linearFull = e.target.checked;
+      for (const b of blocks) b.wrap.querySelector('.linear')?.setAttribute('data-full', e.target.checked ? '1' : '0');
+      pushUrl(); refreshUrlBox();
+    });
+    $('opt-weather-icon').addEventListener('change', (e) => {
+      settings.weatherIcon = e.target.checked;
+      applyWeatherDisplay();
+      pushUrl(); refreshUrlBox();
+    });
+    $('opt-weather-condition').addEventListener('change', (e) => {
+      settings.weatherCondition = e.target.checked;
+      applyWeatherDisplay();
+      pushUrl(); refreshUrlBox();
+    });
+    $('opt-weather-sun').addEventListener('change', (e) => {
+      settings.weatherSun = e.target.checked;
+      applyWeatherDisplay();
+      pushUrl(); refreshUrlBox();
+    });
+    $('opt-big-weather-icon').addEventListener('change', (e) => {
+      settings.bigWeatherIcon = e.target.checked;
+      applyWeatherDisplay();
+      pushUrl(); refreshUrlBox();
+    });
+    $('opt-big-weather-temp').addEventListener('change', (e) => {
+      settings.bigWeatherTemp = e.target.checked;
+      applyWeatherDisplay();
+      pushUrl(); refreshUrlBox();
+    });
+    $('opt-big-date').addEventListener('change', (e) => {
+      settings.bigDate = e.target.checked;
+      changeDate();
+    });
+
+    // Weather coords
+    $('opt-weather-coords').addEventListener('change', (e) => {
+      const parts = e.target.value.split(',').map(s => parseFloat(s));
+      if (parts.length === 2 && !parts.some(Number.isNaN)
+          && parts[0] >= -90 && parts[0] <= 90 && parts[1] >= -180 && parts[1] <= 180) {
+        settings.weather = { mode: 'fixed', lat: parts[0], lon: parts[1] };
+        weatherRaw = `${parts[0]},${parts[1]}`;
+        changeWeather();
+      }
+    });
+
+    // Colors
+    $('opt-fg').addEventListener('input', (e) => {
+      settings.fg = e.target.value;
+      changeAppearance();
+    });
+    $('opt-bg').addEventListener('input', (e) => {
+      settings.bg = e.target.value;
+      changeAppearance();
+    });
+    $('opt-fg-clear').addEventListener('click', () => {
+      settings.fg = null;
+      changeAppearance();
+      populatePanel(); // refresh color input to resolved value
+    });
+    $('opt-bg-clear').addEventListener('click', () => {
+      settings.bg = null;
+      changeAppearance();
+      populatePanel();
+    });
+    $('opt-accent').addEventListener('input', (e) => {
+      settings.accent = e.target.value;
+      changeAppearance();
+    });
+    $('opt-accent-clear').addEventListener('click', () => {
+      settings.accent = null;
+      changeAppearance();
+      populatePanel();
+    });
+
+    // Copy URL
+    $('copy-url').addEventListener('click', async () => {
+      const btn = $('copy-url');
+      try {
+        await navigator.clipboard.writeText(location.href);
+        const orig = btn.textContent;
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = orig; }, 1200);
+      } catch (_) {
+        $('opt-url').select();
+      }
+    });
+
+    // Reset all
+    $('reset-all').addEventListener('click', () => {
+      history.replaceState(null, '', location.pathname);
+      settings = parseSettings();
+      weatherRaw = '';
+      applyTheme();
+      applyFont();
+      buildClocks();
+      applyDateCorner();
+      startTickerIfNeeded();
+      applyWeather();
+      applyKiosk();
+      applyLogoPosition();
+      populatePanel();
+    });
+
+    // =========================================================================
+    // Presets
+    // =========================================================================
+    const BUILTIN_PRESETS = [
+      { name: 'Minimal',     query: '?s=0&d=0' },
+      { name: 'Bedside',     query: '?t=dark&k=1&s=0' },
+      { name: 'World clocks', query: '?z=nyc,london,tokyo&ls=code&dp=under' },
+      { name: 'Analog',      query: '?fc=analog&as=1' },
+      { name: 'Watch',       query: '?fc=analog&as=1&sa=sweep&an=1&aa=1' },
+      { name: 'Linear',      query: '?fc=linear&as=1&sa=sweep' },
+      { name: 'Mono weather', query: '?f=mono&w=1' },
+      { name: 'Light serif',  query: '?t=light&f=serif' },
+    ];
+    const LS_KEY = 'airclock.presets';
+
+    function loadCustomPresets() {
+      try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; }
+      catch (_) { return []; }
+    }
+    function saveCustomPresets(list) {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(list)); } catch (_) {}
+    }
+
+    function applyPresetQuery(query) {
+      // Replace URL, re-parse, re-render everything.
+      const url = location.pathname + (query.startsWith('?') ? query : '?' + query);
+      history.replaceState(null, '', url);
+      settings = parseSettings();
+      const p = new URLSearchParams(location.search);
+      weatherRaw = p.get('w') ?? p.get('weather') ?? '';
+      applyTheme();
+      applyFont();
+      buildClocks();
+      applyDateCorner();
+      startTickerIfNeeded();
+      applyWeather();
+      applyKiosk();
+      applyLogoPosition();
+      populatePanel();
+    }
+
+    function renderPresetChips() {
+      const host = $('preset-chips');
+      host.innerHTML = '';
+      const builtins = BUILTIN_PRESETS.map(p => ({ ...p, builtin: true }));
+      const customs  = loadCustomPresets().map(p => ({ ...p, builtin: false }));
+      for (const preset of [...builtins, ...customs]) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'preset-chip';
+        chip.dataset.builtin = preset.builtin ? '1' : '0';
+        chip.textContent = preset.name;
+        chip.title = preset.query;
+        chip.addEventListener('click', () => applyPresetQuery(preset.query));
+        if (!preset.builtin) {
+          const del = document.createElement('span');
+          del.className = 'del';
+          del.textContent = '×';
+          del.setAttribute('role', 'button');
+          del.setAttribute('aria-label', `Delete preset ${preset.name}`);
+          del.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const list = loadCustomPresets().filter(c => c.name !== preset.name);
+            saveCustomPresets(list);
+            renderPresetChips();
+          });
+          chip.appendChild(del);
+        }
+        host.appendChild(chip);
+      }
+    }
+
+    $('save-preset').addEventListener('click', () => {
+      const name = prompt('Preset name?');
+      if (!name) return;
+      const trimmed = name.trim().slice(0, 40);
+      if (!trimmed) return;
+      const query = serializeSettings(settings, weatherRaw) || '?';
+      const list = loadCustomPresets().filter(c => c.name !== trimmed);
+      list.push({ name: trimmed, query });
+      saveCustomPresets(list);
+      renderPresetChips();
+    });
+
+    renderPresetChips();
+
+    // Follow OS color-scheme changes when theme=auto
+    if (matchMedia) {
+      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        if (settings.theme === 'auto') applyTheme();
+      });
+    }
+  </script>
+</Base>
