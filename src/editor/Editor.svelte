@@ -1,0 +1,342 @@
+<!--
+  The editor. Loaded only when someone edits, so the clock itself stays
+  small. The clock keeps running, live, in the space beside the panel (on a
+  phone: above the sheet); every change shows at once and is one undo step.
+-->
+<script lang="ts">
+  import './editor.css';
+  import { onMount, tick } from 'svelte';
+  import { fly } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
+  import {
+    History,
+    addWidget,
+    duplicateWidget,
+    find,
+    moveWidget,
+    neighbour,
+    removeWidget,
+    resize,
+    setDisplay,
+    sizeOf,
+  } from '../lib/edit';
+  import { listSaved, type Saved } from '../lib/saved';
+  import type { Design, WidgetType } from '../lib/schema';
+  import DesignPane from './DesignPane.svelte';
+  import WidgetPane from './WidgetPane.svelte';
+  import Overlay from './Overlay.svelte';
+  import Icon from './Icon.svelte';
+
+  let {
+    design,
+    set,
+    close,
+    start = 'design',
+  }: { design: Design; set: (next: Design) => void; close: () => void; start?: 'design' | 'presets' } = $props();
+
+  const steps = new History();
+  let version = $state(0);
+  // `version` changes with every step, so these re-read the history.
+  const canUndo = $derived.by(() => version >= 0 && steps.canUndo);
+  const canRedo = $derived.by(() => version >= 0 && steps.canRedo);
+
+  let selected = $state<string | null>(null);
+  let focusZone = $state(false);
+  let view = $state<'none' | 'share' | 'devices'>('none');
+  let saved = $state<Saved[]>(listSaved());
+  let keyboard = $state(matchMedia('(hover: hover) and (pointer: fine)').matches);
+  let wide = $state(matchMedia('(min-width: 760px)').matches);
+  let full = $state(false);
+  let panel = $state<HTMLElement>();
+  let body = $state<HTMLElement>();
+  let announce = $state('');
+
+  const w = $derived(find(design, selected));
+
+  /** Every change goes through here: one undo step, or merged into the last when `key` repeats quickly. */
+  function apply(next: Design, key?: string) {
+    if (next === design) return;
+    steps.record($state.snapshot(design) as Design, key);
+    version++;
+    set(next);
+  }
+
+  function undo() {
+    const prev = steps.undo($state.snapshot(design) as Design);
+    if (!prev) return;
+    set(prev);
+    version++;
+    announce = 'Undone';
+  }
+
+  function redo() {
+    const next = steps.redo($state.snapshot(design) as Design);
+    if (!next) return;
+    set(next);
+    version++;
+    announce = 'Redone';
+  }
+
+  function select(id: string | null, zone = false) {
+    selected = id;
+    focusZone = zone;
+  }
+
+  function add(type: WidgetType) {
+    const r = addWidget(design, type);
+    apply(r.design);
+    // A new clock asks for its city straight away.
+    select(r.id, type === 'clock' || type === 'weather');
+  }
+
+  function duplicate() {
+    if (!w) return;
+    const r = duplicateWidget(design, w.id);
+    apply(r.design);
+    select(r.id, w.type === 'clock');
+    announce = 'Duplicated';
+  }
+
+  function remove() {
+    if (!w) return;
+    apply(removeWidget(design, w.id));
+    select(null);
+    announce = 'Deleted. Ctrl+Z brings it back.';
+  }
+
+  const ARROWS: Record<string, [number, number]> = {
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+  };
+
+  function onKey(e: KeyboardEvent) {
+    if (e.key !== 'Tab') keyboard = true;
+    const typing = (e.target as Element | null)?.closest?.('input:not([type=range]), textarea, select, [contenteditable]');
+    const mod = e.metaKey || e.ctrlKey;
+    const k = e.key.toLowerCase();
+    if (view !== 'none') return; // the sheet handles its own keys
+    if (mod && k === 'z' && !typing) {
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+      return;
+    }
+    if (mod && k === 'y' && !typing) {
+      e.preventDefault();
+      redo();
+      return;
+    }
+    if (mod && k === 'd') {
+      e.preventDefault();
+      duplicate();
+      return;
+    }
+    if (typing || mod || e.altKey) {
+      if (e.key === 'Escape' && typing) (typing as HTMLElement).blur();
+      return;
+    }
+    const onRange = (e.target as Element | null)?.matches?.('input[type=range]');
+    switch (e.key) {
+      case 'Escape':
+        if (selected) select(null);
+        else close();
+        break;
+      case 'e':
+      case 'E':
+        close();
+        break;
+      case 'Delete':
+      case 'Backspace':
+        if (!w) return;
+        remove();
+        break;
+      case '+':
+      case '=':
+      case '-':
+      case '_': {
+        const up = e.key === '+' || e.key === '=';
+        if (w) {
+          const s = sizeOf(design, w.id);
+          apply(resize(design, w.id, s.value * (up ? 1.08 : 1 / 1.08)), 'key-size:' + w.id);
+        } else apply(setDisplay(design, 'fill', design.display.fill + (up ? 0.05 : -0.05)), 'fill');
+        break;
+      }
+      default:
+        if (ARROWS[e.key] && w && !onRange) {
+          const [dx, dy] = ARROWS[e.key];
+          const slot = neighbour(w.slot, dx, dy);
+          if (slot === w.slot) return;
+          apply(moveWidget(design, w.id, slot));
+          break;
+        }
+        return;
+    }
+    e.preventDefault();
+  }
+
+  // The clock makes room for the panel: beside it on wide screens, above it on phones.
+  $effect(() => {
+    const root = document.documentElement.style;
+    if (wide) {
+      root.setProperty('--edit-right', '360px');
+      root.removeProperty('--edit-bottom');
+    } else {
+      root.setProperty('--edit-bottom', '50dvh');
+      root.removeProperty('--edit-right');
+    }
+    return () => {
+      root.removeProperty('--edit-right');
+      root.removeProperty('--edit-bottom');
+    };
+  });
+
+  // A new selection starts at the top of the panel.
+  $effect(() => {
+    void selected;
+    body?.scrollTo({ top: 0 });
+  });
+
+  onMount(() => {
+    const mq = matchMedia('(min-width: 760px)');
+    const onWide = () => (wide = mq.matches);
+    mq.addEventListener('change', onWide);
+    void tick().then(() => panel?.focus({ preventScroll: true }));
+    return () => mq.removeEventListener('change', onWide);
+  });
+
+  // Loaded on first use; most edits never share.
+  const ShareSheet = () => import('./ShareSheet.svelte');
+  const Devices = () => import('./Devices.svelte');
+</script>
+
+<svelte:window onkeydown={onKey} />
+
+<Overlay
+  {design}
+  {selected}
+  onselect={(id) => select(id)}
+  onmove={(id, slot, index) => apply(moveWidget(design, id, slot, index))}
+  onresize={(id, v, key) => apply(resize(design, id, v), key)}
+  sizeValue={(id) => sizeOf(design, id)}
+/>
+
+<aside
+  class={['panel', 'ed', { wide, full }]}
+  aria-label="Editor"
+  tabindex="-1"
+  bind:this={panel}
+  transition:fly={wide ? { x: 360, duration: 260, easing: cubicOut, opacity: 1 } : { y: 400, duration: 260, easing: cubicOut, opacity: 1 }}
+>
+  <div class="bar">
+    {#if !wide}
+      <button class="grab" aria-label={full ? 'Make the editor smaller' : 'Make the editor taller'} onclick={() => (full = !full)}>
+        <span></span>
+      </button>
+    {/if}
+    <div class="bar-row">
+      <button class="ui-icon" onclick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)"><Icon name="undo" /></button>
+      <button class="ui-icon" onclick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><Icon name="redo" /></button>
+      <span class="spacer"></span>
+      <button class="ui-icon" onclick={() => (view = 'devices')} aria-label="Preview on devices" title="Preview on devices">
+        <Icon name="devices" />
+      </button>
+      <button class="ui-btn" onclick={() => (view = 'share')}><Icon name="share" size={16} />Share</button>
+      <button class="ui-btn primary" onclick={close}>Done</button>
+    </div>
+  </div>
+  <div class="body" bind:this={body}>
+    {#if w}
+      <WidgetPane
+        {design}
+        {w}
+        {apply}
+        {focusZone}
+        onback={() => select(null)}
+        onremove={remove}
+        onduplicate={duplicate}
+      />
+    {:else}
+      <DesignPane
+        {design}
+        {apply}
+        select={(id) => select(id)}
+        {add}
+        {saved}
+        {keyboard}
+        startOpen={start === 'presets'}
+        onsavedchange={() => (saved = listSaved())}
+      />
+    {/if}
+  </div>
+  <div class="ui-sr" aria-live="polite">{announce}</div>
+</aside>
+
+{#if view === 'share'}
+  {#await ShareSheet() then { default: Sheet }}
+    <Sheet {design} onclose={() => (view = 'none')} onsaved={() => (saved = listSaved())} />
+  {/await}
+{:else if view === 'devices'}
+  {#await Devices() then { default: Strip }}
+    <Strip {design} onclose={() => (view = 'none')} />
+  {/await}
+{/if}
+
+<style>
+  .panel {
+    position: fixed;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    background: var(--ui-bg);
+    outline: none;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 50dvh;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 30px rgb(0 0 0 / 0.35);
+    transition: height 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .panel.full { height: 92dvh; }
+  .panel.wide {
+    left: auto;
+    top: 0;
+    width: 360px;
+    height: auto;
+    border-radius: 0;
+    border-left: 1px solid var(--ui-line);
+    box-shadow: none;
+  }
+  .bar {
+    flex: none;
+    border-bottom: 1px solid var(--ui-line);
+  }
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 10px 8px 8px;
+  }
+  .spacer { flex: 1; }
+  .grab {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+  .grab span { width: 40px; height: 4px; border-radius: 4px; background: var(--ui-line); }
+  .body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: env(safe-area-inset-bottom);
+    scrollbar-width: thin;
+  }
+</style>

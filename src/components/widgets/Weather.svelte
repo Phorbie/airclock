@@ -1,15 +1,22 @@
 <script lang="ts">
-  import { feedFor } from '../../lib/weather.svelte';
+  import { getContext } from 'svelte';
+  import { feedFor, type Reading } from '../../lib/weather.svelte';
   import { describeCode } from '../../lib/wmo';
   import type { WeatherProps, Location } from '../../lib/schema';
   import WeatherIcon from './WeatherIcon.svelte';
 
   let { p, edge }: { p: WeatherProps; edge: boolean } = $props();
 
-  const feed = $derived(feedFor(p.place as Location, p.units as 'auto' | 'c' | 'f'));
-  $effect(() => feed.use());
+  // Previews (editor, gallery) show a sample instead of asking for location.
+  const preview = getContext<boolean>('ac:preview');
+  const SAMPLE: Reading = { temp: 18, code: 2, isDay: true, sunrise: '07:12', sunset: '16:31', fetched: 0 };
 
-  const r = $derived(feed.reading);
+  const feed = $derived(feedFor(p.place as Location, p.units as 'auto' | 'c' | 'f'));
+  $effect(() => {
+    if (!preview) return feed.use();
+  });
+
+  const r = $derived(preview ? SAMPLE : feed.reading);
   const info = $derived(r ? describeCode(r.code) : null);
   const bigIcon = $derived(p.emphasis === 'icon' || p.emphasis === 'both');
   const bigTemp = $derived(p.emphasis === 'temp' || p.emphasis === 'both');
@@ -18,13 +25,13 @@
   );
 </script>
 
-<div class="weather" class:edge class:stale={feed.status === 'stale'} title={r ? `Updated ${updated}` : undefined}>
+<div class={['weather', { edge, stale: !preview && feed.status === 'stale' }]} title={r ? `Updated ${updated}` : undefined}>
   {#if r && info}
-    <div class="main" class:big={bigIcon || bigTemp}>
+    <div class={['main', { big: bigIcon || bigTemp }]}>
       {#if p.icon}
-        <span class="icon" class:big={bigIcon}><WeatherIcon kind={info.icon} day={r.isDay} style={p.iconStyle} /></span>
+        <span class={['icon', { big: bigIcon }]}><WeatherIcon kind={info.icon} day={r.isDay} style={p.iconStyle} /></span>
       {/if}
-      <span class="temp" class:big={bigTemp}>{r.temp}°<span class="unit">{feed.units.toUpperCase()}</span></span>
+      <span class={['temp', { big: bigTemp }]}>{r.temp}°<span class="unit">{feed.units.toUpperCase()}</span></span>
     </div>
     {#if p.condition && info.text}<div class="line">{info.text}</div>{/if}
     {#if p.sun && r.sunrise && r.sunset}
@@ -32,7 +39,9 @@
         <span>↑ {r.sunrise}</span><span>↓ {r.sunset}</span>
       </div>
     {/if}
-    {#if p.name && feed.name}<div class="line name">{feed.name}{feed.approx ? ' (approx.)' : ''}</div>{/if}
+    {#if p.name && (preview || feed.name)}
+      <div class="line name">{preview ? (typeof p.place === 'object' && p.place.name) || 'Your city' : feed.name}{!preview && feed.approx ? ' (approx.)' : ''}</div>
+    {/if}
   {:else if feed.status === 'denied'}
     <div class="line note">Weather needs your location or a city</div>
   {:else if feed.status === 'error'}

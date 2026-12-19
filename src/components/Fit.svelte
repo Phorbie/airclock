@@ -45,10 +45,10 @@
     const cells = Array.from(box.querySelectorAll<HTMLElement>('.fit-cell'));
     const n = widgets.length;
     if (!W || !H || cells.length !== n || !n) return;
-    const em = cells.map((c) => {
-      const r = c.getBoundingClientRect();
-      return { w: r.width / size, h: r.height / size };
-    });
+    // Layout sizes, not getBoundingClientRect: previews are scaled with transforms.
+    const em = cells.map((c) => ({ w: c.offsetWidth / size, h: c.offsetHeight / size }));
+    // A cell still loading has no size yet; its ResizeObserver calls again when it has one.
+    if (em.some((e) => !e.w || !e.h)) return;
     let best = 0;
     let bestCols = 1;
     for (const c of candidates(n)) {

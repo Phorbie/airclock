@@ -21,7 +21,7 @@
   );
 </script>
 
-<div class="date" class:edge class:big={p.big}>
+<div class={['date', { edge, big: p.big }]}>
   {#if p.big}
     <div class="bigrow">
       <span class="num">{big.day}</span>

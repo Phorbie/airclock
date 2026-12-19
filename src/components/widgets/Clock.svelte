@@ -50,7 +50,7 @@
   const hasMeta = $derived(!!(label || offset || dayMark || sky));
 </script>
 
-<div class="clock {p.face}" class:edge class:beside={p.date === 'beside'} class:off={offHours}>
+<div class={['clock', p.face, { edge, beside: p.date === 'beside', off: offHours }]}>
   {#if hasMeta}
     <div class="meta">
       {#if sky}

@@ -1,0 +1,415 @@
+<!--
+  The inspector when no widget is selected: starting points, the widgets,
+  colors, font, layout and screen settings.
+-->
+<script lang="ts">
+  import { DISPLAY, THEME, WIDGETS, WIDGET_TYPES, sameDesign, validate, type Design, type WidgetType, type Zone } from '../lib/schema';
+  import { AA, BUILT_IN, contrast, fixContrast, setDisplay, setTheme, shownColors } from '../lib/edit';
+  import { DEFAULT_DESIGN, PRESETS } from '../lib/presets';
+  import { deleteSaved, type Saved } from '../lib/saved';
+  import { zoneName } from '../lib/time';
+  import { FONT_LABELS, PALETTES, SWATCHES, WIDGET_BLURBS, optionLabel } from './hints';
+  import ColorField from './controls/ColorField.svelte';
+  import Segmented from './controls/Segmented.svelte';
+  import Slider from './controls/Slider.svelte';
+  import Toggle from './controls/Toggle.svelte';
+  import Icon from './Icon.svelte';
+  import Thumb from '../components/Thumb.svelte';
+
+  let {
+    design,
+    apply,
+    select,
+    add,
+    saved,
+    onsavedchange,
+    keyboard,
+    startOpen = false,
+  }: {
+    design: Design;
+    apply: (next: Design, key?: string) => void;
+    select: (id: string) => void;
+    add: (type: WidgetType) => void;
+    saved: Saved[];
+    onsavedchange: () => void;
+    keyboard: boolean;
+    startOpen?: boolean;
+  } = $props();
+
+  let adding = $state(false);
+  let gallery = $state<HTMLElement>();
+
+  $effect(() => {
+    if (startOpen) gallery?.scrollIntoView({ block: 'start' });
+  });
+
+  const starts = $derived([
+    ...saved.map((s) => ({ id: s.id, name: s.name, design: s.design, saved: true })),
+    { id: 'default', name: 'Default', design: DEFAULT_DESIGN, saved: false },
+    ...PRESETS.map((p) => ({ id: p.id, name: p.name, design: p.design, saved: false })),
+  ]);
+
+  const SAMPLES: Record<WidgetType, Design> = {
+    clock: validate({ widgets: [{ type: 'clock', slot: 'c' }] }),
+    date: validate({ widgets: [{ type: 'date', slot: 'c', props: { zone: 'local' } }] }),
+    weather: validate({ widgets: [{ type: 'weather', slot: 'c' }] }),
+    logo: validate({ widgets: [{ type: 'logo', slot: 'c' }] }),
+  };
+  // The sample thumbnails wear the design's own colors.
+  const sample = (t: WidgetType) => validate({ ...SAMPLES[t], theme: design.theme });
+
+  const prefersDark = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)').matches : true;
+  const shown = $derived(shownColors(design.theme, prefersDark));
+  const ratio = $derived(contrast(shown.fg, shown.bg));
+
+  function palette(p: (typeof PALETTES)[number]) {
+    const d = $state.snapshot(design) as Design;
+    apply(validate({ ...d, theme: { ...d.theme, mode: p.mode, fg: p.fg, bg: p.bg, accent: p.accent } }));
+  }
+  const paletteOn = (p: (typeof PALETTES)[number]) =>
+    design.theme.mode === p.mode && design.theme.fg === p.fg && design.theme.bg === p.bg && design.theme.accent === p.accent;
+  const swatch = (p: (typeof PALETTES)[number]) => ({ fg: p.fg ?? BUILT_IN[p.mode].fg, bg: p.bg ?? BUILT_IN[p.mode].bg });
+
+  function summary(w: Design['widgets'][number]): string {
+    const p = w.props;
+    switch (w.type) {
+      case 'clock':
+        return `${p.zone === 'local' ? 'Local time' : zoneName(p.zone as Zone)} · ${optionLabel('face', String(p.face))}`;
+      case 'date':
+        return p.zone === 'local' ? 'Local date' : p.zone === 'clock' ? 'Follows the first clock' : zoneName(p.zone as Zone);
+      case 'weather':
+        return p.place === 'auto' ? 'Your location' : (p.place as { name?: string }).name ?? 'Set place';
+      default:
+        return '';
+    }
+  }
+  const SLOT_SHORT: Record<string, string> = { tl: 'Top left', tc: 'Top', tr: 'Top right', ml: 'Left', c: 'Center', mr: 'Right', bl: 'Bottom left', bc: 'Bottom', br: 'Bottom right' };
+  const ICON: Record<WidgetType, 'clock' | 'date' | 'weather' | 'logo'> = { clock: 'clock', date: 'date', weather: 'weather', logo: 'logo' };
+
+  const centered = $derived(design.widgets.filter((w) => w.slot === 'c').length);
+  const KEYS = [
+    ['Click', 'Select a widget'],
+    ['Drag', 'Move it to another spot'],
+    ['Scroll', 'Resize it'],
+    ['← ↑ → ↓', 'Move the selected widget'],
+    ['Del', 'Delete it'],
+    ['Ctrl D', 'Duplicate it'],
+    ['Ctrl Z', 'Undo'],
+    ['Ctrl ⇧ Z', 'Redo'],
+    ['Esc', 'Back, then close'],
+    ['E', 'Close the editor'],
+  ];
+</script>
+
+<section class="ui-section" bind:this={gallery}>
+  <h3 class="ui-title">Start from</h3>
+  <div class="starts" role="list">
+    {#each starts as s (s.id)}
+      {const on = $derived(sameDesign(s.design, design))}
+      <div class="start" role="listitem">
+        <button class={['card', { on }]} aria-pressed={on} onclick={() => apply(validate($state.snapshot(s.design)))} title={s.name}>
+          <Thumb design={s.design} label="Preview of {s.name}" />
+        </button>
+        <span class="start-name">{s.name}</span>
+        {#if s.saved}
+          <button
+            class="forget"
+            aria-label="Delete {s.name} from your designs"
+            title="Delete from your designs"
+            onclick={() => {
+              deleteSaved(s.id);
+              onsavedchange();
+            }}><Icon name="close" size={12} /></button
+          >
+        {/if}
+      </div>
+    {/each}
+  </div>
+  <a class="all" href="/presets">The gallery and every option</a>
+</section>
+
+<section class="ui-section">
+  <h3 class="ui-title">
+    Widgets
+    <button class="ui-btn ghost add-btn" aria-expanded={adding} onclick={() => (adding = !adding)}>
+      <Icon name={adding ? 'close' : 'plus'} size={16} />{adding ? 'Close' : 'Add'}
+    </button>
+  </h3>
+  {#if adding}
+    <div class="palette">
+      {#each WIDGET_TYPES as t (t)}
+        <button
+          class="kind"
+          onclick={() => {
+            add(t);
+            adding = false;
+          }}
+        >
+          <span class="kind-thumb"><Thumb design={sample(t)} w={640} h={360} label="{WIDGETS[t].label} sample" /></span>
+          <span class="kind-name">{WIDGETS[t].label}</span>
+          <span class="kind-blurb">{WIDGET_BLURBS[t]}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+  {#if design.widgets.length}
+    <ul class="list">
+      {#each design.widgets as w (w.id)}
+        <li>
+          <button onclick={() => select(w.id)}>
+            <Icon name={ICON[w.type]} size={17} />
+            <span class="w-name">{WIDGETS[w.type].label}</span>
+            <span class="w-sum">{summary(w)}</span>
+            <span class="w-slot">{SLOT_SHORT[w.slot]}</span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {:else if !adding}
+    <p class="ui-hint">An empty screen. Add a clock to begin.</p>
+  {/if}
+</section>
+
+<section class="ui-section">
+  <h3 class="ui-title">Colors</h3>
+  <div class="palettes">
+    {#each PALETTES as p (p.name)}
+      {const c = $derived(swatch(p))}
+      <button class={['pal', { on: paletteOn(p) }]} aria-pressed={paletteOn(p)} onclick={() => palette(p)} style:--pf={c.fg} style:--pb={c.bg}>
+        <span class="pal-chip" aria-hidden="true">3:42</span>
+        <span>{p.name}</span>
+      </button>
+    {/each}
+  </div>
+  <div class="ui-label mode-lbl">Theme</div>
+  <Segmented
+    label="Theme"
+    value={design.theme.mode}
+    options={THEME.mode.options.map((o) => ({ value: o, label: optionLabel('mode', o) }))}
+    onchange={(v) => apply(setTheme(design, 'mode', v))}
+  />
+  <ColorField label="Text" value={design.theme.fg} swatches={SWATCHES.fg} onchange={(v) => apply(setTheme(design, 'fg', v), 'fg')} />
+  <ColorField label="Background" value={design.theme.bg} swatches={SWATCHES.bg} onchange={(v) => apply(setTheme(design, 'bg', v), 'bg')} />
+  <ColorField label="Accent" value={design.theme.accent} swatches={SWATCHES.accent} onchange={(v) => apply(setTheme(design, 'accent', v), 'accent')} />
+  {#if ratio < AA}
+    <div class="warn" role="status">
+      <Icon name="warn" size={16} />
+      <span>
+        Low contrast, {ratio.toFixed(1)}:1. Small text such as labels and dates needs 4.5:1 to read well.
+      </span>
+      <button class="ui-btn" onclick={() => apply(setTheme(design, 'fg', fixContrast(shown.fg, shown.bg)))}>Fix</button>
+    </div>
+  {/if}
+</section>
+
+<section class="ui-section">
+  <h3 class="ui-title">Font</h3>
+  <div class="fonts" role="radiogroup" aria-label="Font">
+    {#each THEME.font.options as f (f)}
+      <button role="radio" aria-checked={design.theme.font === f} class="font" onclick={() => apply(setTheme(design, 'font', f))}>
+        <span class="font-sample" data-font={f}>3:42</span>
+        <span class="font-name">{FONT_LABELS[f]}</span>
+      </button>
+    {/each}
+  </div>
+</section>
+
+<section class="ui-section">
+  <h3 class="ui-title">Layout</h3>
+  <Slider
+    label="Fill"
+    value={design.display.fill}
+    min={DISPLAY.fill.min}
+    max={DISPLAY.fill.max}
+    step={DISPLAY.fill.step}
+    format={(v) => Math.round(v * 100) + '%'}
+    onchange={(v) => apply(setDisplay(design, 'fill', v), 'fill')}
+  />
+  {#if centered > 1}
+    <div class="ui-label mode-lbl">Arrange the center</div>
+    <Segmented
+      label="Arrangement"
+      value={design.display.arrange}
+      options={DISPLAY.arrange.options.map((o) => ({ value: o, label: optionLabel('arrange', o) }))}
+      onchange={(v) => apply(setDisplay(design, 'arrange', v))}
+    />
+  {/if}
+  <Slider
+    label="Corner size"
+    value={design.display.scale}
+    min={DISPLAY.scale.min}
+    max={DISPLAY.scale.max}
+    step={DISPLAY.scale.step}
+    format={(v) => '×' + v.toFixed(2).replace(/\.?0+$/, '')}
+    onchange={(v) => apply(setDisplay(design, 'scale', v), 'scale')}
+  />
+</section>
+
+<section class="ui-section">
+  <h3 class="ui-title">Screen</h3>
+  <Toggle label={DISPLAY.kiosk.label} doc={DISPLAY.kiosk.doc} checked={design.display.kiosk} onchange={(v) => apply(setDisplay(design, 'kiosk', v))} />
+  <Toggle
+    label={DISPLAY.lowPower.label}
+    doc={DISPLAY.lowPower.doc}
+    checked={design.display.lowPower}
+    onchange={(v) => apply(setDisplay(design, 'lowPower', v))}
+  />
+</section>
+
+{#if keyboard}
+  <section class="ui-section">
+    <h3 class="ui-title">Shortcuts</h3>
+    <dl class="keys">
+      {#each KEYS as [k, v] (k)}
+        <dt>{#each k.split(' ') as part (part)}<kbd>{part}</kbd>{/each}</dt>
+        <dd>{v}</dd>
+      {/each}
+    </dl>
+  </section>
+{/if}
+
+<style>
+  .starts {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 132px;
+    gap: 10px;
+    overflow-x: auto;
+    margin: 0 -16px;
+    padding: 2px 16px 8px;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 16px;
+    scrollbar-width: thin;
+  }
+  .start { position: relative; display: grid; gap: 5px; scroll-snap-align: start; }
+  .card {
+    padding: 0;
+    border: 1px solid var(--ui-line);
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    background: var(--ui-raise);
+    transition: box-shadow 120ms ease;
+  }
+  .card:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-accent) 50%, transparent); }
+  .card.on { box-shadow: 0 0 0 2px var(--ui-accent); }
+  .start-name { font-size: 12px; color: var(--ui-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .forget {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 0;
+    display: grid;
+    place-items: center;
+    background: rgb(0 0 0 / 0.6);
+    color: #fff;
+    cursor: pointer;
+    opacity: 0;
+  }
+  .start:hover .forget, .forget:focus-visible { opacity: 1; }
+  @media (pointer: coarse) { .forget { opacity: 1; } }
+
+  .all { display: inline-block; margin-top: 4px; color: var(--ui-accent); font-size: 12.5px; text-decoration: none; }
+  .all:hover { text-decoration: underline; }
+  .add-btn { height: 28px; padding: 0 8px; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--ui-accent); }
+  .palette { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .kind {
+    display: grid;
+    gap: 2px;
+    padding: 0 0 8px;
+    border: 1px solid var(--ui-line);
+    border-radius: 10px;
+    background: var(--ui-raise);
+    cursor: pointer;
+    text-align: left;
+    overflow: hidden;
+  }
+  .kind:hover { border-color: var(--ui-accent); }
+  .kind-thumb { display: block; margin-bottom: 6px; }
+  .kind-name { padding: 0 9px; font-weight: 600; }
+  .kind-blurb { padding: 0 9px; font-size: 11.5px; color: var(--ui-muted); line-height: 1.3; }
+
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .list button {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 8px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+    color: var(--ui-muted);
+  }
+  .list button:hover { background: var(--ui-hover); }
+  .w-name { color: var(--ui-fg); font-weight: 550; }
+  .w-sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+  .w-slot { font-size: 11.5px; color: var(--ui-faint); }
+
+  .palettes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .pal {
+    display: grid;
+    gap: 4px;
+    justify-items: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    font-size: 11.5px;
+    color: var(--ui-muted);
+  }
+  .pal-chip {
+    width: 100%;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--pb);
+    color: var(--pf);
+    font-weight: 300;
+    font-size: 15px;
+    border: 1px solid color-mix(in srgb, var(--ui-fg) 14%, transparent);
+  }
+  .pal.on .pal-chip { box-shadow: 0 0 0 2px var(--ui-bg), 0 0 0 4px var(--ui-accent); }
+  .pal.on { color: var(--ui-fg); }
+  .mode-lbl { margin: 4px 0 6px; }
+
+  .warn {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+    align-items: center;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--ui-warn) 14%, transparent);
+    color: var(--ui-fg);
+    font-size: 12.5px;
+  }
+  .warn :global(svg) { color: var(--ui-warn); }
+
+  .fonts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .font {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 10px 4px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--ui-line);
+    background: var(--ui-raise);
+    cursor: pointer;
+  }
+  .font[aria-checked='true'] { border-color: var(--ui-accent); box-shadow: 0 0 0 1px var(--ui-accent); }
+  .font-sample { font-family: var(--font); font-size: 22px; font-weight: 300; line-height: 1.1; }
+  .font-name { font-size: 11.5px; color: var(--ui-muted); }
+
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; align-items: center; }
+  .keys dt { display: flex; gap: 3px; }
+  .keys dd { margin: 0; color: var(--ui-muted); }
+</style>

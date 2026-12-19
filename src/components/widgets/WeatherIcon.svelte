@@ -75,11 +75,11 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  /* Outline: strokes only; the front cloud is painted with the page colour to hide what is behind it. */
+  /* Outline: strokes only; the front cloud is painted with the page color to hide what is behind it. */
   .outline * { fill: none; stroke: currentColor; stroke-width: 1.5; }
   .outline .front { fill: var(--paper); }
   .outline .flake circle, .outline .bolt { fill: currentColor; stroke: none; }
-  /* Mono: filled shapes; a page-coloured edge keeps overlaps apart. */
+  /* Mono: filled shapes; a page-colored edge keeps overlaps apart. */
   .mono * { fill: currentColor; stroke: currentColor; stroke-width: 1.5; }
   .mono .front { stroke: var(--paper); stroke-width: 1.4; paint-order: stroke; }
   .mono .fog, .mono .drop, .mono .sun-rays { fill: none; }

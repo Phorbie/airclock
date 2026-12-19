@@ -10,6 +10,7 @@ https://airclock.net/?p=bedside                      dim, warm, kiosk, low power
 https://airclock.net/#d=…                            any design at all
 ```
 
+Press `E` (or tap **Customize**) to edit any of them on the screen itself.
 Every option, preset and city is listed at [/presets](https://airclock.net/presets),
 which is generated from the same schema the app runs on.
 
@@ -33,14 +34,30 @@ v2 is a rewrite. Compared with v1:
   low-power mode that updates once a minute, wake lock in kiosk mode, offline
   support, and a reload when a new version is deployed.
 
-The editor (Phase 2 of the plan) is next; until then the menu offers presets,
-copy link and keyboard shortcuts. [docs/parity.md](docs/parity.md) maps every v1
-option onto v2.
+- **An editor on the clock itself.** Click a widget to get its options, drag
+  it to any of the nine slots, resize it from the corner, with the scroll wheel
+  or a pinch, and undo anything. Built for a laptop and a phone alike (on a
+  phone it is a bottom sheet and the clock re-fits above it).
+  - Options are generated from the schema: the common ones first, the rest
+    under "More options".
+  - Places come from a search over about 540 bundled cities, aliases (Bombay,
+    Saigon) and IANA zones, plus Open-Meteo geocoding for anything smaller.
+    A clock keeps the name you picked.
+  - Color palettes, swatches and a contrast check with a one-tap fix.
+  - Live thumbnails of every preset and widget, a preview on six device
+    sizes, a share sheet with a QR code, and designs saved in this browser.
+  - The editor loads only when opened: the clock page stays under 40 KB of JS.
+
+[docs/parity.md](docs/parity.md) maps every v1 option onto v2.
 
 ## Keyboard
 
-`F` fullscreen · `T` theme · `H` 12/24 hours · `S` seconds · `D` date ·
-`K` kiosk · `+` `−` size · `P` presets · `Esc` close
+`E` edit · `F` fullscreen · `T` theme · `H` 12/24 hours · `S` seconds ·
+`D` date · `K` kiosk · `+` `−` size · `P` presets
+
+In the editor: `Ctrl/⌘ Z` undo · `Ctrl/⌘ Shift Z` redo · `Ctrl/⌘ D` duplicate ·
+`Delete` remove · arrows move to the next slot · `+` `−` resize ·
+`Esc` deselect, then close
 
 ## Development
 
@@ -49,15 +66,18 @@ Node 22 or later.
 ```bash
 npm install
 npm run dev          # http://localhost:4321
-npm run verify       # typecheck, unit tests, build, JS budget, screenshot matrix
+npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, screenshot matrix
 ```
 
 | Script | What it does |
 | --- | --- |
-| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, presets |
-| `npm run size` | Fails when the JS the clock page loads exceeds 40 KB gzipped |
+| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, presets, edit operations, undo, contrast, place search |
+| `npm run size` | Fails when the JS the clock page loads exceeds 40 KB gzipped; lists the lazy chunks |
+| `npm run smoke` | Keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline |
+| `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save. `SHOTS=1` also writes `screens/editor/*.png` |
 | `npm run screens` | Every preset at six viewports (phone, phone landscape, tablet, Pi 800×480, TV, ultrawide) with a fixed time and mocked weather; checks for console errors, widgets off screen or overlapping, and a center that fills too little. Writes `screens/*.png`, contact sheets and `report.json` |
 | `npm run icons` | Renders the app icons |
+| `npm run cities` | Regenerates the bundled city list (`src/editor/world-cities.ts`) from Natural Earth data |
 
 ### Layout of the code
 
@@ -72,8 +92,12 @@ src/lib/sun.ts           solar elevation for the day/night marker
 src/lib/ticker.svelte.ts the shared clock
 src/lib/weather.svelte.ts Open-Meteo feeds, shared per place, cached offline
 src/lib/kiosk.ts         wake lock, cursor hiding, fullscreen gestures
-src/components/          App, Stage (nine slots), Fit (auto-sizing), widgets, Menu
-src/pages/presets.astro  the reference page, generated at build time
+src/lib/edit.ts          editor operations, undo history, contrast
+src/lib/saved.ts         designs saved in this browser
+src/components/          App, Stage (nine slots), Fit (auto-sizing), widgets,
+                         Thumb (a live preview at any size), Gallery, Launcher
+src/editor/              the editor (lazy): panel, overlay, controls, place search
+src/pages/presets.astro  the gallery and reference page, generated at build time
 ```
 
 Weather comes from [Open-Meteo](https://open-meteo.com) and needs no key.

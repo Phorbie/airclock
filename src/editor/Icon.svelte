@@ -1,0 +1,48 @@
+<!-- Line icons for the editor, 24×24, stroked with the current color. -->
+<script lang="ts">
+  let { name, size = 18 }: { name: keyof typeof PATHS; size?: number } = $props();
+</script>
+
+<script module lang="ts">
+  const PATHS = {
+    undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+    redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
+    close: 'M6 6l12 12M18 6 6 18',
+    back: 'm15 18-6-6 6-6',
+    plus: 'M12 5v14M5 12h14',
+    trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
+    duplicate: 'M9 9h10v10H9zM5 15V5h10',
+    share: 'M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5',
+    devices: 'M3 5h12v9H3zM7 18h4M18 9h3v10h-3z',
+    check: 'm5 12 5 5 9-10',
+    search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+    pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+    chevron: 'm9 6 6 6-6 6',
+    down: 'm6 9 6 6 6-6',
+    warn: 'M12 4 2.5 20h19L12 4zM12 10v4M12 17v.5',
+    clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+    date: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+    weather: 'M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z',
+    logo: 'M5 19 10 5h1l5 14M7 14h7M19 9v.5M19 15v.5',
+    save: 'M6 3h10l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 3v5h7M8 21v-7h8v7',
+    link: 'M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1',
+    edit: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
+    move: 'M12 3v18M3 12h18M12 3 9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',
+    keyboard: 'M3 7h18v11H3zM7 11h.01M11 11h.01M15 11h.01M8 15h8',
+    expand: 'M4 14v6h6M20 10V4h-6M4 20l7-7M20 4l-7 7',
+    sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z',
+  };
+</script>
+
+<svg class="i" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true"><path d={PATHS[name]} /></svg>
+
+<style>
+  .i {
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+</style>

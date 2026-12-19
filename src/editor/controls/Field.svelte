@@ -1,0 +1,117 @@
+<!-- One option, drawn from its declaration in the schema. -->
+<script lang="ts">
+  import type { PropDef, Place } from '../../lib/schema';
+  import { DATE_FORMATS } from '../../lib/schema';
+  import { formatDate } from '../../lib/time';
+  import { optionLabel } from '../hints';
+  import Segmented from './Segmented.svelte';
+  import Toggle from './Toggle.svelte';
+  import Slider from './Slider.svelte';
+  import ColorField from './ColorField.svelte';
+  import CitySearch from './CitySearch.svelte';
+
+  let {
+    name,
+    def,
+    value,
+    onchange,
+    tz,
+    allowClock = false,
+    autofocus = false,
+    placeholder = '',
+    swatches = [],
+  }: {
+    name: string;
+    def: PropDef;
+    value: unknown;
+    onchange: (v: unknown) => void;
+    /** For live date samples. */
+    tz?: string;
+    allowClock?: boolean;
+    autofocus?: boolean;
+    placeholder?: string;
+    swatches?: string[];
+  } = $props();
+
+  const WEIGHTS: Record<string, number> = { thin: 200, light: 300, regular: 400, bold: 650 };
+  const isDateFormat = $derived(def.kind === 'enum' && def.options === DATE_FORMATS);
+  const id = 'f' + Math.random().toString(36).slice(2, 8);
+
+  function sample(f: string) {
+    try {
+      return formatDate(new Date(), tz, f);
+    } catch {
+      return f;
+    }
+  }
+</script>
+
+{#if def.kind === 'bool'}
+  <Toggle label={def.label} doc={def.doc} checked={value === true} onchange={(v) => onchange(v)} />
+{:else if def.kind === 'enum' && isDateFormat}
+  <div class="field">
+    <label for={id}>{def.label}</label>
+    <select {id} class="ui-input" value={String(value)} onchange={(e) => onchange(e.currentTarget.value)}>
+      {#each def.options as o (o)}
+        <option value={o}>{sample(o)}</option>
+      {/each}
+    </select>
+  </div>
+{:else if def.kind === 'enum' && def.options.length <= 5}
+  <div class="field">
+    <div class="ui-label">{def.label}</div>
+    <Segmented
+      label={def.label}
+      value={String(value)}
+      onchange={(v) => onchange(v)}
+      options={def.options.map((o) => ({
+        value: o,
+        label: optionLabel(name, o),
+        style: name === 'weight' ? `font-weight:${WEIGHTS[o]}` : undefined,
+      }))}
+    />
+    {#if def.doc}<div class="doc">{def.doc}</div>{/if}
+  </div>
+{:else if def.kind === 'enum'}
+  <div class="field">
+    <label for={id}>{def.label}</label>
+    <select {id} class="ui-input" value={String(value)} onchange={(e) => onchange(e.currentTarget.value)}>
+      {#each def.options as o (o)}
+        <option value={o}>{optionLabel(name, o)}</option>
+      {/each}
+    </select>
+  </div>
+{:else if def.kind === 'number'}
+  <Slider label={def.label} value={Number(value)} min={def.min} max={def.max} step={def.step} onchange={(v) => onchange(v)} />
+{:else if def.kind === 'color'}
+  <ColorField label={def.label} value={(value as string | null) ?? null} {swatches} onchange={(v) => onchange(v)} />
+{:else if def.kind === 'text'}
+  <div class="field">
+    <label for={id}>{def.label}</label>
+    <input
+      {id}
+      class="ui-input"
+      type="text"
+      maxlength={def.max}
+      value={String(value ?? '')}
+      placeholder={placeholder || 'Automatic'}
+      oninput={(e) => onchange(e.currentTarget.value)}
+    />
+    {#if def.doc}<div class="doc">{def.doc}</div>{/if}
+  </div>
+{:else if def.kind === 'zone' || def.kind === 'location'}
+  <CitySearch
+    kind={def.kind}
+    label={def.label}
+    {value}
+    {allowClock}
+    {autofocus}
+    onchange={(v: string | Place) => onchange(v)}
+  />
+{/if}
+
+<style>
+  .field { display: grid; gap: 6px; padding: 4px 0; }
+  .doc { color: var(--ui-muted); font-size: 12px; }
+  select.ui-input { appearance: auto; padding-right: 6px; }
+</style>

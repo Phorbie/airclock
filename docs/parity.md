@@ -2,8 +2,8 @@
 
 v1 kept 43 URL params. v2 replaces them with a design schema
 (`src/lib/schema.ts`), so each v1 option now lives on a widget, the theme or
-the display. **Quick** means it can be written as a readable quick param; the
-rest travel in `#d=` until the editor exposes them.
+the display. Every option is in the editor. **Quick** means it can also be
+written as a readable quick param; the rest travel in `#d=`.
 
 Old v1 links are not translated: v2 makes no promise to keep them working.
 Params that kept their names (`z`, `l`, `ls`, `fc`, `h`, `s`, `d`, `w`, `u`,
@@ -49,7 +49,7 @@ Params that kept their names (`z`, `l`, `ls`, `fc`, `h`, `s`, `d`, `w`, `u`,
 | `bigWeatherTemp` `bwt` | weather `emphasis: temp` | | `both` is new |
 | `font` `f` | theme `font` | `f` | Self-hosted, no Google Fonts request |
 | `theme` `t` | theme `mode` | `t` | |
-| `fg` `bg` `accent` | theme `fg` `bg` `accent` | `fg` `bg` `ac` | `0` returns to the theme colour |
+| `fg` `bg` `accent` | theme `fg` `bg` `accent` | `fg` `bg` `ac` | `0` returns to the theme color |
 | `kiosk` `k` | display `kiosk` | `k` | Now keeps the screen awake; double tap toggles fullscreen (documented in v1, never wired) |
 | `blink` `b` | clock `blink` | `b` | Synced to the second |
 | `logo` `lg` | logo widget | `lg` | Shown by default, top left |
@@ -66,9 +66,11 @@ All ten v1 presets are rebuilt as v2 designs and reachable as `?p=<id>`:
 weather), `serif` (Light serif), `colors` (Custom colors), `analog-world`.
 Two are new: `desk` and `calendar`.
 
-## Not yet in v2
+## Features
 
-| v1 feature | Plan |
+| v1 feature | v2 |
 | --- | --- |
-| Settings panel that edits the page live | Phase 2: the editor, generated from the schema. Today: presets menu, keyboard shortcuts, links |
-| Saving your own presets (localStorage) | Phase 2, alongside the editor |
+| Settings panel that edits the page live | The editor (`E`, or the Customize button): edits on the clock itself, with drag, resize and undo |
+| Saving your own presets (localStorage) | Share → Save to my designs. Saved designs lead "Start from" in the editor and "Your designs" in the gallery |
+
+Nothing from v1 is missing.

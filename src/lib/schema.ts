@@ -175,13 +175,21 @@ export const DISPLAY = {
 // Types derived from the declarations
 // ---------------------------------------------------------------------------
 
-type ValueOf<P extends PropDef> = P['default'] extends boolean
-  ? boolean
-  : P['default'] extends number
-    ? number
-    : P extends { kind: 'enum'; options: readonly (infer O)[] }
-      ? O
-      : P['default'];
+type ValueOf<P extends PropDef> = P extends { kind: 'zone' }
+  ? Zone
+  : P extends { kind: 'location' }
+    ? Location
+    : P extends { kind: 'color' }
+      ? string | null
+      : P extends { kind: 'text' }
+        ? string
+        : P['default'] extends boolean
+          ? boolean
+          : P['default'] extends number
+            ? number
+            : P extends { kind: 'enum'; options: readonly (infer O)[] }
+              ? O
+              : P['default'];
 type Values<M extends PropMap> = { -readonly [K in keyof M]: ValueOf<M[K]> };
 
 export type ThemeSettings = Values<typeof THEME>;

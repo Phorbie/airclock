@@ -1,0 +1,173 @@
+/**
+ * The editor, driven like a person would: builds the World clocks preset
+ * from the default clock on a laptop (mouse and keyboard) and on a phone
+ * (taps only), then checks undo, drag, resize, contrast and saving.
+ *
+ *   node scripts/editor.mjs           checks only
+ *   SHOTS=1 node scripts/editor.mjs   also saves screenshots to screens/editor/
+ */
+import { chromium, devices } from 'playwright';
+import { mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { serve } from './serve.mjs';
+
+const root = fileURLToPath(new URL('../dist/', import.meta.url));
+const server = await serve(root);
+const base = `http://127.0.0.1:${server.address().port}/`;
+const browser = await chromium.launch();
+
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? '✓' : '✗'} ${name}${ok ? '' : '  ' + detail}`);
+  if (!ok) failed++;
+};
+
+async function open(options) {
+  const context = await browser.newContext({ locale: 'en-US', timezoneId: 'America/New_York', serviceWorkers: 'block', ...options });
+  // No network in tests: the place search answers from the bundled cities.
+  await context.route('https://geocoding-api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: '{}' }));
+  await context.route('https://api.open-meteo.com/**', (r) =>
+    r.fulfill({ contentType: 'application/json', body: JSON.stringify({ current: { temperature_2m: 3, weather_code: 2, is_day: 0 }, daily: {} }) }),
+  );
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  return { context, page, errors };
+}
+
+const shots = fileURLToPath(new URL('../screens/editor/', import.meta.url));
+if (process.env.SHOTS) await mkdir(shots, { recursive: true });
+const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: shots + name + '.png' });
+
+const link = (page) => page.evaluate(() => location.search + location.hash);
+const settle = (page) => page.waitForTimeout(350); // the address bar follows edits after 250 ms
+/** Widgets lie under the editor's overlay: press where one is, as a person would. */
+async function pressWidget(page, n, tap = false) {
+  const b = await page.locator('.screen [data-wid]').nth(n).boundingBox();
+  const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  if (tap) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+}
+async function pickCity(page, name, tap) {
+  const box = page.getByRole('combobox');
+  if (!(await box.count())) await page.getByRole('button', { name: /^Time zone:/ }).click();
+  await box.fill(name);
+  await page.waitForTimeout(150);
+  if (tap) await page.getByRole('option').first().tap();
+  else await page.keyboard.press('Enter');
+}
+
+// --- Laptop: World clocks from the default clock ---------------------------
+{
+  const { context, page, errors } = await open({ viewport: { width: 1366, height: 820 } });
+  const started = Date.now();
+  await page.keyboard.press('e');
+  await page.locator('aside.panel').waitFor();
+  await pressWidget(page, 2); // the clock
+  await pickCity(page, 'new york');
+  await page.getByRole('radio', { name: 'Code' }).click();
+  await page.getByRole('radiogroup', { name: 'Date' }).getByRole('radio', { name: 'Below' }).click();
+  await page.keyboard.press('Control+d');
+  await pickCity(page, 'london');
+  await page.keyboard.press('Control+d');
+  await pickCity(page, 'tokyo');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Date/ }).click(); // the date widget, from the list
+  await page.keyboard.press('Delete');
+  await settle(page);
+  const ms = Date.now() - started;
+  check('laptop: default clock → World clocks gives ?p=world', (await link(page)) === '?p=world', await link(page));
+  console.log(`  (scripted: 11 steps, ${ms} ms)`);
+  await shot(page, 'laptop-world');
+
+  await page.keyboard.press('Control+z');
+  await settle(page);
+  check('undo brings the date back', (await page.locator('.screen .widget.date').count()) === 1);
+  await page.keyboard.press('Control+Shift+z');
+  await settle(page);
+  check('redo removes it again', (await link(page)) === '?p=world', await link(page));
+
+  // Drag the logo from the top left to the bottom right.
+  const logo = await page.locator('.screen .widget.logo').boundingBox();
+  const screen = await page.locator('.screen').boundingBox();
+  await page.mouse.move(logo.x + logo.width / 2, logo.y + logo.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(screen.x + screen.width - 60, screen.y + screen.height - 40, { steps: 10 });
+  await shot(page, 'laptop-drag');
+  check('dragging shows the drop zones', (await page.locator('.zone').count()) === 9);
+  await page.mouse.up();
+  await settle(page);
+  check('dropping moves the logo to the bottom right', (await page.locator('.screen .br .widget.logo').count()) === 1);
+
+  // Arrow keys move the selected widget; the wheel resizes it.
+  await page.keyboard.press('ArrowLeft');
+  await settle(page);
+  check('← moves it to the bottom center', (await page.locator('.screen .bc .widget.logo').count()) === 1);
+  const before = (await page.locator('.screen .widget.logo').boundingBox()).width;
+  const lb = await page.locator('.screen .widget.logo').boundingBox();
+  await page.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2);
+  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -60);
+  await settle(page);
+  const after = (await page.locator('.screen .widget.logo').boundingBox()).width;
+  check('scrolling up over it makes it bigger', after > before * 1.3, `${before} → ${after}`);
+
+  // Colors: a background too close to the text gets a warning, and Fix fixes it.
+  await page.keyboard.press('Escape');
+  await page.getByRole('group', { name: 'Background' }).getByRole('button', { name: '#0d1b2a' }).click();
+  await page.getByRole('group', { name: 'Text' }).getByRole('button', { name: '#1a1a1c' }).click();
+  const warned = await page.getByRole('status').filter({ hasText: 'Low contrast' }).count();
+  if (warned) await page.getByRole('button', { name: 'Fix' }).click();
+  check('low contrast is flagged and fixed', warned === 1 && (await page.getByRole('status').filter({ hasText: 'Low contrast' }).count()) === 0);
+
+  // Share and save.
+  await page.getByRole('button', { name: 'Share' }).click();
+  await page.getByRole('img', { name: 'QR code of the link' }).waitFor({ timeout: 5000 }).catch(() => {});
+  await shot(page, 'laptop-share');
+  check('share shows a QR code', (await page.getByRole('img', { name: 'QR code of the link' }).count()) === 1);
+  await page.getByLabel('Save to my designs').fill('Office wall');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  check('saving confirms', (await page.getByText('Saved as “Office wall”').count()) === 1);
+  await page.keyboard.press('Escape');
+  check('the saved design leads Start from', (await page.locator('.start-name').first().textContent()) === 'Office wall');
+  await page.getByRole('button', { name: 'Done' }).click();
+  check('Done closes the editor', (await page.locator('aside.panel').count()) === 0);
+  check('laptop: no console errors', errors.length === 0, errors.join(' | '));
+  await context.close();
+}
+
+// --- Phone: the same, with taps ----------------------------------------------
+{
+  const { context, page, errors } = await open({ ...devices['iPhone 13'], serviceWorkers: 'block' });
+  const started = Date.now();
+  await page.touchscreen.tap(200, 300);
+  await page.getByRole('button', { name: 'Customize this clock' }).tap();
+  await page.locator('aside.panel').waitFor();
+  await page.waitForTimeout(300);
+  await pressWidget(page, 2, true);
+  await pickCity(page, 'new york', true);
+  await page.getByRole('radio', { name: 'Code' }).tap();
+  await page.getByRole('radiogroup', { name: 'Date' }).getByRole('radio', { name: 'Below' }).tap();
+  await page.getByRole('button', { name: 'Duplicate' }).tap();
+  await pickCity(page, 'london', true);
+  await page.getByRole('button', { name: 'Duplicate' }).tap();
+  await pickCity(page, 'tokyo', true);
+  await page.getByRole('button', { name: 'Back to the whole design' }).tap();
+  await page.getByRole('button', { name: /^Date/ }).tap();
+  await page.getByRole('button', { name: 'Delete' }).tap();
+  await settle(page);
+  check('phone: default clock → World clocks gives ?p=world', (await link(page)) === '?p=world', await link(page));
+  console.log(`  (scripted: 13 taps, ${Date.now() - started} ms)`);
+  await shot(page, 'phone-world');
+  const clocks = await page.locator('.screen .widget.clock').evaluateAll((ws) => ws.map((w) => w.getBoundingClientRect().bottom));
+  const sheet = await page.locator('aside.panel').boundingBox();
+  check('phone: all three clocks stay above the sheet', clocks.length === 3 && clocks.every((b) => b <= sheet.y + 1), JSON.stringify({ clocks, top: sheet.y }));
+  check('phone: no console errors', errors.length === 0, errors.join(' | '));
+  await context.close();
+}
+
+await browser.close();
+server.close();
+console.log(failed ? `\n${failed} failed` : '\nall good');
+process.exit(failed ? 1 : 0);

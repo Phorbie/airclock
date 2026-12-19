@@ -1,6 +1,6 @@
 /**
  * Drives the built site like a person would and checks the results:
- * keyboard shortcuts rewrite the link, the menu switches presets, #d= links
+ * keyboard shortcuts rewrite the link, the editor switches presets, #d= links
  * load, the clock ticks, the service worker installs, /presets renders.
  *
  *   node scripts/smoke.mjs
@@ -51,16 +51,15 @@ await page.waitForTimeout(200);
 check('D removes the date', (await page.locator('.date').count()) === 0 && (await search()).includes('d=0'), await search());
 
 await page.keyboard.press('p');
-await page.waitForTimeout(400);
-check('P opens the menu', await page.locator('dialog.menu[open]').count() === 1);
-await page.getByRole('button', { name: /^Watch/ }).click();
-await page.waitForTimeout(400);
+await page.waitForTimeout(500);
+check('P opens the editor', (await page.locator('aside.panel').count()) === 1);
+await page.locator('.start .card[title="Watch"]').click();
+await page.waitForTimeout(500);
 check('choosing a preset writes ?p=watch', (await search()) === '?p=watch', await search());
-check('watch face shows an analog clock', (await page.locator('svg.analog').count()) === 1);
-check('menu closes after choosing', (await page.locator('dialog.menu[open]').count()) === 0);
-await page.goBack();
+check('watch face shows an analog clock', (await page.locator('.screen svg.analog').count()) === 1);
+await page.getByRole('button', { name: 'Done' }).click();
 await page.waitForTimeout(400);
-check('back returns to the previous design', (await page.locator('svg.analog').count()) === 0, await search());
+check('Done closes the editor', (await page.locator('aside.panel').count()) === 0);
 
 // A design only the hash can hold: an analog clock with a custom place name in the bottom-left corner.
 await page.goto(

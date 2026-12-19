@@ -1,15 +1,22 @@
 <!--
   The nine slots. Top and bottom bands get the same height and the side
   columns the same width, so the center is always the true center of the
-  screen. Widgets outside the center are sized from the viewport; the center
-  is sized by Fit.
+  screen. Widgets outside the center are sized from the stage's container
+  (container query units), so a stage renders the same full screen, in the
+  editor beside a panel, or as a scaled-down preview; the center is sized by
+  Fit. The theme is scoped to the stage, so previews of different designs can
+  share a page.
 -->
 <script lang="ts">
+  import { setContext } from 'svelte';
   import type { Design, Slot, Widget as W, Zone } from '../lib/schema';
   import Fit from './Fit.svelte';
   import Widget from './Widget.svelte';
 
-  let { design }: { design: Design } = $props();
+  let { design, preview = false }: { design: Design; preview?: boolean } = $props();
+  // Previews never ask for location or fetch weather, and their logo is not a link.
+  // svelte-ignore state_referenced_locally
+  setContext('ac:preview', preview);
 
   const by = (slot: Slot) => design.widgets.filter((w) => w.slot === slot);
   const clocks = $derived(design.widgets.filter((w) => w.type === 'clock'));
@@ -26,7 +33,7 @@
   /** How much a band must shrink so its three slots fit side by side with the middle one centered. */
   function bandScale(band: HTMLElement, k: number): number {
     const widths = Array.from(band.children, (slot) =>
-      Math.max(0, ...Array.from(slot.children, (w) => w.getBoundingClientRect().width / k)),
+      Math.max(0, ...Array.from(slot.children, (w) => (w as HTMLElement).offsetWidth / k)),
     );
     const gapPx = parseFloat(getComputedStyle(band).columnGap) / k || 0;
     const [l, c, r] = widths;
@@ -72,42 +79,53 @@
   {/each}
 {/snippet}
 
-<main
-  class="stage"
+<div
+  class={['stage', 'scope', { preview }]}
+  data-theme={design.theme.mode}
+  data-font={design.theme.font}
+  style:--fg-c={design.theme.fg}
+  style:--bg-c={design.theme.bg}
+  style:--accent-c={design.theme.accent}
   style:--scale={design.display.scale}
   style:--band="{band ? band + gap : 0}px"
   style:--side="{side ? side + gap : 0}px"
 >
   <div class="probe" bind:this={probe} aria-hidden="true"></div>
   <div class="band top" bind:this={topEl} bind:clientHeight={topH} style:--k={topK}>
-    <div class="slot tl">{@render slot('tl')}</div>
-    <div class="slot tc">{@render slot('tc')}</div>
-    <div class="slot tr">{@render slot('tr')}</div>
+    <div class="slot tl" data-slot="tl">{@render slot('tl')}</div>
+    <div class="slot tc" data-slot="tc">{@render slot('tc')}</div>
+    <div class="slot tr" data-slot="tr">{@render slot('tr')}</div>
   </div>
   <div class="mid">
-    <div class="slot ml" bind:clientWidth={leftW}>{@render slot('ml')}</div>
-    <div class="center">
+    <div class="slot ml" data-slot="ml" bind:clientWidth={leftW}>{@render slot('ml')}</div>
+    <div class="center" data-slot="c">
       <Fit widgets={by('c')} fill={design.display.fill} arrange={design.display.arrange}>
         {#snippet item(w: W)}
           <Widget {w} edge={false} {firstZone} {several} lowPower={design.display.lowPower} kiosk={design.display.kiosk} />
         {/snippet}
       </Fit>
     </div>
-    <div class="slot mr" bind:clientWidth={rightW}>{@render slot('mr')}</div>
+    <div class="slot mr" data-slot="mr" bind:clientWidth={rightW}>{@render slot('mr')}</div>
   </div>
   <div class="band bottom" bind:this={botEl} bind:clientHeight={botH} style:--k={botK}>
-    <div class="slot bl">{@render slot('bl')}</div>
-    <div class="slot bc">{@render slot('bc')}</div>
-    <div class="slot br">{@render slot('br')}</div>
+    <div class="slot bl" data-slot="bl">{@render slot('bl')}</div>
+    <div class="slot bc" data-slot="bc">{@render slot('bc')}</div>
+    <div class="slot br" data-slot="br">{@render slot('br')}</div>
   </div>
-</main>
+</div>
 
 <style>
   .stage {
     --edge: calc(clamp(13px, 0.85vw + 0.85vh + 3px, 46px) * var(--scale, 1));
+    --edge: calc(clamp(13px, 0.85cqw + 0.85cqh + 3px, 46px) * var(--scale, 1));
     --pad: max(14px, calc(var(--edge) * 1.15));
-    position: fixed;
+    position: absolute;
     inset: 0;
+    overflow: hidden;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
+    transition: background-color 300ms ease, color 300ms ease;
     display: grid;
     grid-template-rows: var(--band) minmax(0, 1fr) var(--band);
     padding: max(var(--pad), env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right))
@@ -117,6 +135,7 @@
     user-select: none;
     -webkit-user-select: none;
   }
+  .preview { pointer-events: none; }
   .probe {
     position: absolute;
     width: calc(var(--edge) * 0.9);

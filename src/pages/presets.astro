@@ -1,14 +1,17 @@
 ---
 /**
- * Presets and the full reference, generated from the schema, the presets and
- * the city table at build time. Nothing here runs in the browser.
+ * The gallery and the full reference. The reference is generated from the
+ * schema, the presets and the city table at build time; only the gallery's
+ * live previews run in the browser.
  */
-import { PRESETS } from '../lib/presets';
+import Gallery from '../components/Gallery.svelte';
 import { CITIES } from '../lib/cities';
 import { WIDGETS, WIDGET_BASE, THEME, DISPLAY, type PropDef } from '../lib/schema';
 import { QUICK_DOCS } from '../lib/quick-docs';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
+import '@fontsource-variable/eb-garamond';
+import '@fontsource-variable/space-grotesk';
 import '../styles/global.css';
 
 const values = (d: PropDef) => {
@@ -16,7 +19,7 @@ const values = (d: PropDef) => {
     case 'bool': return 'on · off';
     case 'enum': return d.options.join(' · ');
     case 'number': return `${d.min}–${d.max}`;
-    case 'color': return 'colour';
+    case 'color': return 'color';
     case 'text': return 'text';
     case 'zone': return 'local · clock · a place';
     case 'location': return 'auto · a place';
@@ -29,8 +32,9 @@ const groups = [
   ...Object.values(WIDGETS).map((w) => ({ title: `${w.label} widget`, props: { ...w.props, ...WIDGET_BASE } })),
 ];
 const keys = [
-  ['F', 'Fullscreen'], ['T', 'Theme: auto, dark, light'], ['H', '12 or 24 hours'], ['S', 'Seconds'],
-  ['D', 'Date on or off'], ['K', 'Kiosk mode'], ['+ / −', 'Bigger or smaller'], ['P', 'Presets menu'],
+  ['E', 'Edit: the editor, beside the live clock'], ['P', 'The editor, at its presets'], ['F', 'Fullscreen'],
+  ['T', 'Theme: auto, dark, light'], ['H', '12 or 24 hours'], ['S', 'Seconds'], ['D', 'Date on or off'],
+  ['K', 'Kiosk mode'], ['+ / −', 'Bigger or smaller'],
 ];
 ---
 
@@ -39,7 +43,7 @@ const keys = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Presets and options · Air Clock</title>
+    <title>Gallery and options · Air Clock</title>
     <meta name="description" content="Every Air Clock preset and option. Any design is a link." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
@@ -47,24 +51,14 @@ const keys = [
     <main>
       <header>
         <a class="brand" href="/">Air<span>:</span>Clock</a>
-        <h1>Presets and options</h1>
-        <p class="lead">Every design is a link. Start from a preset, then add options to the address,
+        <h1>Gallery and options</h1>
+        <p class="lead">Every design is a link. Pick a starting point and remix it in the editor (press{' '}
+          <kbd>E</kbd> on any clock), or write options straight into the address,
           like{' '}<a href="/?p=watch&t=light"><code>?p=watch&amp;t=light</code></a>.</p>
       </header>
 
       <section>
-        <h2>Presets</h2>
-        <ul class="presets">
-          {PRESETS.map((p) => (
-            <li>
-              <a href={`/?p=${p.id}`}>
-                <strong>{p.name}</strong>
-                <span>{p.blurb}</span>
-                <code>?p={p.id}</code>
-              </a>
-            </li>
-          ))}
-        </ul>
+        <Gallery client:load />
       </section>
 
       <section>
@@ -97,7 +91,7 @@ const keys = [
 
       <section>
         <h2>Everything a design holds</h2>
-        <p>The schema behind every link. The editor (coming next) is built from the same list.</p>
+        <p>The schema behind every link. The editor's controls are built from the same list.</p>
         {groups.map((g) => (
           <>
             <h3>{g.title}</h3>
@@ -142,11 +136,6 @@ const keys = [
   a { color: inherit; }
   code { font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-size: 0.88em; white-space: nowrap; }
   code.dim, .long { color: var(--muted); }
-  .presets { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-  .presets a { display: grid; gap: 4px; height: 100%; padding: 16px; border: 1px solid var(--faint); border-radius: 12px; text-decoration: none; transition: border-color 150ms; }
-  .presets a:hover { border-color: var(--muted); }
-  .presets span { color: var(--muted); font-size: 14px; }
-  .presets code { color: var(--muted); margin-top: 6px; }
   .scroll { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }

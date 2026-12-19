@@ -1,0 +1,165 @@
+<!-- The inspector for one widget: where it sits, its size, and its own options. -->
+<script lang="ts">
+  import { WIDGETS, type Design, type PropDef, type Widget, type Zone } from '../lib/schema';
+  import { moveWidget, resize, setProp, sizeOf } from '../lib/edit';
+  import { zoneName, zoneTz } from '../lib/time';
+  import { MORE, SWATCHES } from './hints';
+  import Field from './controls/Field.svelte';
+  import Slider from './controls/Slider.svelte';
+  import SlotPicker from './controls/SlotPicker.svelte';
+  import Icon from './Icon.svelte';
+
+  let {
+    design,
+    w,
+    apply,
+    onback,
+    onremove,
+    onduplicate,
+    focusZone = false,
+  }: {
+    design: Design;
+    w: Widget;
+    apply: (next: Design, key?: string) => void;
+    onback: () => void;
+    onremove: () => void;
+    onduplicate: () => void;
+    focusZone?: boolean;
+  } = $props();
+
+  let showMore = $state(false);
+  const touch = matchMedia('(pointer: coarse)').matches;
+
+  const defs = $derived(Object.entries(WIDGETS[w.type].props as Record<string, PropDef>));
+  const visible = $derived(defs.filter(([, def]) => !def.when || def.when(w.props)));
+  const more = $derived(visible.filter(([k]) => MORE[w.type]?.includes(k)));
+  const main = $derived(visible.filter(([k]) => !MORE[w.type]?.includes(k)));
+  const size = $derived(sizeOf(design, w.id));
+  const counts = $derived(
+    design.widgets.reduce<Record<string, number>>((m, x) => ((m[x.slot] = (m[x.slot] ?? 0) + 1), m), {}),
+  );
+
+  // The zone date samples are shown in.
+  const tz = $derived.by(() => {
+    const z = w.props.zone as Zone | undefined;
+    if (z === 'clock') return zoneTz(design.widgets.find((x) => x.type === 'clock')?.props.zone as Zone);
+    return zoneTz(z);
+  });
+  const labelPlaceholder = $derived(w.props.zone === 'local' ? 'Automatic' : zoneName(w.props.zone as Zone));
+</script>
+
+<header class="head">
+  <button class="ui-icon" onclick={onback} aria-label="Back to the whole design" title="Back (Esc)"><Icon name="back" /></button>
+  <h2>{WIDGETS[w.type].label}</h2>
+  <button class="ui-icon" onclick={onduplicate} aria-label="Duplicate" title="Duplicate (Ctrl+D)"><Icon name="duplicate" /></button>
+  <button class="ui-icon" onclick={onremove} aria-label="Delete" title="Delete (Del)"><Icon name="trash" /></button>
+</header>
+
+<section class="ui-section">
+  <div class="place">
+    <div class="map">
+      <div class="ui-label">Position</div>
+      <SlotPicker value={w.slot} {counts} onchange={(s) => apply(moveWidget(design, w.id, s))} />
+    </div>
+    <div class="size">
+      <Slider
+        label="Size"
+        value={size.value}
+        min={size.min}
+        max={size.max}
+        step={size.step}
+        format={(v) => (size.kind === 'fill' ? Math.round(v * 100) + '%' : '×' + v.toFixed(2).replace(/\.?0+$/, ''))}
+        onchange={(v) => apply(resize(design, w.id, v), 'size:' + w.id)}
+      />
+      <p class="ui-hint">
+        {size.kind === 'fill'
+          ? 'How much of the screen it fills.'
+          : touch
+            ? 'Or drag its corner on the clock, or pinch.'
+            : 'Or drag its corner on the clock, or scroll over it.'}
+      </p>
+    </div>
+  </div>
+</section>
+
+{#if main.length}
+  <section class="ui-section fields">
+    {#each main as [k, def] (k)}
+      <Field
+        name={k}
+        {def}
+        value={w.props[k]}
+        {tz}
+        allowClock={w.type === 'date'}
+        autofocus={focusZone && def.kind === 'zone'}
+        placeholder={k === 'label' ? labelPlaceholder : ''}
+        swatches={SWATCHES.fg}
+        onchange={(v) => apply(setProp(design, w.id, k, v), def.kind === 'text' || def.kind === 'number' ? `${w.id}:${k}` : undefined)}
+      />
+    {/each}
+  </section>
+{:else}
+  <section class="ui-section">
+    <p class="ui-hint">The Air:Clock wordmark. It links to airclock.net, except in kiosk mode.</p>
+  </section>
+{/if}
+
+{#if more.length}
+  <section class="ui-section fields">
+    <button class="disclose" aria-expanded={showMore} onclick={() => (showMore = !showMore)}>
+      <span>More options</span>
+      <span class="count">{more.length}</span>
+      <Icon name={showMore ? 'down' : 'chevron'} size={16} />
+    </button>
+    {#if showMore}
+      {#each more as [k, def] (k)}
+        <Field
+          name={k}
+          {def}
+          value={w.props[k]}
+          {tz}
+          placeholder={k === 'label' ? labelPlaceholder : ''}
+          onchange={(v) => apply(setProp(design, w.id, k, v), def.kind === 'text' || def.kind === 'number' ? `${w.id}:${k}` : undefined)}
+        />
+      {/each}
+    {/if}
+  </section>
+{/if}
+
+<style>
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 8px 8px 6px;
+    background: var(--ui-bg);
+    border-bottom: 1px solid var(--ui-line);
+  }
+  h2 { flex: 1; margin: 0 0 0 4px; font-size: 15px; font-weight: 650; }
+  .place { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+  .map { display: grid; gap: 6px; }
+  .size .ui-hint { margin: 2px 0 0; }
+  .fields { display: grid; gap: 6px; }
+  .disclose {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    color: var(--ui-muted);
+    font-weight: 550;
+  }
+  .disclose span:first-child { flex: 1; text-align: left; }
+  .count {
+    font-size: 11px;
+    padding: 1px 7px;
+    border-radius: 99px;
+    background: var(--ui-hover);
+  }
+</style>

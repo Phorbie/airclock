@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getContext } from 'svelte';
   import type { Widget, Zone } from '../lib/schema';
   import Clock from './widgets/Clock.svelte';
   import DateWidget from './widgets/DateWidget.svelte';
@@ -12,9 +13,10 @@
     lowPower,
     kiosk,
   }: { w: Widget; edge: boolean; firstZone: Zone; several: boolean; lowPower: boolean; kiosk: boolean } = $props();
+  const preview = getContext<boolean>('ac:preview');
 </script>
 
-<div class="widget {w.type}" class:edge style:--size={edge ? w.size : null}>
+<div class={['widget', w.type, { edge }]} data-wid={w.id} style:--size={edge ? w.size : null}>
   {#if w.type === 'clock'}
     <Clock p={w.props as any} {edge} {several} {lowPower} />
   {:else if w.type === 'date'}
@@ -25,7 +27,7 @@
       <Weather p={w.props as any} {edge} />
     {/await}
   {:else if w.type === 'logo'}
-    <Logo link={!kiosk} />
+    <Logo link={!kiosk && !preview} />
   {/if}
 </div>
 

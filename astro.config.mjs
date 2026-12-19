@@ -21,5 +21,32 @@ export default defineConfig({
   integrations: [svelte(), versionFile],
   vite: {
     define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
+    build: {
+      sourcemap: !!process.env.SOURCEMAP,
+      rollupOptions: {
+        // Svelte's runtime declares no "sideEffects", so every runtime module looks
+        // like a dependency of its index, and parts only the editor uses (inputs,
+        // transitions) were bundled into the clock's own JS. Its client modules only
+        // define functions and state; the flag and version modules, which do run
+        // code on import, live outside this folder and keep their side effects.
+        // Everything the clock needs at start in one chunk: fewer requests, and
+        // gzip compresses one file better than ten small ones. The gallery page's
+        // own components stay out of it, so the clock never loads them.
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'display',
+                tags: ['$initial'],
+                test: (id) => !/[\\/]src[\\/]components[\\/](Gallery|Thumb)\.svelte/.test(id),
+              },
+            ],
+          },
+        },
+        treeshake: {
+          moduleSideEffects: (id) => !/[\\/]node_modules[\\/]svelte[\\/]src[\\/]internal[\\/]client[\\/]/.test(id),
+        },
+      },
+    },
   },
 });

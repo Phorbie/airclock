@@ -9,10 +9,17 @@
 
   let design = $state<Design>(fromQuery(location.search));
   let ready = $state(!hashPayload(location.hash));
-  let menuOpen = $state(false);
-  // The menu loads on first touch, pointer move or key press; until then the page is just the clock.
-  let menuWanted = $state(false);
-  const wantMenu = () => (menuWanted = true);
+  // The editor and its button load on demand; until then the page is just the clock.
+  let editing = $state(false);
+  let editStart = $state<'design' | 'presets'>('design');
+  let launcher = $state(false);
+  let firstVisit = $state(false);
+  const wantLauncher = () => (launcher = true);
+
+  function edit(start: 'design' | 'presets' = 'design') {
+    editStart = start;
+    editing = true;
+  }
 
   async function load() {
     design = await fromUrl(location.search, location.hash);
@@ -28,11 +35,15 @@
     history.replaceState(null, '', location.pathname + (await toUrl(design)));
   }
 
-  function choose(next: Design) {
-    design = validate($state.snapshot(next));
-    void import('../lib/link')
-      .then(({ toUrl }) => toUrl(design))
-      .then((link) => history.pushState(null, '', location.pathname + link));
+  // The editor's changes: already valid. The address bar follows a moment later.
+  let writeTimer: ReturnType<typeof setTimeout> | undefined;
+  function setDesign(next: Design) {
+    design = next;
+    clearTimeout(writeTimer);
+    writeTimer = setTimeout(async () => {
+      const { toUrl } = await import('../lib/link');
+      history.replaceState(null, '', location.pathname + (await toUrl(design)));
+    }, 250);
   }
 
   // Theme onto the page root.
@@ -54,7 +65,7 @@
   });
 
   $effect(() => {
-    if (design.display.kiosk) return startKiosk(document.documentElement);
+    if (design.display.kiosk && !editing) return startKiosk(document.documentElement);
   });
 
   const clocks = (d: Design) => d.widgets.filter((w) => w.type === 'clock');
@@ -62,10 +73,13 @@
     Math.min(def.max, Math.max(def.min, Math.round((v + by) * 100) / 100));
 
   function onKey(e: KeyboardEvent) {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (editing || e.metaKey || e.ctrlKey || e.altKey) return;
     if ((e.target as Element).closest('input, textarea, select, [contenteditable]')) return;
-    if (menuOpen && e.key !== 'Escape') return;
     switch (e.key) {
+      case 'e':
+      case 'E':
+        edit();
+        break;
       case 'f':
       case 'F':
         void toggleFullscreen();
@@ -106,13 +120,9 @@
         update((d) => (d.display.fill = step(d.display.fill, -0.05, DISPLAY.fill)));
         break;
       case 'p':
-      case 'm':
+      case 'P':
       case '?':
-        menuWanted = true;
-        menuOpen = true;
-        break;
-      case 'Escape':
-        menuOpen = false;
+        edit('presets');
         break;
       default:
         return;
@@ -122,6 +132,21 @@
 
   onMount(() => {
     if (!ready) void load();
+    // ?edit (the gallery's Remix links) opens the editor; it is not part of the design.
+    const params = new URLSearchParams(location.search);
+    if (params.has('edit')) {
+      params.delete('edit');
+      const rest = params.toString();
+      history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+      edit();
+    }
+    try {
+      firstVisit = !localStorage.getItem('ac:seen');
+      if (firstVisit) {
+        localStorage.setItem('ac:seen', '1');
+        launcher = true;
+      }
+    } catch {}
     const onNav = () => void load();
     addEventListener('popstate', onNav);
     addEventListener('hashchange', onNav);
@@ -146,13 +171,29 @@
   });
 </script>
 
-<svelte:window onkeydown={onKey} onpointermove={wantMenu} onpointerdown={wantMenu} />
+<svelte:window onkeydown={onKey} onpointermove={wantLauncher} onpointerdown={wantLauncher} />
 
-{#if ready}
-  <Stage {design} />
-{/if}
-{#if menuWanted && (!design.display.kiosk || menuOpen)}
-  {#await import('./Menu.svelte') then { default: Menu }}
-    <Menu bind:open={menuOpen} {design} {choose} />
+<main class="screen" aria-label="Clock">
+  {#if ready}
+    <Stage {design} />
+  {/if}
+</main>
+{#if editing}
+  {#await import('../editor/Editor.svelte') then { default: Editor }}
+    <Editor {design} set={setDesign} close={() => (editing = false)} start={editStart} />
+  {/await}
+{:else if launcher && ready && !design.display.kiosk}
+  {#await import('./Launcher.svelte') then { default: Launcher }}
+    <Launcher onopen={() => edit()} first={firstVisit} />
   {/await}
 {/if}
+
+<style>
+  /* The stage sizes itself from this box (container query units). The editor narrows it. */
+  .screen {
+    position: fixed;
+    inset: 0 var(--edit-right, 0px) var(--edit-bottom, 0px) 0;
+    container-type: size;
+    transition: inset 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+</style>

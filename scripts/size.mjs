@@ -19,28 +19,39 @@ for (const m of html.matchAll(/import\(["'](\/_astro\/[^"']+\.js)["']\)/g)) entr
 
 const seen = new Map();
 const lazy = new Set();
-async function walk(path) {
-  if (seen.has(path)) return;
+const Q = '["\'`]';
+const staticRe = new RegExp(`(?:import|export)\\s*(?:[\\w*{}\\s,$]+from\\s*)?${Q}(\\.\\/[^"'\`]+\\.js)${Q}`, 'g');
+const dynamicRe = new RegExp(`import\\(${Q}(\\.\\/[^"'\`]+\\.js)${Q}\\)`, 'g');
+
+/** Follows static imports; collects dynamic ones. */
+async function walk(path, into) {
+  if (into.has(path)) return;
   const code = await readFile(dist + path.slice(1), 'utf8');
-  seen.set(path, gzipSync(code, { level: 9 }).length);
+  into.set(path, gzipSync(code, { level: 9 }).length);
   const dir = path.slice(0, path.lastIndexOf('/') + 1);
-  for (const m of code.matchAll(/(?:import|export)\s*(?:[\w*{}\s,$]+from\s*)?["'](\.\/[^"']+\.js)["']/g)) {
-    await walk(dir + m[1].slice(2));
-  }
-  for (const m of code.matchAll(/import\(["'](\.\/[^"']+\.js)["']\)/g)) lazy.add(dir + m[1].slice(2));
+  for (const m of code.matchAll(staticRe)) await walk(dir + m[1].slice(2), into);
+  for (const m of code.matchAll(dynamicRe)) lazy.add(dir + m[1].slice(2));
   // Vite lists lazy chunks and their preloads in __vite__mapDeps.
   for (const m of code.matchAll(/"(_astro\/[^"]+\.js)"/g)) lazy.add('/' + m[1]);
 }
-for (const e of entries) await walk(e);
+for (const e of entries) await walk(e, seen);
 
 let total = 0;
 for (const [path, gz] of [...seen].sort((a, b) => b[1] - a[1])) {
   total += gz;
   console.log(`${(gz / 1024).toFixed(1).padStart(6)} KB  ${path}`);
 }
-const lazyOnly = [...lazy].filter((p) => !seen.has(p));
-for (const p of lazyOnly) {
-  const gz = gzipSync(await readFile(dist + p.slice(1)), { level: 9 }).length;
+// Lazy chunks, and what they load in turn, for information.
+const later = new Map();
+for (let grew = true; grew; ) {
+  grew = false;
+  for (const p of [...lazy]) {
+    if (seen.has(p) || later.has(p)) continue;
+    await walk(p, later);
+    grew = true;
+  }
+}
+for (const [p, gz] of [...later].filter(([p]) => !seen.has(p)).sort((a, b) => b[1] - a[1])) {
   console.log(`${(gz / 1024).toFixed(1).padStart(6)} KB  ${p}  (lazy, not counted)`);
 }
 const ok = total <= BUDGET;

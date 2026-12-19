@@ -156,6 +156,8 @@ utc,gmt,zulu|UTC|UTC||
 
 export interface City extends Place {
   key: string;
+  /** Every name it answers to, the link key first. */
+  aliases: string[];
   tz: string;
   name: string;
 }
@@ -170,7 +172,7 @@ const byAlias = new Map<string, City>();
 for (const line of TABLE.trim().split('\n')) {
   const [aliases, name, tz, lat, lon] = line.split('|');
   const keys = aliases.split(',');
-  const city: City = { key: keys[0], name, tz };
+  const city: City = { key: keys[0], aliases: keys, name, tz };
   if (lat) {
     city.lat = Number(lat);
     city.lon = Number(lon);

@@ -18,7 +18,7 @@
 
 <span class="digital {weight}" role="timer" aria-label="{d.hh}:{d.mm}{showAp ? ' ' + d.ap : ''}">
   <span class="hm" aria-hidden="true"
-    >{d.hh}<span class="colon" class:dim={blink && t.s % 2 === 1}>:</span>{d.mm}</span
+    >{d.hh}<span class={['colon', { dim: blink && t.s % 2 === 1 }]}>:</span>{d.mm}</span
   >
   {#if seconds || showAp}
     <span class="tail" aria-hidden="true">

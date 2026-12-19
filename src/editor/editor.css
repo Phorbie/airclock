@@ -1,0 +1,144 @@
+/*
+ * The editor's own look. It never takes the design's colors: a design can be
+ * gold on violet, and the controls must stay readable on any of them.
+ *
+ * Shared classes start with ui-, so they never touch the live previews of the
+ * clock that sit inside the editor (whose widgets have classes like .text).
+ */
+.ed {
+  --ui-bg: #141518;
+  --ui-raise: #1c1d21;
+  --ui-hover: #25262b;
+  --ui-line: #2a2b30;
+  --ui-fg: #ececee;
+  --ui-muted: #a0a0a8;
+  --ui-faint: #6e6e76;
+  --ui-accent: #4f8cff;
+  --ui-accent-soft: color-mix(in srgb, #4f8cff 18%, transparent);
+  --ui-accent-fg: #fff;
+  --ui-warn: #ffb44d;
+  --ui-danger: #ff6b6b;
+  --ui-shadow: 0 10px 40px rgb(0 0 0 / 0.45);
+  color-scheme: dark;
+  color: var(--ui-fg);
+  font-family: var(--ui-font);
+  font-size: 13.5px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+@media (prefers-color-scheme: light) {
+  .ed {
+    --ui-bg: #f7f7f6;
+    --ui-raise: #ffffff;
+    --ui-hover: #ececea;
+    --ui-line: #e2e2df;
+    --ui-fg: #1a1a1c;
+    --ui-muted: #64646c;
+    --ui-faint: #9a9aa0;
+    --ui-accent: #2f6fec;
+    --ui-accent-soft: color-mix(in srgb, #2f6fec 12%, transparent);
+    --ui-warn: #b86e00;
+    --ui-danger: #d63a3a;
+    --ui-shadow: 0 10px 40px rgb(0 0 0 / 0.16);
+    color-scheme: light;
+  }
+}
+
+.ed :where(*:not(.stage, .stage *)),
+.ed :where(*:not(.stage, .stage *))::before,
+.ed :where(*:not(.stage, .stage *))::after { box-sizing: border-box; }
+.ed button { font: inherit; color: inherit; }
+.ed :focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
+.ed input, .ed select, .ed textarea { user-select: text; -webkit-user-select: text; }
+
+.ed .ui-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-raise);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 120ms ease;
+}
+.ed .ui-btn:hover { background: var(--ui-hover); }
+.ed .ui-btn.primary { background: var(--ui-accent); border-color: transparent; color: var(--ui-accent-fg); font-weight: 550; }
+.ed .ui-btn.primary:hover { background: color-mix(in srgb, var(--ui-accent) 88%, white); }
+.ed .ui-btn.ghost { background: transparent; border-color: transparent; }
+.ed .ui-btn.ghost:hover { background: var(--ui-hover); }
+.ed .ui-btn.danger { color: var(--ui-danger); }
+
+.ed .ui-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--ui-muted);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.ed .ui-icon:hover { background: var(--ui-hover); color: var(--ui-fg); }
+.ed .ui-icon:disabled { opacity: 0.3; cursor: default; background: transparent; }
+
+.ed .ui-section { padding: 16px; border-top: 1px solid var(--ui-line); }
+.ed .ui-section:first-child { border-top: 0; }
+.ed .ui-title {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ui-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ed .ui-hint { color: var(--ui-muted); font-size: 12px; }
+.ed .ui-label { color: var(--ui-fg); }
+
+.ed .ui-input {
+  height: 34px;
+  width: 100%;
+  border-radius: 9px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-raise);
+  color: var(--ui-fg);
+  padding: 0 10px;
+  font: inherit;
+}
+.ed .ui-input::placeholder { color: var(--ui-faint); }
+.ed .ui-input:focus { outline: 2px solid var(--ui-accent); outline-offset: -1px; border-color: transparent; }
+
+.ed kbd {
+  font-family: var(--ui-font);
+  font-size: 11px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 5px;
+  border: 1px solid var(--ui-line);
+  border-bottom-width: 2px;
+  color: var(--ui-muted);
+}
+
+.ed .ui-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

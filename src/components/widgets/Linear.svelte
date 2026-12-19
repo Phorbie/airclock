@@ -42,7 +42,7 @@
   const x = (f: number) => M + (W - 2 * M) * f;
 </script>
 
-<svg class="linear" class:wide viewBox="0 0 {W} {H}" role="img" aria-label="Linear clock">
+<svg class={['linear', { wide }]} viewBox="0 0 {W} {H}" role="img" aria-label="Linear clock">
   {#each tracks as tr (tr.name)}
     <g class="track {tr.name}">
       <line class="bg" x1={M} y1={tr.y} x2={W - M} y2={tr.y} />
@@ -50,8 +50,7 @@
       {#if ticks}
         {#each Array.from({ length: 13 }, (_, i) => i) as i}
           <line
-            class="tick"
-            class:major={i % 3 === 0}
+            class={['tick', { major: i % 3 === 0 }]}
             x1={x(i / 12)}
             x2={x(i / 12)}
             y1={tr.y - (i % 3 === 0 ? 2.2 : 1.3)}

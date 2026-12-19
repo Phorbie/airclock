@@ -26,8 +26,12 @@ jobs:
         run: npm run size
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Smoke test (keyboard, menu, links, offline)
+      - name: Smoke test (keyboard, editor, links, offline)
         run: npm run smoke
+      - name: Editor end to end (laptop and phone)
+        run: npm run editor
+        env:
+          SHOTS: 1
       - name: Screens at six viewports
         run: npm run screens
       - name: Keep the screenshots
