@@ -1,0 +1,95 @@
+<script lang="ts">
+  import { feedFor } from '../../lib/weather.svelte';
+  import { describeCode } from '../../lib/wmo';
+  import type { WeatherProps, Location } from '../../lib/schema';
+  import WeatherIcon from './WeatherIcon.svelte';
+
+  let { p, edge }: { p: WeatherProps; edge: boolean } = $props();
+
+  const feed = $derived(feedFor(p.place as Location, p.units as 'auto' | 'c' | 'f'));
+  $effect(() => feed.use());
+
+  const r = $derived(feed.reading);
+  const info = $derived(r ? describeCode(r.code) : null);
+  const bigIcon = $derived(p.emphasis === 'icon' || p.emphasis === 'both');
+  const bigTemp = $derived(p.emphasis === 'temp' || p.emphasis === 'both');
+  const updated = $derived(
+    r ? new Date(r.fetched).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '',
+  );
+</script>
+
+<div class="weather" class:edge class:stale={feed.status === 'stale'} title={r ? `Updated ${updated}` : undefined}>
+  {#if r && info}
+    <div class="main" class:big={bigIcon || bigTemp}>
+      {#if p.icon}
+        <span class="icon" class:big={bigIcon}><WeatherIcon kind={info.icon} day={r.isDay} style={p.iconStyle} /></span>
+      {/if}
+      <span class="temp" class:big={bigTemp}>{r.temp}°<span class="unit">{feed.units.toUpperCase()}</span></span>
+    </div>
+    {#if p.condition && info.text}<div class="line">{info.text}</div>{/if}
+    {#if p.sun && r.sunrise && r.sunset}
+      <div class="line sun">
+        <span>↑ {r.sunrise}</span><span>↓ {r.sunset}</span>
+      </div>
+    {/if}
+    {#if p.name && feed.name}<div class="line name">{feed.name}{feed.approx ? ' (approx.)' : ''}</div>{/if}
+  {:else if feed.status === 'denied'}
+    <div class="line note">Weather needs your location or a city</div>
+  {:else if feed.status === 'error'}
+    <div class="line note">Weather unavailable</div>
+  {:else}
+    <div class="line note loading" aria-label="Loading weather">···</div>
+  {/if}
+</div>
+
+<style>
+  .weather {
+    display: flex;
+    flex-direction: column;
+    align-items: inherit;
+    line-height: 1.2;
+    white-space: nowrap;
+    font-size: 0.32em;
+    transition: opacity 400ms;
+  }
+  .weather.edge { font-size: 1em; }
+  .weather.edge .main { font-size: 1.3em; }
+  .stale { opacity: 0.55; }
+  .main {
+    display: flex;
+    align-items: center;
+    gap: 0.35em;
+  }
+  .icon {
+    display: inline-flex;
+    font-size: 1.25em;
+    color: var(--ink);
+  }
+  .icon.big { font-size: 3em; }
+  .temp {
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+  }
+  .temp.big {
+    font-size: 2.6em;
+    font-weight: 300;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .unit {
+    font-size: 0.55em;
+    color: var(--muted);
+    margin-left: 0.08em;
+    vertical-align: 0.55em;
+    letter-spacing: 0.04em;
+  }
+  .temp.big .unit { font-size: 0.32em; vertical-align: 1.4em; }
+  .line {
+    font-size: 0.8em;
+    color: var(--muted);
+    margin-top: 0.25em;
+  }
+  .sun { display: flex; gap: 0.8em; font-variant-numeric: tabular-nums; }
+  .note { font-size: 0.75em; }
+  .loading { letter-spacing: 0.2em; }
+</style>

@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main, v2]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: JS budget (40 KB gzipped)
+        run: npm run size
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Smoke test (keyboard, menu, links, offline)
+        run: npm run smoke
+      - name: Screens at six viewports
+        run: npm run screens
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: screens/
+          retention-days: 14

@@ -1,0 +1,158 @@
+<!--
+  The nine slots. Top and bottom bands get the same height and the side
+  columns the same width, so the center is always the true center of the
+  screen. Widgets outside the center are sized from the viewport; the center
+  is sized by Fit.
+-->
+<script lang="ts">
+  import type { Design, Slot, Widget as W, Zone } from '../lib/schema';
+  import Fit from './Fit.svelte';
+  import Widget from './Widget.svelte';
+
+  let { design }: { design: Design } = $props();
+
+  const by = (slot: Slot) => design.widgets.filter((w) => w.slot === slot);
+  const clocks = $derived(design.widgets.filter((w) => w.type === 'clock'));
+  const firstZone = $derived((clocks[0]?.props.zone as Zone | undefined) ?? 'local');
+  const several = $derived(clocks.length > 1);
+
+  let topH = $state(0);
+  let botH = $state(0);
+  let topK = $state(1);
+  let botK = $state(1);
+  let topEl: HTMLDivElement;
+  let botEl: HTMLDivElement;
+
+  /** How much a band must shrink so its three slots fit side by side with the middle one centered. */
+  function bandScale(band: HTMLElement, k: number): number {
+    const widths = Array.from(band.children, (slot) =>
+      Math.max(0, ...Array.from(slot.children, (w) => w.getBoundingClientRect().width / k)),
+    );
+    const gapPx = parseFloat(getComputedStyle(band).columnGap) / k || 0;
+    const [l, c, r] = widths;
+    const need = c ? 2 * Math.max(l, r) + c + 2 * gapPx : l + r + (l && r ? gapPx : 0);
+    const avail = band.clientWidth;
+    if (!need || need <= avail) return 1;
+    return Math.max(0.45, Math.floor((avail / need) * 100) / 100);
+  }
+
+  $effect(() => {
+    void design;
+    const measure = () => {
+      topK = bandScale(topEl, topK);
+      botK = bandScale(botEl, botK);
+    };
+    const ro = new ResizeObserver(measure);
+    for (const band of [topEl, botEl]) {
+      ro.observe(band);
+      for (const slot of band.children) for (const w of slot.children) ro.observe(w);
+    }
+    measure();
+    return () => ro.disconnect();
+  });
+  let leftW = $state(0);
+  let rightW = $state(0);
+  let gap = $state(0);
+  let probe: HTMLDivElement;
+
+  $effect(() => {
+    void design.display.scale;
+    const ro = new ResizeObserver(() => (gap = probe.offsetWidth));
+    ro.observe(probe);
+    return () => ro.disconnect();
+  });
+
+  const band = $derived(Math.max(topH, botH));
+  const side = $derived(Math.max(leftW, rightW));
+</script>
+
+{#snippet slot(name: Slot, edge = true)}
+  {#each by(name) as w (w.id)}
+    <Widget {w} {edge} {firstZone} {several} lowPower={design.display.lowPower} kiosk={design.display.kiosk} />
+  {/each}
+{/snippet}
+
+<main
+  class="stage"
+  style:--scale={design.display.scale}
+  style:--band="{band ? band + gap : 0}px"
+  style:--side="{side ? side + gap : 0}px"
+>
+  <div class="probe" bind:this={probe} aria-hidden="true"></div>
+  <div class="band top" bind:this={topEl} bind:clientHeight={topH} style:--k={topK}>
+    <div class="slot tl">{@render slot('tl')}</div>
+    <div class="slot tc">{@render slot('tc')}</div>
+    <div class="slot tr">{@render slot('tr')}</div>
+  </div>
+  <div class="mid">
+    <div class="slot ml" bind:clientWidth={leftW}>{@render slot('ml')}</div>
+    <div class="center">
+      <Fit widgets={by('c')} fill={design.display.fill} arrange={design.display.arrange}>
+        {#snippet item(w: W)}
+          <Widget {w} edge={false} {firstZone} {several} lowPower={design.display.lowPower} kiosk={design.display.kiosk} />
+        {/snippet}
+      </Fit>
+    </div>
+    <div class="slot mr" bind:clientWidth={rightW}>{@render slot('mr')}</div>
+  </div>
+  <div class="band bottom" bind:this={botEl} bind:clientHeight={botH} style:--k={botK}>
+    <div class="slot bl">{@render slot('bl')}</div>
+    <div class="slot bc">{@render slot('bc')}</div>
+    <div class="slot br">{@render slot('br')}</div>
+  </div>
+</main>
+
+<style>
+  .stage {
+    --edge: calc(clamp(13px, 0.85vw + 0.85vh + 3px, 46px) * var(--scale, 1));
+    --pad: max(14px, calc(var(--edge) * 1.15));
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template-rows: var(--band) minmax(0, 1fr) var(--band);
+    padding: max(var(--pad), env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right))
+      max(var(--pad), env(safe-area-inset-bottom)) max(var(--pad), env(safe-area-inset-left));
+    font-size: var(--edge);
+    line-height: 1.25;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .probe {
+    position: absolute;
+    width: calc(var(--edge) * 0.9);
+    height: 0;
+    visibility: hidden;
+  }
+  .band {
+    font-size: calc(1em * var(--k, 1));
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: var(--edge);
+    min-width: 0;
+  }
+  .top { align-self: start; align-items: start; }
+  .bottom { align-self: end; align-items: end; }
+  .slot {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6em;
+    min-width: 0;
+  }
+  .tl, .bl, .ml { align-items: flex-start; text-align: left; }
+  .tc, .bc { align-items: center; text-align: center; }
+  .tr, .br, .mr { align-items: flex-end; text-align: right; justify-self: end; }
+  .mid {
+    display: grid;
+    grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
+    align-items: center;
+    min-height: 0;
+  }
+  .ml, .mr { width: max-content; }
+  .mr { grid-column: 3; }
+  .center {
+    grid-column: 2;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+</style>

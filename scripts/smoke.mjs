@@ -1,0 +1,103 @@
+/**
+ * Drives the built site like a person would and checks the results:
+ * keyboard shortcuts rewrite the link, the menu switches presets, #d= links
+ * load, the clock ticks, the service worker installs, /presets renders.
+ *
+ *   node scripts/smoke.mjs
+ */
+import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
+import { serve } from './serve.mjs';
+
+const root = fileURLToPath(new URL('../dist/', import.meta.url));
+const server = await serve(root);
+const base = `http://127.0.0.1:${server.address().port}/`;
+const browser = await chromium.launch();
+const context = await browser.newContext({ locale: 'en-US', timezoneId: 'Europe/London', viewport: { width: 1280, height: 800 } });
+await context.route('https://api.open-meteo.com/**', (r) =>
+  r.fulfill({ contentType: 'application/json', body: JSON.stringify({ current: { temperature_2m: 12, weather_code: 61, is_day: 0 }, daily: {} }) }),
+);
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? '✓' : '✗'} ${name}${ok ? '' : '  ' + detail}`);
+  if (!ok) failed++;
+};
+const search = () => page.evaluate(() => location.search + location.hash);
+
+await page.goto(base, { waitUntil: 'networkidle' });
+check('default page shows a clock', await page.locator('span.digital').count() === 1);
+
+await page.keyboard.press('s');
+await page.waitForTimeout(300);
+check('S turns seconds on and writes ?s=1', (await search()) === '?s=1', await search());
+const s1 = await page.locator('.ss').textContent();
+await page.waitForTimeout(1300);
+const s2 = await page.locator('.ss').textContent();
+check('the clock ticks', s1 !== s2, `${s1} → ${s2}`);
+
+await page.keyboard.press('t');
+await page.keyboard.press('h');
+await page.waitForTimeout(300);
+check('T and H add theme and hours', (await search()) === '?h=24&s=1&t=dark', await search());
+check('24-hour digits drop AM/PM', (await page.locator('.ap').count()) === 0);
+
+await page.keyboard.press('d');
+await page.waitForTimeout(200);
+check('D removes the date', (await page.locator('.date').count()) === 0 && (await search()).includes('d=0'), await search());
+
+await page.keyboard.press('p');
+await page.waitForTimeout(400);
+check('P opens the menu', await page.locator('dialog.menu[open]').count() === 1);
+await page.getByRole('button', { name: /^Watch/ }).click();
+await page.waitForTimeout(400);
+check('choosing a preset writes ?p=watch', (await search()) === '?p=watch', await search());
+check('watch face shows an analog clock', (await page.locator('svg.analog').count()) === 1);
+check('menu closes after choosing', (await page.locator('dialog.menu[open]').count()) === 0);
+await page.goBack();
+await page.waitForTimeout(400);
+check('back returns to the previous design', (await page.locator('svg.analog').count()) === 0, await search());
+
+// A design only the hash can hold: an analog clock with a custom place name in the bottom-left corner.
+await page.goto(
+  base + '#d=' + (await page.evaluate(async () => {
+    const json = JSON.stringify({ v: 2, widgets: [{ type: 'clock', slot: 'bl', props: { zone: { tz: 'Asia/Tokyo', name: 'Studio' }, face: 'analog' } }, { type: 'clock', slot: 'c' }] });
+    const s = new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    const bytes = new Uint8Array(await new Response(s).arrayBuffer());
+    return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  })),
+  { waitUntil: 'networkidle' },
+);
+await page.waitForTimeout(300);
+check('#d= link loads its design', (await page.locator('.bl svg.analog').count()) === 1 && (await page.locator('.bl .label').textContent()) === 'Studio');
+
+await page.goto(base + '?w=paris&p=desk', { waitUntil: 'networkidle' });
+await page.waitForTimeout(500);
+check('weather loads on demand', (await page.locator('.weather .temp').count()) >= 1);
+
+await page.goto(base + '?p=watch', { waitUntil: 'networkidle' });
+const a1 = await page.locator('.analog .second').getAttribute('transform');
+await page.waitForTimeout(120);
+const a2 = await page.locator('.analog .second').getAttribute('transform');
+check('sweep moves the second hand between seconds', a1 !== a2, `${a1} → ${a2}`);
+
+const sw = await page.evaluate(async () => {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  if (!reg) return 'none';
+  await navigator.serviceWorker.ready;
+  return 'ready';
+});
+check('service worker installs', sw === 'ready', sw);
+
+await page.goto(base + 'presets', { waitUntil: 'networkidle' });
+check('/presets lists presets and options', (await page.locator('.presets li').count()) >= 12 && (await page.locator('table').count()) > 3);
+
+check('no console errors', errors.length === 0, errors.join(' | '));
+await browser.close();
+server.close();
+console.log(failed ? `\n${failed} failed` : '\nall good');
+process.exit(failed ? 1 : 0);

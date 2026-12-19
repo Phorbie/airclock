@@ -1,0 +1,137 @@
+<!--
+  Fills the center with its widgets. Widgets are measured in em (their size
+  scales with font-size), so one measurement gives every candidate
+  arrangement's size; the arrangement that allows the biggest type wins.
+  Content changes (9:59 → 10:00) shrink at once but only grow past 3%, so the
+  time does not breathe every minute.
+-->
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import type { Widget } from '../lib/schema';
+
+  let {
+    widgets,
+    fill,
+    arrange,
+    item,
+  }: { widgets: Widget[]; fill: number; arrange: string; item: Snippet<[Widget]> } = $props();
+
+  const GX = 0.42; // gap between widgets in a row, em
+  const GY = 0.3; // gap between rows, em
+
+  let box: HTMLDivElement;
+  let size = $state(48);
+  let cols = $state(1);
+  let measured = $state(false);
+  let last = { w: 0, h: 0, n: 0, fill: 0, arrange: '' };
+
+  const rows = $derived.by(() => {
+    const out: Widget[][] = [];
+    for (let i = 0; i < widgets.length; i += cols) out.push(widgets.slice(i, i + cols));
+    return out;
+  });
+
+  function candidates(n: number): number[] {
+    if (arrange === 'row') return [n];
+    if (arrange === 'column') return [1];
+    if (arrange === 'grid') return [Math.ceil(Math.sqrt(n))];
+    return Array.from({ length: n }, (_, i) => n - i); // fewest rows first wins ties
+  }
+
+  function measure() {
+    if (!box) return;
+    const W = box.clientWidth;
+    const H = box.clientHeight;
+    const cells = Array.from(box.querySelectorAll<HTMLElement>('.fit-cell'));
+    const n = widgets.length;
+    if (!W || !H || cells.length !== n || !n) return;
+    const em = cells.map((c) => {
+      const r = c.getBoundingClientRect();
+      return { w: r.width / size, h: r.height / size };
+    });
+    let best = 0;
+    let bestCols = 1;
+    for (const c of candidates(n)) {
+      let totalW = 0;
+      let totalH = 0;
+      for (let i = 0; i < n; i += c) {
+        const row = em.slice(i, i + c);
+        totalW = Math.max(totalW, row.reduce((s, x) => s + x.w, 0) + (row.length - 1) * GX);
+        totalH += Math.max(...row.map((x) => x.h)) + (i ? GY : 0);
+      }
+      const s = Math.min((W * fill) / totalW, (H * fill) / totalH);
+      if (s > best * 1.0001) {
+        best = s;
+        bestCols = c;
+      }
+    }
+    best = Math.max(6, Math.floor(best * 10) / 10);
+    const layoutChanged =
+      W !== last.w || H !== last.h || n !== last.n || fill !== last.fill || arrange !== last.arrange || bestCols !== cols;
+    if (layoutChanged || best < size * 0.995 || best > size * 1.03) {
+      size = best;
+      cols = bestCols;
+    }
+    last = { w: W, h: H, n, fill, arrange };
+    measured = true;
+  }
+
+  $effect(() => {
+    // Re-run when the widgets, the arrangement or the fill change.
+    void widgets.length;
+    void fill;
+    void arrange;
+    void rows;
+    measure();
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(box);
+    for (const c of box.querySelectorAll('.fit-cell')) ro.observe(c);
+    document.fonts?.ready.then(measure);
+    return () => ro.disconnect();
+  });
+</script>
+
+<div class="fit" bind:this={box}>
+  <div class="fit-inner" style:font-size="{size}px" style:visibility={measured ? 'visible' : 'hidden'}>
+    {#each rows as row, r (r)}
+      <div class="fit-row" style:gap="0 {GX}em" style:margin-top={r ? `${GY}em` : null}>
+        {#each row as w (w.id)}
+          <div class="fit-cell" style:font-size="{w.size}em">{@render item(w)}</div>
+        {/each}
+      </div>
+    {/each}
+  </div>
+</div>
+
+<style>
+  .fit {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+  .fit-inner {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    width: max-content;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1;
+  }
+  .fit-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .fit-cell {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    white-space: nowrap;
+  }
+</style>

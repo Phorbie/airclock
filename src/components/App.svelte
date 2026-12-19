@@ -1,0 +1,158 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import Stage from './Stage.svelte';
+  import { fromQuery, fromUrl, hashPayload } from '../lib/codec';
+  import { ticker } from '../lib/ticker.svelte';
+  import { startKiosk, toggleFullscreen } from '../lib/kiosk';
+  import { uses12h } from '../lib/time';
+  import { makeWidget, validate, DISPLAY, type Design } from '../lib/schema';
+
+  let design = $state<Design>(fromQuery(location.search));
+  let ready = $state(!hashPayload(location.hash));
+  let menuOpen = $state(false);
+  // The menu loads on first touch, pointer move or key press; until then the page is just the clock.
+  let menuWanted = $state(false);
+  const wantMenu = () => (menuWanted = true);
+
+  async function load() {
+    design = await fromUrl(location.search, location.hash);
+    ready = true;
+  }
+
+  /** Change the design and write it back to the address bar. */
+  async function update(change: (d: Design) => void) {
+    const d = $state.snapshot(design) as Design;
+    change(d);
+    design = validate(d);
+    const { toUrl } = await import('../lib/link');
+    history.replaceState(null, '', location.pathname + (await toUrl(design)));
+  }
+
+  function choose(next: Design) {
+    design = validate($state.snapshot(next));
+    void import('../lib/link')
+      .then(({ toUrl }) => toUrl(design))
+      .then((link) => history.pushState(null, '', location.pathname + link));
+  }
+
+  // Theme onto the page root.
+  $effect(() => {
+    const root = document.documentElement;
+    const t = design.theme;
+    root.dataset.theme = t.mode;
+    root.dataset.font = t.font;
+    for (const [k, v] of [['--fg-c', t.fg], ['--bg-c', t.bg], ['--accent-c', t.accent]] as const) {
+      if (v) root.style.setProperty(k, v);
+      else root.style.removeProperty(k);
+    }
+    const bg = getComputedStyle(root).getPropertyValue('--paper').trim();
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.bg ?? bg);
+  });
+
+  $effect(() => {
+    ticker.lowPower = design.display.lowPower;
+  });
+
+  $effect(() => {
+    if (design.display.kiosk) return startKiosk(document.documentElement);
+  });
+
+  const clocks = (d: Design) => d.widgets.filter((w) => w.type === 'clock');
+  const step = (v: number, by: number, def: { min: number; max: number }) =>
+    Math.min(def.max, Math.max(def.min, Math.round((v + by) * 100) / 100));
+
+  function onKey(e: KeyboardEvent) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if ((e.target as Element).closest('input, textarea, select, [contenteditable]')) return;
+    if (menuOpen && e.key !== 'Escape') return;
+    switch (e.key) {
+      case 'f':
+      case 'F':
+        void toggleFullscreen();
+        break;
+      case 't':
+        update((d) => (d.theme.mode = d.theme.mode === 'auto' ? 'dark' : d.theme.mode === 'dark' ? 'light' : 'auto'));
+        break;
+      case 'h':
+        update((d) => {
+          const next = uses12h(String(clocks(d)[0]?.props.hours ?? 'auto')) ? '24' : '12';
+          for (const c of clocks(d)) c.props.hours = next;
+        });
+        break;
+      case 's':
+        update((d) => {
+          const next = !clocks(d)[0]?.props.seconds;
+          for (const c of clocks(d)) c.props.seconds = next;
+        });
+        break;
+      case 'd':
+        update((d) => {
+          const has = d.widgets.some((w) => w.type === 'date') || clocks(d).some((c) => c.props.date !== 'none');
+          if (has) {
+            d.widgets = d.widgets.filter((w) => w.type !== 'date');
+            for (const c of clocks(d)) c.props.date = 'none';
+          } else d.widgets.push(makeWidget('date', 'tr'));
+        });
+        break;
+      case 'k':
+        update((d) => (d.display.kiosk = !d.display.kiosk));
+        break;
+      case '+':
+      case '=':
+        update((d) => (d.display.fill = step(d.display.fill, 0.05, DISPLAY.fill)));
+        break;
+      case '-':
+      case '_':
+        update((d) => (d.display.fill = step(d.display.fill, -0.05, DISPLAY.fill)));
+        break;
+      case 'p':
+      case 'm':
+      case '?':
+        menuWanted = true;
+        menuOpen = true;
+        break;
+      case 'Escape':
+        menuOpen = false;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  }
+
+  onMount(() => {
+    if (!ready) void load();
+    const onNav = () => void load();
+    addEventListener('popstate', onNav);
+    addEventListener('hashchange', onNav);
+
+    // Pick up new deploys on screens that stay open for weeks.
+    let poll: ReturnType<typeof setInterval> | undefined;
+    if (import.meta.env.PROD) {
+      navigator.serviceWorker?.register('/sw.js').catch(() => {});
+      poll = setInterval(async () => {
+        try {
+          const res = await fetch('/version.json', { cache: 'no-store' });
+          const { build } = await res.json();
+          if (build && build !== __BUILD_ID__) location.reload();
+        } catch {}
+      }, 30 * 60_000);
+    }
+    return () => {
+      removeEventListener('popstate', onNav);
+      removeEventListener('hashchange', onNav);
+      clearInterval(poll);
+    };
+  });
+</script>
+
+<svelte:window onkeydown={onKey} onpointermove={wantMenu} onpointerdown={wantMenu} />
+
+{#if ready}
+  <Stage {design} />
+{/if}
+{#if menuWanted && (!design.display.kiosk || menuOpen)}
+  {#await import('./Menu.svelte') then { default: Menu }}
+    <Menu bind:open={menuOpen} {design} {choose} />
+  {/await}
+{/if}

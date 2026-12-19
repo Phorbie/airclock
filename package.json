@@ -1,17 +1,36 @@
 {
   "name": "air-clock",
-  "version": "0.1.0",
+  "version": "2.0.0-alpha.1",
   "type": "module",
   "private": true,
-  "description": "A highly customizable, URL-configurable clock for any screen.",
+  "description": "The most customizable clock for any screen.",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "astro dev",
-    "start": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p .",
+    "size": "node scripts/size.mjs",
+    "screens": "node scripts/screens.mjs",
+    "icons": "node scripts/icons.mjs",
+    "verify": "npm run typecheck && npm test && npm run build && npm run size && npm run smoke && npm run screens",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@astrojs/svelte": "^9.1.7",
+    "@fontsource-variable/eb-garamond": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "astro": "^7.5.2",
+    "svelte": "^5.62.0"
   },
   "devDependencies": {
-    "astro": "^4.16.0"
+    "playwright": "^1.63.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }

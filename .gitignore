@@ -10,3 +10,6 @@ dist/
 
 # Local-only Claude IDE state (per-user, not shared)
 .claude/settings.local.json
+
+# Screenshot matrix output (npm run screens)
+screens/
