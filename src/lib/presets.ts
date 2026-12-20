@@ -4,6 +4,8 @@
  * module only for ?p= links.
  */
 import { validate, type Design } from './schema';
+import './schema-more';
+import './scenes';
 import { cityPlace, findCity } from './cities';
 import { DEFAULT_DESIGN } from './default';
 
@@ -38,6 +40,14 @@ function kept(id: string, src: Record<string, any>, d: Design) {
   same('display', src.display, d.display);
   if (d.widgets.length !== (src.widgets ?? []).length) throw new Error(`Preset ${id}: a widget was dropped`);
   src.widgets?.forEach((w: Record<string, any>, i: number) => same(`${w.type}`, w.props, d.widgets[i].props));
+  if ((src.scenes?.length ?? 0) !== (d.scenes?.length ?? 0)) throw new Error(`Preset ${id}: a scene was dropped`);
+  src.scenes?.forEach((s: Record<string, any>, i: number) => {
+    const sc = d.scenes![i];
+    same(`scene ${i} when`, s.when, sc.when as unknown as Record<string, unknown>);
+    same(`scene ${i} theme`, s.theme, sc.theme);
+    if (sc.widgets.length !== s.widgets.length) throw new Error(`Preset ${id}: scene ${i} dropped a widget`);
+    s.widgets.forEach((w: Record<string, any>, k: number) => same(`scene ${i} ${w.type}`, w.props, sc.widgets[k].props));
+  });
 }
 
 export const PRESETS: Preset[] = [
@@ -211,6 +221,75 @@ export const PRESETS: Preset[] = [
   preset('roll', 'Rolling digits', 'Each digit rolls into place, in Space Grotesk.', {
     theme: { font: 'display' },
     widgets: [logo, date, { type: 'clock', slot: 'c', props: { change: 'roll', seconds: true } }],
+  }),
+  // Phase 4: widgets that do things, scenes and screens that stay on.
+  preset('pomodoro', 'Pomodoro', 'Focus for 25 minutes, rest for 5, with a soft bell between.', {
+    theme: { mode: 'dark', fg: '#ffe3d6', bg: '#1c1311', accent: '#ff7a59' },
+    widgets: [
+      { type: 'clock', slot: 'tl', props: { labelStyle: 'none' } },
+      { type: 'timer', slot: 'c', props: { mode: 'pomodoro' } },
+      { type: 'text', slot: 'bc', props: { source: 'quotes', rotate: '5m' } },
+    ],
+  }),
+  preset('newyear', 'New Year', 'Days, hours, minutes and seconds to midnight on New Year’s Eve.', {
+    theme: { mode: 'dark', bg: '#0b0820', background: 'gradient', bg2: '#3b1d5e', accent: '#ffd36b', font: 'unbounded' },
+    widgets: [logo, date, { type: 'countdown', slot: 'c', props: { seconds: true, weight: 'light' } }],
+  }),
+  preset('month', 'Wall calendar', 'The time beside this month, and the week’s weather.', {
+    widgets: [
+      { type: 'weather', slot: 'tr', props: { days: 4, condition: false } },
+      { type: 'clock', slot: 'c', props: { date: 'below' } },
+      { type: 'calendar', slot: 'c' },
+    ],
+  }),
+  preset('quotes', 'Quote board', 'A new line every five minutes, the time in the corner.', {
+    theme: { font: 'fraunces' },
+    widgets: [
+      { type: 'text', slot: 'c', props: { source: 'quotes', rotate: '5m', quote: true, measure: 12 } },
+      { type: 'clock', slot: 'br', props: { labelStyle: 'none' } },
+    ],
+  }),
+  preset('planner', 'Day planner', 'Your day as a line: blocks, daylight, and where now is.', {
+    widgets: [
+      logo,
+      date,
+      { type: 'clock', slot: 'c' },
+      {
+        type: 'timeline',
+        slot: 'bc',
+        size: 1.5,
+        props: { from: 7, to: 22, blocks: '7-8 Run\n9-12 Deep work\n12-13 Lunch\n13-15:30 Meetings\n16-18 Email\n19-21 Family' },
+      },
+    ],
+  }),
+  preset('forecast', 'Forecast', 'Now, the next 24 hours, and the days ahead.', {
+    widgets: [
+      { type: 'clock', slot: 'tl', props: { labelStyle: 'none' } },
+      date,
+      { type: 'weather', slot: 'c', props: { emphasis: 'both', feels: true, rain: true, hourly: true, days: 5 } },
+    ],
+  }),
+  preset('kitchen', 'Kitchen', 'Big time, an oven timer, and the weather.', {
+    widgets: [
+      date,
+      { type: 'weather', slot: 'tr' },
+      { type: 'clock', slot: 'c' },
+      { type: 'timer', slot: 'br', props: { minutes: 12, label: 'Oven' } },
+    ],
+  }),
+  preset('daynight', 'Day and night', 'Bright, with the weather, by day; a dim red clock after sunset.', {
+    theme: { mode: 'light' },
+    display: { dim: 'night', dimLevel: 0.3 },
+    widgets: [date, { type: 'clock', slot: 'c' }, { type: 'weather', slot: 'br', props: { arc: true } }],
+    scenes: [
+      {
+        name: 'Night',
+        when: { sun: 'night' },
+        theme: { mode: 'dark', fg: '#ff453a', bg: '#000000' },
+        display: { fill: 0.65 },
+        widgets: [{ type: 'clock', slot: 'c', props: { weight: 'thin', meridiem: false } }],
+      },
+    ],
   }),
 ];
 

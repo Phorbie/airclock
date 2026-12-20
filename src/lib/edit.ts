@@ -64,6 +64,11 @@ const HOMES: Record<WidgetType, Slot[]> = {
   weather: ['br', 'tc', 'bl', 'tr', 'bc', 'tl'],
   progress: ['bl', 'br', 'tc', 'bc', 'tl', 'tr'],
   logo: ['tl', 'bl', 'tr', 'br'],
+  countdown: ['tc', 'bc', 'c', 'tr', 'br'],
+  timer: ['br', 'bl', 'tr', 'c'],
+  text: ['bc', 'tc', 'c', 'bl', 'br'],
+  calendar: ['tr', 'br', 'tl', 'bl', 'c'],
+  timeline: ['bc', 'tc', 'c'],
 };
 
 export function homeSlot(d: Design, type: WidgetType): Slot {

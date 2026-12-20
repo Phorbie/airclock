@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyQuick, decodeDesign, fromQuery, fromUrl, readQuick } from '../src/lib/codec';
+import { decodeDesign, fromUrl, readQuick } from '../src/lib/codec';
+import { applyQuick, fromQuery } from '../src/lib/quick';
 import { encodeDesign, toQuick, toUrl } from '../src/lib/link';
 import { DEFAULT_DESIGN, PRESETS, presetById } from '../src/lib/presets';
 import { makeWidget, sameDesign, validate, type Design } from '../src/lib/schema';

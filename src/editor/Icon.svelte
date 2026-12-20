@@ -4,6 +4,7 @@
 </script>
 
 <script module lang="ts">
+  export type IconName = keyof typeof PATHS;
   const PATHS = {
     undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
     redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
@@ -25,6 +26,12 @@
     weather: 'M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z',
     logo: 'M5 19 10 5h1l5 14M7 14h7M19 9v.5M19 15v.5',
     progress: 'M12 3a9 9 0 1 1-9 9M12 7a5 5 0 1 1-5 5',
+    countdown: 'M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9',
+    timer: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M10 2h4M19 5l1.5 1.5',
+    text: 'M5 6V4h14v2M12 4v16M9 20h6',
+    calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2',
+    timeline: 'M3 12h18M7 9v6M14 8v8M5 17h6M13 17h6',
+    scene: 'M4 5h16v11H4zM8 20h8M7 9l3 3 2-2 5 4',
     save: 'M6 3h10l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 3v5h7M8 21v-7h8v7',
     link: 'M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1',
     edit: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',

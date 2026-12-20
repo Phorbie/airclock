@@ -93,6 +93,37 @@
   <FontPicker label={def.label} value={String(value ?? '')} inherit={def.default === ''} onchange={(v) => onchange(v)} />
 {:else if def.kind === 'color'}
   <ColorField label={def.label} value={(value as string | null) ?? null} {swatches} onchange={(v) => onchange(v)} />
+{:else if def.kind === 'text' && def.lines}
+  <div class="field">
+    <label for={id}>{def.label}</label>
+    <textarea
+      {id}
+      class="ui-input"
+      rows={Math.min(8, Math.max(3, String(value ?? '').split('\n').length))}
+      maxlength={def.max}
+      value={String(value ?? '')}
+      placeholder={placeholder}
+      oninput={(e) => onchange(e.currentTarget.value)}
+    ></textarea>
+    {#if doc}<div class="doc">{doc}</div>{/if}
+  </div>
+{:else if def.kind === 'time' || def.kind === 'moment'}
+  <div class="field">
+    <label for={id}>{def.label}</label>
+    <div class="row">
+      <input
+        {id}
+        class="ui-input"
+        type={def.kind === 'time' ? 'time' : 'datetime-local'}
+        value={String(value ?? '')}
+        onchange={(e) => onchange(e.currentTarget.value)}
+      />
+      {#if def.kind === 'moment' && value}
+        <button class="ui-btn ghost" onclick={() => onchange('')}>Clear</button>
+      {/if}
+    </div>
+    {#if doc}<div class="doc">{doc}</div>{/if}
+  </div>
 {:else if def.kind === 'text'}
   <div class="field">
     <label for={id}>{def.label}</label>
@@ -122,4 +153,7 @@
   .field { display: grid; gap: 6px; padding: 4px 0; }
   .doc { color: var(--ui-muted); font-size: 12px; }
   select.ui-input { appearance: auto; padding-right: 6px; }
+  textarea.ui-input { height: auto; min-height: 4.5em; padding: 8px 10px; resize: vertical; font: inherit; line-height: 1.4; }
+  .row { display: flex; gap: 6px; }
+  .row .ui-input { flex: 1; min-width: 0; }
 </style>

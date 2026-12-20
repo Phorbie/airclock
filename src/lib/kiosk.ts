@@ -1,6 +1,7 @@
 /**
- * Kiosk mode: keep the screen awake, hide the cursor when idle, go fullscreen
- * on the first tap, and toggle fullscreen on a double tap.
+ * Kiosk mode: keep the screen awake (except in screen-off hours, when Care
+ * sends "ac:sleep"), hide the cursor when idle, go fullscreen on the first
+ * tap, and toggle fullscreen on a double tap.
  */
 export function isFullscreen() {
   return !!document.fullscreenElement;
@@ -19,7 +20,7 @@ export async function toggleFullscreen() {
 export function startKiosk(root: HTMLElement): () => void {
   let lock: { release(): Promise<void> } | null = null;
   const wake = async () => {
-    if (document.hidden || lock) return;
+    if (document.hidden || lock || root.dataset.sleep) return;
     try {
       lock = await (navigator as any).wakeLock?.request('screen');
       (lock as any)?.addEventListener?.('release', () => (lock = null));
@@ -28,6 +29,7 @@ export function startKiosk(root: HTMLElement): () => void {
     }
   };
   const onVisible = () => void wake();
+  const onSleep = (e: Event) => void ((e as CustomEvent).detail ? lock?.release() : wake());
 
   let idle: ReturnType<typeof setTimeout> | undefined;
   const hideCursor = () => root.classList.add('cursor-hidden');
@@ -57,6 +59,7 @@ export function startKiosk(root: HTMLElement): () => void {
   void wake();
   hideCursor();
   document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('ac:sleep', onSleep);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onTap);
   return () => {
@@ -65,6 +68,7 @@ export function startKiosk(root: HTMLElement): () => void {
     clearTimeout(idle);
     root.classList.remove('cursor-hidden');
     document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('ac:sleep', onSleep);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onTap);
   };

@@ -61,6 +61,10 @@ links, offline support, self-updating after deploys. Phase 3 added the flip,
 segment, matrix, word and binary faces, six dials, hand shapes and colors,
 digit transitions, the progress widget, per-widget style (`font`, `weight`,
 `width`, `tracking`, `color`, `accent`, `gradient`, `glow`) and backgrounds.
+Phase 4 added the countdown, timer (with Pomodoro and stopwatch), text,
+calendar and timeline widgets; weather `feels`, `rain`, `uv`, `air`, `hourly`,
+`days`, `arc` and `moon`; scenes; and the display options `oled`, `shift`,
+`dim`, `off` (screen-off hours), `chime` and `switch`.
 
 ## Presets
 
@@ -69,7 +73,8 @@ All ten v1 presets are rebuilt as v2 designs and reachable as `?p=<id>`:
 weather), `serif` (Light serif), `colors` (Custom colors), `analog-world`.
 New ones: `desk`, `calendar`, `flip`, `led`, `matrix`, `words`, `sentence`,
 `binary`, `railway`, `chrono`, `roman`, `bauhaus`, `year`, `sky`, `aurora`,
-`sunset`, `neon`, `departures`, `poster`, `pixel` and `roll`.
+`sunset`, `neon`, `departures`, `poster`, `pixel`, `roll`, `pomodoro`,
+`newyear`, `month`, `quotes`, `planner`, `forecast`, `kitchen` and `daynight`.
 
 ## Features
 

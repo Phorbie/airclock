@@ -22,6 +22,10 @@
   } from '../lib/edit';
   import { listSaved, type Saved } from '../lib/saved';
   import type { Design, WidgetType } from '../lib/schema';
+  // Every widget type, whatever the design on screen uses, and scenes.
+  import '../lib/schema-more';
+  import { sceneView, withScene } from '../lib/scenes';
+  import ScenesBar from './ScenesBar.svelte';
   import DesignPane from './DesignPane.svelte';
   import WidgetPane from './WidgetPane.svelte';
   import Overlay from './Overlay.svelte';
@@ -32,7 +36,27 @@
     set,
     close,
     start = 'design',
-  }: { design: Design; set: (next: Design) => void; close: () => void; start?: 'design' | 'presets' } = $props();
+    onscene,
+  }: {
+    design: Design;
+    set: (next: Design) => void;
+    close: () => void;
+    start?: 'design' | 'presets';
+    /** Which scene is being edited (-1: the design itself), so the page shows it. */
+    onscene?: (i: number) => void;
+  } = $props();
+
+  // The scene being edited. Every pane and the overlay work on how it looks; changes go back into the design.
+  let scene = $state(-1);
+  const look = $derived(scene >= 0 && design.scenes?.[scene] ? sceneView(design, scene) : design);
+  $effect(() => {
+    if (scene >= (design.scenes?.length ?? 0)) scene = -1;
+  });
+  $effect(() => onscene?.(scene));
+  function pickScene(i: number) {
+    scene = i;
+    selected = null;
+  }
 
   const steps = new History();
   let version = $state(0);
@@ -51,10 +75,16 @@
   let body = $state<HTMLElement>();
   let announce = $state('');
 
-  const w = $derived(find(design, selected));
+  const w = $derived(find(look, selected));
 
   /** Every change goes through here: one undo step, or merged into the last when `key` repeats quickly. */
   function apply(next: Design, key?: string) {
+    if (next === look) return;
+    commit(scene >= 0 ? withScene(design, scene, next) : next, key);
+  }
+
+  /** A change to the whole design (its scenes), not to the scene on show. */
+  function commit(next: Design, key?: string) {
     if (next === design) return;
     steps.record($state.snapshot(design) as Design, key);
     version++;
@@ -83,7 +113,7 @@
   }
 
   function add(type: WidgetType) {
-    const r = addWidget(design, type);
+    const r = addWidget(look, type);
     apply(r.design);
     // A new clock asks for its city straight away.
     select(r.id, type === 'clock' || type === 'weather');
@@ -91,7 +121,7 @@
 
   function duplicate() {
     if (!w) return;
-    const r = duplicateWidget(design, w.id);
+    const r = duplicateWidget(look, w.id);
     apply(r.design);
     select(r.id, w.type === 'clock');
     announce = 'Duplicated';
@@ -99,7 +129,7 @@
 
   function remove() {
     if (!w) return;
-    apply(removeWidget(design, w.id));
+    apply(removeWidget(look, w.id));
     select(null);
     announce = 'Deleted. Ctrl+Z brings it back.';
   }
@@ -158,9 +188,9 @@
       case '_': {
         const up = e.key === '+' || e.key === '=';
         if (w) {
-          const s = sizeOf(design, w.id);
-          apply(resize(design, w.id, s.value * (up ? 1.08 : 1 / 1.08)), 'key-size:' + w.id);
-        } else apply(setDisplay(design, 'fill', design.display.fill + (up ? 0.05 : -0.05)), 'fill');
+          const s = sizeOf(look, w.id);
+          apply(resize(look, w.id, s.value * (up ? 1.08 : 1 / 1.08)), 'key-size:' + w.id);
+        } else apply(setDisplay(look, 'fill', look.display.fill + (up ? 0.05 : -0.05)), 'fill');
         break;
       }
       default:
@@ -168,7 +198,7 @@
           const [dx, dy] = ARROWS[e.key];
           const slot = neighbour(w.slot, dx, dy);
           if (slot === w.slot) return;
-          apply(moveWidget(design, w.id, slot));
+          apply(moveWidget(look, w.id, slot));
           break;
         }
         return;
@@ -214,12 +244,12 @@
 <svelte:window onkeydown={onKey} />
 
 <Overlay
-  {design}
+  design={look}
   {selected}
   onselect={(id) => select(id)}
-  onmove={(id, slot, index) => apply(moveWidget(design, id, slot, index))}
-  onresize={(id, v, key) => apply(resize(design, id, v), key)}
-  sizeValue={(id) => sizeOf(design, id)}
+  onmove={(id, slot, index) => apply(moveWidget(look, id, slot, index))}
+  onresize={(id, v, key) => apply(resize(look, id, v), key)}
+  sizeValue={(id) => sizeOf(look, id)}
 />
 
 <aside
@@ -249,7 +279,7 @@
   <div class="body" bind:this={body}>
     {#if w}
       <WidgetPane
-        {design}
+        design={look}
         {w}
         {apply}
         {focusZone}
@@ -258,8 +288,10 @@
         onduplicate={duplicate}
       />
     {:else}
+      <ScenesBar {design} view={look} {scene} onpick={pickScene} apply={commit} />
       <DesignPane
-        {design}
+        design={look}
+        inScene={scene >= 0}
         {apply}
         select={(id) => select(id)}
         {add}

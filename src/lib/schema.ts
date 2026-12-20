@@ -37,7 +37,12 @@ export type PropDef =
   | (Base<string> & { kind: 'enum'; options: readonly string[] })
   | (Base<number> & { kind: 'number'; min: number; max: number; step: number })
   | (Base<string | null> & { kind: 'color' })
-  | (Base<string> & { kind: 'text'; max: number })
+  /** `lines`: several lines, edited in a text area. */
+  | (Base<string> & { kind: 'text'; max: number; lines?: boolean })
+  /** A time of day, "22:30", or empty. */
+  | (Base<string> & { kind: 'time' })
+  /** A local date, "2027-01-01", or date and time, "2027-01-01T09:00", or empty. */
+  | (Base<string> & { kind: 'moment' })
   /** A self-hosted font's id (fonts.json), or any Google Font by name. */
   | (Base<string> & { kind: 'font' })
   | (Base<Zone> & { kind: 'zone' })
@@ -73,7 +78,7 @@ export const DATE_FORMATS = ['short', 'med', 'long', 'iso', 'weekday', 'daymonth
 const SHAPES = ['flip', 'segment', 'matrix', 'binary', 'analog', 'linear'];
 
 /** Style options every text-bearing widget shares. */
-const LOOK = {
+export const LOOK = {
   font: { kind: 'font', default: '', label: 'Font' },
   weight: {
     kind: 'enum', options: ['auto', 'thin', 'light', 'regular', 'medium', 'bold', 'black'], default: 'auto', label: 'Weight',
@@ -91,7 +96,7 @@ const LOOK = {
   glow: { kind: 'bool', default: false, label: 'Glow' },
 } as const satisfies PropMap;
 
-export const WIDGETS = {
+const CORE = {
   clock: {
     label: 'Clock',
     props: {
@@ -188,6 +193,14 @@ export const WIDGETS = {
       emphasis: {
         kind: 'enum', options: ['none', 'icon', 'temp', 'both'], default: 'none', label: 'Emphasis',
       },
+      feels: { kind: 'bool', default: false, label: 'Feels like' },
+      rain: { kind: 'bool', default: false, label: 'Chance of rain' },
+      uv: { kind: 'bool', default: false, label: 'UV index' },
+      air: { kind: 'bool', default: false, label: 'Air quality' },
+      hourly: { kind: 'bool', default: false, label: 'Next 24 hours' },
+      days: { kind: 'number', min: 0, max: 7, step: 1, default: 0, label: 'Days ahead' },
+      arc: { kind: 'bool', default: false, label: 'Sun arc' },
+      moon: { kind: 'bool', default: false, label: 'Moon phase' },
       ...LOOK,
     },
   },
@@ -214,8 +227,34 @@ export const WIDGETS = {
   },
 } as const satisfies Record<string, { label: string; props: PropMap }>;
 
+/**
+ * Widgets most designs never use (countdown, timer, text, calendar, timeline)
+ * are declared in schema-more.ts, which joins this registry when the first
+ * design that needs it loads (see withWidgets). The clock page stays small.
+ */
+export const MORE_TYPES = ['countdown', 'timer', 'text', 'calendar', 'timeline'] as const;
+export const WIDGETS = CORE as typeof CORE & typeof import('./schema-more').MORE;
+
+/**
+ * Load what a design needs before it is validated: the declarations of any
+ * widget type it names that has not joined the registry yet, and scenes.
+ */
+export async function withWidgets(src: unknown): Promise<void> {
+  const json = JSON.stringify(src) ?? '';
+  await Promise.all([
+    MORE_TYPES.some((t) => !(t in WIDGETS) && json.includes(`"${t}"`)) && import('./schema-more'),
+    !EXTRA.validate && json.includes('"scenes"') && import('./scenes'),
+  ]);
+}
+
+/** Filled in by scenes.ts, which loads only for designs that have scenes. */
+export const EXTRA: {
+  validate?: (src: Record<string, unknown>, d: Design, ids: Set<string>) => void;
+  minify?: (d: Design, out: Record<string, unknown>) => void;
+} = {};
+
 export type WidgetType = keyof typeof WIDGETS;
-export const WIDGET_TYPES = Object.keys(WIDGETS) as WidgetType[];
+export const WIDGET_TYPES = [...Object.keys(CORE), ...MORE_TYPES] as WidgetType[];
 
 /** Common to every widget instance, whatever its type. */
 export const WIDGET_BASE = {
@@ -254,6 +293,21 @@ export const DISPLAY = {
   scale: { kind: 'number', min: 0.5, max: 3, step: 0.05, default: 1, label: 'Corner size' },
   kiosk: { kind: 'bool', default: false, label: 'Kiosk mode' },
   lowPower: { kind: 'bool', default: false, label: 'Low power' },
+  // Display care, for screens that stay on.
+  shift: { kind: 'bool', default: false, label: 'Burn-in shift' },
+  oled: { kind: 'bool', default: false, label: 'True black' },
+  dim: { kind: 'enum', options: ['off', 'night', 'hours'], default: 'off', label: 'Dim' },
+  dimFrom: { kind: 'time', default: '22:00', label: 'Dim from', when: (p) => p.dim === 'hours' },
+  dimTo: { kind: 'time', default: '07:00', label: 'Dim until', when: (p) => p.dim === 'hours' },
+  dimLevel: {
+    kind: 'number', min: 0.1, max: 0.9, step: 0.05, default: 0.6, label: 'Dim by', when: (p) => p.dim !== 'off',
+  },
+  off: { kind: 'bool', default: false, label: 'Screen-off hours' },
+  offFrom: { kind: 'time', default: '01:00', label: 'Off from', when: (p) => p.off === true },
+  offTo: { kind: 'time', default: '06:00', label: 'Off until', when: (p) => p.off === true },
+  chime: { kind: 'enum', options: ['off', 'hourly', 'quarters'], default: 'off', label: 'Chime' },
+  /** How a person changes scenes by hand, as well as their schedules. */
+  switch: { kind: 'enum', options: ['off', 'tap', 'swipe'], default: 'off', label: 'Change scene by' },
 } as const satisfies PropMap;
 
 // ---------------------------------------------------------------------------
@@ -266,7 +320,7 @@ type ValueOf<P extends PropDef> = P extends { kind: 'zone' }
     ? Location
     : P extends { kind: 'color' }
       ? string | null
-      : P extends { kind: 'text' | 'font' }
+      : P extends { kind: 'text' | 'font' | 'time' | 'moment' }
         ? string
         : P['default'] extends boolean
           ? boolean
@@ -275,7 +329,7 @@ type ValueOf<P extends PropDef> = P extends { kind: 'zone' }
             : P extends { kind: 'enum'; options: readonly (infer O)[] }
               ? O
               : P['default'];
-type Values<M extends PropMap> = { -readonly [K in keyof M]: ValueOf<M[K]> };
+export type Values<M extends PropMap> = { -readonly [K in keyof M]: ValueOf<M[K]> };
 
 export type ThemeSettings = Values<typeof THEME>;
 export type DisplaySettings = Values<typeof DISPLAY>;
@@ -296,6 +350,29 @@ export interface Design {
   v: 2;
   theme: ThemeSettings;
   display: DisplaySettings;
+  widgets: Widget[];
+  /** Other looks, each shown on its own schedule; the design itself shows when none applies. */
+  scenes?: Scene[];
+}
+
+export interface SceneWhen {
+  /** False: shown only by hand (tap, swipe, arrow keys). */
+  auto: boolean;
+  /** "HH:MM", both set for a time window (it may run past midnight). */
+  from: string;
+  to: string;
+  /** Weekdays, bit 0 Sunday to bit 6 Saturday. */
+  days: number;
+  sun: 'any' | 'day' | 'night';
+  orient: 'any' | 'portrait' | 'landscape';
+}
+
+export interface Scene {
+  name: string;
+  when: SceneWhen;
+  theme: ThemeSettings;
+  /** A scene has its own layout; the other screen settings are the design's. */
+  display: Pick<DisplaySettings, 'fill' | 'arrange' | 'scale'>;
   widgets: Widget[];
 }
 
@@ -358,6 +435,10 @@ export function cleanValue(def: PropDef, v: unknown): unknown {
     }
     case 'text':
       return typeof v === 'string' ? v.slice(0, def.max) : def.default;
+    case 'time':
+      return typeof v === 'string' && /^(([01]\d|2[0-3]):[0-5]\d)?$/.test(v) ? v : def.default;
+    case 'moment':
+      return typeof v === 'string' && /^(\d{4}-[01]\d-[0-3]\d(T([01]\d|2[0-3]):[0-5]\d)?)?$/.test(v) ? v : def.default;
     case 'font': {
       if (typeof v !== 'string') return def.default;
       const name = v.trim().replace(/\s+/g, ' ');
@@ -375,7 +456,7 @@ export function cleanValue(def: PropDef, v: unknown): unknown {
   }
 }
 
-function cleanProps(map: PropMap, input: unknown): Record<string, unknown> {
+export function cleanProps(map: PropMap, input: unknown): Record<string, unknown> {
   const src = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
   const out: Record<string, unknown> = {};
   for (const [key, def] of Object.entries(map)) out[key] = cleanValue(def, src[key]);
@@ -414,16 +495,19 @@ export function validate(input: unknown): Design {
       const made = makeWidget(o.type as WidgetType, slot, o.props as Record<string, unknown>, o.size as number);
       // Keep ids across edits so the page updates widgets in place instead of rebuilding them.
       if (typeof o.id === 'string' && /^w[0-9a-z]{1,8}$/.test(o.id) && !ids.has(o.id)) made.id = o.id;
+      while (ids.has(made.id)) made.id = newId();
       ids.add(made.id);
       widgets.push(made);
     }
   }
-  return {
+  const d: Design = {
     v: 2,
     theme: cleanProps(THEME, src.theme) as ThemeSettings,
     display: cleanProps(DISPLAY, src.display) as DisplaySettings,
     widgets,
   };
+  EXTRA.validate?.(src, d, ids);
+  return d;
 }
 
 // ---------------------------------------------------------------------------
@@ -432,7 +516,7 @@ export function validate(input: unknown): Design {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function minProps(map: PropMap, values: Record<string, unknown>): Record<string, unknown> | undefined {
+export function minProps(map: PropMap, values: Record<string, unknown>): Record<string, unknown> | undefined {
   const out: Record<string, unknown> = {};
   for (const [key, def] of Object.entries(map)) {
     if (!same(values[key], def.default)) out[key] = values[key];
@@ -454,6 +538,7 @@ export function minify(d: Design): Record<string, unknown> {
     if (props) m.props = props;
     return m;
   });
+  EXTRA.minify?.(d, out);
   return out;
 }
 

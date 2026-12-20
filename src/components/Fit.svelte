@@ -3,10 +3,12 @@
   scales with font-size), so one measurement gives every candidate
   arrangement's size; the arrangement that allows the biggest type wins.
   Content changes (9:59 → 10:00) shrink at once but only grow past 3%, so the
-  time does not breathe every minute.
+  time does not breathe every minute. Measuring at one size and setting another
+  can disagree by a rounding step; a size that flips back and forth from frame
+  to frame settles on the smaller of the two, which always fits.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import type { Widget } from '../lib/schema';
 
   let {
@@ -24,6 +26,9 @@
   let cols = $state(1);
   let measured = $state(false);
   let last = { w: 0, h: 0, n: 0, fill: 0, arrange: '' };
+  let flips = 0; // size reversals in a row, each within a few frames of the last
+  let dir = 0;
+  let changedAt = 0;
 
   const rows = $derived.by(() => {
     const out: Widget[][] = [];
@@ -45,8 +50,12 @@
     const cells = Array.from(box.querySelectorAll<HTMLElement>('.fit-cell'));
     const n = widgets.length;
     if (!W || !H || cells.length !== n || !n) return;
-    // Layout sizes, not getBoundingClientRect: previews are scaled with transforms.
-    const em = cells.map((c) => ({ w: c.offsetWidth / size, h: c.offsetHeight / size }));
+    // Previews are scaled with transforms: undo that, keeping sub-pixel sizes.
+    const k = box.getBoundingClientRect().width / box.offsetWidth || 1;
+    const em = cells.map((c) => {
+      const r = c.getBoundingClientRect();
+      return { w: r.width / k / size, h: r.height / k / size };
+    });
     // A cell still loading has no size yet; its ResizeObserver calls again when it has one.
     if (em.some((e) => !e.w || !e.h)) return;
     let best = 0;
@@ -69,8 +78,15 @@
     const layoutChanged =
       W !== last.w || H !== last.h || n !== last.n || fill !== last.fill || arrange !== last.arrange || bestCols !== cols;
     if (layoutChanged || best < size * 0.995 || best > size * 1.03) {
-      size = best;
-      cols = bestCols;
+      const now = performance.now();
+      const d = Math.sign(best - size);
+      flips = d && d === -dir && now - changedAt < 100 ? flips + 1 : 0;
+      if (flips < 6 || best < size) {
+        size = best;
+        cols = bestCols;
+        dir = d;
+        changedAt = now;
+      }
     }
     last = { w: W, h: H, n, fill, arrange };
     measured = true;
@@ -82,7 +98,7 @@
     void fill;
     void arrange;
     void rows;
-    measure();
+    untrack(measure);
     const ro = new ResizeObserver(() => measure());
     ro.observe(box);
     for (const c of box.querySelectorAll('.fit-cell')) ro.observe(c);

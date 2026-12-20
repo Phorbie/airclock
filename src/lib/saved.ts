@@ -3,6 +3,7 @@
  * they stay small and pick up new defaults.
  */
 import { minify, validate, type Design } from './schema';
+import './schema-more';
 
 export interface Saved {
   id: string;

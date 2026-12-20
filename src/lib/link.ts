@@ -7,7 +7,8 @@
 import { minify, sameDesign, type Design, type Place, type Widget } from './schema';
 import { DEFAULT_DESIGN, PRESETS } from './presets';
 import { cityOf } from './cities';
-import { applyQuick, clocksIn, FILL_NAMES, ORDER, SCALE_NAMES, through, toB64url } from './codec';
+import { ORDER, through, toB64url } from './codec';
+import { applyQuick, clocksIn, FILL_NAMES, SCALE_NAMES } from './quick';
 
 export async function encodeDesign(d: Design): Promise<string> {
   const json = new TextEncoder().encode(JSON.stringify(minify(d)));

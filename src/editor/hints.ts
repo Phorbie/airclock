@@ -10,9 +10,15 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
   labelStyle: { auto: 'Auto', city: 'City', code: 'Code', offset: 'UTC±', none: 'None' },
   hours: { auto: 'Auto', '12': '12h', '24': '24h' },
   date: { none: 'Off', below: 'Below', beside: 'Beside' },
-  units: { auto: 'Auto', c: '°C', f: '°F' },
+  units: { auto: 'Auto', c: '°C', f: '°F', days: 'Days', hours: 'Hours' },
   emphasis: { none: 'None', icon: 'Icon', temp: 'Temp', both: 'Both' },
-  mode: { auto: 'Auto', dark: 'Dark', light: 'Light', sun: 'Sun' },
+  mode: { auto: 'Auto', dark: 'Dark', light: 'Light', sun: 'Sun', timer: 'Timer', pomodoro: 'Pomodoro', stopwatch: 'Stopwatch' },
+  after: { up: 'Count up', message: 'Message' },
+  source: { mine: 'My text', quotes: 'Quotes' },
+  rotate: { off: 'Off', '10s': '10 s', '30s': '30 s', '1m': '1 min', '5m': '5 min', '1h': 'Hourly', day: 'Daily' },
+  dim: { off: 'Off', night: 'At night', hours: 'Set hours' },
+  chime: { off: 'Off', hourly: 'Hourly', quarters: 'Quarters' },
+  switch: { off: 'Off', tap: 'Tap', swipe: 'Swipe' },
   arrange: { auto: 'Auto', row: 'Row', column: 'Column', grid: 'Grid' },
   motion: { tick: 'Tick', sweep: 'Sweep', railway: 'Railway' },
   face: {
@@ -29,8 +35,17 @@ export const FORMATS: Record<string, (v: number) => string> = {
   tracking: (v) => `${+(v * 100).toFixed(1)}%`,
   blur: (v) => `${v}px`,
   dim: (v) => `${Math.round(v * 100)}%`,
+  dimLevel: (v) => `${Math.round(v * 100)}%`,
   markerSize: (v) => `×${v}`,
+  // The day timeline's first and last hour.
+  from: hour,
+  to: hour,
 };
+
+function hour(h: number): string {
+  if (h % 24 === 0) return 'Midnight';
+  return new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' });
+}
 
 /** The style options every text widget shares (schema LOOK), shown together under "Style". */
 export const STYLE = ['font', 'weight', 'width', 'tracking', 'color', 'accent', 'gradient', 'glow'];
@@ -48,8 +63,13 @@ export const MORE: Partial<Record<WidgetType, string[]>> = {
     'markerSize', 'ticks', 'ring', 'hourColor', 'minuteColor', 'secondColor', 'dialColor',
   ],
   date: ['dayOfYear'],
-  weather: ['iconStyle', 'name', 'sun'],
+  weather: ['iconStyle', 'name', 'sun', 'feels', 'rain', 'uv', 'air', 'arc', 'moon'],
   progress: ['weekStart'],
+  countdown: ['zone', 'units', 'seconds', 'captions', 'after', 'done'],
+  timer: ['sound', 'controls'],
+  text: ['quote', 'measure'],
+  calendar: ['zone', 'weekStart', 'heading', 'weeks', 'outside'],
+  timeline: ['zone', 'daylight', 'hours'],
 };
 
 /** Shown on the widget's card in the add palette. */
@@ -59,6 +79,11 @@ export const WIDGET_BLURBS: Record<WidgetType, string> = {
   weather: 'Temperature and sky, here or anywhere',
   progress: 'How far through the day, week, month and year',
   logo: 'The Air:Clock wordmark',
+  countdown: 'Days, hours and minutes to a date, or since one',
+  timer: 'A kitchen timer, Pomodoro or stopwatch you tap to start',
+  text: 'Your own words, or a quote that changes',
+  calendar: 'This month at a glance, today marked',
+  timeline: 'The day as a line: now, daylight and your blocks',
 };
 
 export const SWATCHES = {

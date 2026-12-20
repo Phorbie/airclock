@@ -31,14 +31,15 @@ export default defineConfig({
         // code on import, live outside this folder and keep their side effects.
         // Everything the clock needs at start in one chunk: fewer requests, and
         // gzip compresses one file better than ten small ones. The gallery page's
-        // own components stay out of it, so the clock never loads them.
+        // own components stay out of it, so the clock never loads them. The less
+        // common widget types load only when a design names one.
         output: {
           codeSplitting: {
             groups: [
               {
                 name: 'display',
                 tags: ['$initial'],
-                test: (id) => !/[\\/]src[\\/]components[\\/](Gallery|Thumb)\.svelte|[\\/]src[\\/]lib[\\/]presets\.ts/.test(id),
+                test: (id) => !/[\\/]src[\\/]components[\\/](Gallery|Thumb)\.svelte|[\\/]src[\\/]lib[\\/](presets|schema-more|scenes)\.ts/.test(id),
               },
             ],
           },

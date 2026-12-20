@@ -7,6 +7,8 @@
 import Gallery from '../components/Gallery.svelte';
 import { CITIES } from '../lib/cities';
 import { WIDGETS, WIDGET_BASE, THEME, DISPLAY, FONT_IDS, type PropDef } from '../lib/schema';
+import '../lib/schema-more';
+import { WHEN, MAX_SCENES } from '../lib/scenes';
 import { QUICK_DOCS } from '../lib/quick-docs';
 import { docFor } from '../lib/docs';
 import '../styles/fonts.css';
@@ -18,22 +20,25 @@ const values = (d: PropDef) => {
     case 'enum': return d.options.join(' · ');
     case 'number': return `${d.min}–${d.max}`;
     case 'color': return 'color';
-    case 'text': return 'text';
+    case 'text': return d.lines ? 'text, one item per line' : 'text';
+    case 'time': return 'a time, like 22:30';
+    case 'moment': return 'a date and time, like 2027-01-01T00:00';
     case 'zone': return 'local · clock · a place';
     case 'location': return 'auto · a place';
     case 'font': return FONT_IDS.join(' · ') + ' · any Google Font';
   }
 };
-const shown = (v: unknown) => (v === null ? 'theme' : typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v));
+const shown = (v: unknown) => (v === null ? 'theme' : v === '' ? '—' : typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v));
 const groups = [
   { title: 'Theme', scope: 'theme', props: THEME },
   { title: 'Display', scope: 'display', props: DISPLAY },
   ...Object.entries(WIDGETS).map(([type, w]) => ({ title: `${w.label} widget`, scope: type, props: { ...w.props, ...WIDGET_BASE } })),
+  { title: `When a scene shows (up to ${MAX_SCENES} scenes, each with its own theme, layout and widgets)`, scope: 'scene', props: WHEN },
 ];
 const keys = [
   ['E', 'Edit: the editor, beside the live clock'], ['P', 'The editor, at its presets'], ['F', 'Fullscreen'],
   ['T', 'Theme: auto, dark, light'], ['H', '12 or 24 hours'], ['S', 'Seconds'], ['D', 'Date on or off'],
-  ['K', 'Kiosk mode'], ['+ / −', 'Bigger or smaller'],
+  ['K', 'Kiosk mode'], ['+ / −', 'Bigger or smaller'], ['← / →', 'Previous or next scene'],
 ];
 ---
 

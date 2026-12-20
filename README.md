@@ -7,6 +7,7 @@ the wall, a Raspberry Pi in the hallway. Every design is a link.
 https://airclock.net/?z=tokyo,nyc,london&ls=code     three cities with zone codes
 https://airclock.net/?p=watch&t=light                a preset, on a light theme
 https://airclock.net/?p=bedside                      dim, warm, kiosk, low power
+https://airclock.net/?p=daynight                     bright by day, a dim red clock after sunset
 https://airclock.net/#d=…                            any design at all
 ```
 
@@ -18,7 +19,8 @@ which is generated from the same schema the app runs on.
 
 v2 is a rewrite. Compared with v1:
 
-- **Designs, not settings.** A design is a list of widgets (clock, date, weather,
+- **Designs, not settings.** A design is a list of widgets (clocks, dates,
+  weather, countdowns, timers, text, calendars, a day timeline, progress, the
   logo) placed in nine slots, plus a theme. Any number of clocks, each with its
   own zone, face and options.
 - **The time fills the screen.** The center measures its widgets and picks the
@@ -62,14 +64,35 @@ v2 is a rewrite. Compared with v1:
     and backgrounds: gradient, a slowly drifting aurora, the sky as the sun
     moves, or a picture with blur and dim.
   - Motion stops in low power and when the system asks for reduced motion.
-  - 31 presets, each checked at six screen sizes.
+
+- **Clocks that do things.**
+  - Countdowns and count-ups to any moment in any zone (the next New Year
+    by default), with an optional message once it has passed.
+  - A timer, a Pomodoro cycle and a stopwatch with laps. A running timer
+    survives a reload, and it rings with a soft bell.
+  - Text: your own lines, rotating on a schedule, or a bundled set of quotes.
+  - A month calendar (one to three months, ISO week numbers, weeks from Monday
+    or Sunday) and a day timeline with your blocks, daylight and a now marker.
+  - Weather: feels-like, rain chance, UV, air quality, a 24-hour sparkline, up
+    to seven days ahead, the sun's arc and the moon's phase. It says when a
+    reading is old or the screen is offline.
+  - Scenes: up to eight extra looks in one link, each with its own theme,
+    layout and widgets. They switch on their own by time of day, weekday,
+    sunrise and sunset, or the screen's orientation, and by tap, swipe or the
+    arrow keys.
+  - Care for screens that never turn off: a slow pixel shift against burn-in,
+    true-black OLED mode, dimming at night or on set hours, screen-off hours
+    with tap to wake, and an optional chime on the hour or quarter hour.
+  - Every new widget loads only when a design uses it.
+  - 39 presets, each checked at six screen sizes.
 
 [docs/parity.md](docs/parity.md) maps every v1 option onto v2.
 
 ## Keyboard
 
 `E` edit · `F` fullscreen · `T` theme · `H` 12/24 hours · `S` seconds ·
-`D` date · `K` kiosk · `+` `−` size · `P` presets
+`D` date · `K` kiosk · `+` `−` size · `P` presets · `←` `→` previous or next
+scene
 
 In the editor: `Ctrl/⌘ Z` undo · `Ctrl/⌘ Shift Z` redo · `Ctrl/⌘ D` duplicate ·
 `Delete` remove · arrows move to the next slot · `+` `−` resize ·
@@ -87,7 +110,7 @@ npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, s
 
 | Script | What it does |
 | --- | --- |
-| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, presets, edit operations, undo, contrast, place search |
+| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes |
 | `npm run size` | Fails when the JS the clock page loads exceeds 40 KB gzipped; lists the lazy chunks |
 | `npm run smoke` | Keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline |
 | `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save. `SHOTS=1` also writes `screens/editor/*.png` |
@@ -99,13 +122,22 @@ npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, s
 
 ```
 src/lib/schema.ts        every option, declared once: validation, defaults, minify
-src/lib/codec.ts         reading links: quick params and #d=
+src/lib/schema-more.ts   the widgets that load on demand: countdown, timer, text,
+                         calendar, timeline
+src/lib/scenes.ts        scenes: validation, minify, and which one applies now (lazy)
+src/lib/codec.ts         reading links: #d= and whether quick params are present
+src/lib/quick.ts         quick params, both ways (lazy)
 src/lib/link.ts          writing links: the shortest form that rebuilds a design (lazy)
 src/lib/presets.ts       the default design and the presets
 src/lib/cities.ts        cities you can type, with zones and coordinates
 src/lib/time.ts          zone arithmetic, labels, codes, date formats
 src/lib/sun.ts           solar elevation for the day/night marker and sun theme
 src/lib/sky.ts           sky colors by the sun's elevation
+src/lib/moon.ts          the moon's phase and its lit shape
+src/lib/days.ts          wall time in a zone, durations, month grids, timeline blocks
+src/lib/timer.ts         timer, Pomodoro and stopwatch state, kept across reloads
+src/lib/chime.ts         the bell, synthesized with Web Audio
+src/lib/quotes.ts        the bundled quotes
 src/lib/glyphs.ts        7-segment, dot-matrix, word-clock and binary shapes
 src/lib/fonts.json       the 25 self-hosted fonts (npm run fonts writes fonts.css)
 src/lib/docs.ts          one line of help per option, for the editor and /presets
@@ -116,7 +148,8 @@ src/lib/edit.ts          editor operations, undo history, contrast
 src/lib/saved.ts         designs saved in this browser
 src/components/          App, Stage (nine slots), Fit (auto-sizing), widgets,
                          Backdrop, Thumb (a live preview at any size), Gallery,
-                         Launcher; every face but plain digits loads on demand
+                         Launcher, SceneSwitch, Care (dimming, sleep, shift,
+                         chime); every face but plain digits loads on demand
 src/editor/              the editor (lazy): panel, overlay, controls, place search
 src/pages/presets.astro  the gallery and reference page, generated at build time
 ```

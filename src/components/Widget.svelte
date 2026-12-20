@@ -5,6 +5,7 @@
   import Clock from './widgets/Clock.svelte';
   import DateWidget from './widgets/DateWidget.svelte';
   import Logo from './widgets/Logo.svelte';
+  import { moreView } from './widgets/more';
 
   let {
     w,
@@ -18,6 +19,8 @@
   // Per-widget style (schema LOOK): font, weight, width, letter spacing, colors, gradient, glow.
   const look = $derived(w.props as Record<string, any>);
   const font = $derived(fontAttrs(look.font ?? ''));
+  const type = $derived(w.type);
+  const more = $derived(moreView(type));
 </script>
 
 <div
@@ -47,6 +50,10 @@
     {/await}
   {:else if w.type === 'logo'}
     <Logo link={!kiosk && !preview} />
+  {:else if more}
+    {#await more then View}
+      <View p={w.props} id={w.id} {firstZone} {edge} {lowPower} />
+    {/await}
   {/if}
 </div>
 

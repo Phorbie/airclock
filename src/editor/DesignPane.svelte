@@ -17,7 +17,7 @@
   import Segmented from './controls/Segmented.svelte';
   import Slider from './controls/Slider.svelte';
   import Toggle from './controls/Toggle.svelte';
-  import Icon from './Icon.svelte';
+  import Icon, { type IconName } from './Icon.svelte';
   import Thumb from '../components/Thumb.svelte';
 
   let {
@@ -29,6 +29,7 @@
     onsavedchange,
     keyboard,
     startOpen = false,
+    inScene = false,
   }: {
     design: Design;
     apply: (next: Design, key?: string) => void;
@@ -38,7 +39,18 @@
     onsavedchange: () => void;
     keyboard: boolean;
     startOpen?: boolean;
+    /** Editing a scene: screen settings belong to the whole design, so they are not shown. */
+    inScene?: boolean;
   } = $props();
+
+  // Display care, for screens that stay on, and how scenes change by hand.
+  const CARE = ['oled', 'shift', 'dim', 'dimFrom', 'dimTo', 'dimLevel', 'off', 'offFrom', 'offTo', 'chime'] as const;
+  const careShown = $derived(
+    [...CARE, ...(design.scenes?.length ? (['switch'] as const) : [])].filter((k) => {
+      const def = DISPLAY[k] as PropDef;
+      return !def.when || def.when(design.display);
+    }),
+  );
 
   let adding = $state(false);
   let gallery = $state<HTMLElement>();
@@ -59,6 +71,11 @@
     weather: validate({ widgets: [{ type: 'weather', slot: 'c' }] }),
     progress: validate({ widgets: [{ type: 'progress', slot: 'c' }] }),
     logo: validate({ widgets: [{ type: 'logo', slot: 'c' }] }),
+    countdown: validate({ widgets: [{ type: 'countdown', slot: 'c' }] }),
+    timer: validate({ widgets: [{ type: 'timer', slot: 'c', props: { mode: 'pomodoro' } }] }),
+    text: validate({ widgets: [{ type: 'text', slot: 'c', props: { source: 'quotes' } }] }),
+    calendar: validate({ widgets: [{ type: 'calendar', slot: 'c' }] }),
+    timeline: validate({ widgets: [{ type: 'timeline', slot: 'c', props: { blocks: '9-12 Focus, 13-17 Meetings' } }] }),
   };
   // The sample thumbnails wear the design's own colors.
   const sample = (t: WidgetType) => validate({ ...SAMPLES[t], theme: design.theme });
@@ -86,13 +103,24 @@
         return p.place === 'auto' ? 'Your location' : (p.place as { name?: string }).name ?? 'Set place';
       case 'progress':
         return (['day', 'week', 'month', 'year'] as const).filter((k) => p[k]).map((k) => k[0].toUpperCase() + k.slice(1)).join(', ') || 'Nothing shown';
+      case 'countdown':
+        return String(p.label || (p.to ? 'To ' + String(p.to).replace('T', ' ') : 'To New Year'));
+      case 'timer':
+        return p.mode === 'timer' ? `${p.minutes} min` : p.mode === 'pomodoro' ? `Pomodoro ${p.work}/${p.rest}` : 'Stopwatch';
+      case 'text':
+        return p.source === 'quotes' ? 'Quotes' : String(p.text).split('\n')[0];
+      case 'calendar':
+        return p.months === 1 ? 'This month' : `${p.months} months`;
+      case 'timeline':
+        return `${p.from}:00–${p.to}:00`;
       default:
         return '';
     }
   }
   const SLOT_SHORT: Record<string, string> = { tl: 'Top left', tc: 'Top', tr: 'Top right', ml: 'Left', c: 'Center', mr: 'Right', bl: 'Bottom left', bc: 'Bottom', br: 'Bottom right' };
-  const ICON: Record<WidgetType, 'clock' | 'date' | 'weather' | 'logo' | 'progress'> = {
+  const ICON: Record<WidgetType, IconName> = {
     clock: 'clock', date: 'date', weather: 'weather', progress: 'progress', logo: 'logo',
+    countdown: 'countdown', timer: 'timer', text: 'text', calendar: 'calendar', timeline: 'timeline',
   };
 
   const BACKDROP = ['bg2', 'image', 'blur', 'dim'] as const;
@@ -285,16 +313,27 @@
   />
 </section>
 
-<section class="ui-section">
-  <h3 class="ui-title">Screen</h3>
-  <Toggle label={DISPLAY.kiosk.label} doc={docFor('display', 'kiosk')} checked={design.display.kiosk} onchange={(v) => apply(setDisplay(design, 'kiosk', v))} />
-  <Toggle
-    label={DISPLAY.lowPower.label}
-    doc={docFor('display', 'lowPower')}
-    checked={design.display.lowPower}
-    onchange={(v) => apply(setDisplay(design, 'lowPower', v))}
-  />
-</section>
+{#if !inScene}
+  <section class="ui-section">
+    <h3 class="ui-title">Screen</h3>
+    <Toggle label={DISPLAY.kiosk.label} doc={docFor('display', 'kiosk')} checked={design.display.kiosk} onchange={(v) => apply(setDisplay(design, 'kiosk', v))} />
+    <Toggle
+      label={DISPLAY.lowPower.label}
+      doc={docFor('display', 'lowPower')}
+      checked={design.display.lowPower}
+      onchange={(v) => apply(setDisplay(design, 'lowPower', v))}
+    />
+    {#each careShown as k (k)}
+      <Field
+        name={k}
+        def={DISPLAY[k] as PropDef}
+        doc={docFor('display', k)}
+        value={design.display[k]}
+        onchange={(v) => apply(setDisplay(design, k, v), k)}
+      />
+    {/each}
+  </section>
+{/if}
 
 {#if keyboard}
   <section class="ui-section">

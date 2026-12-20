@@ -8,7 +8,7 @@
   share a page.
 -->
 <script lang="ts">
-  import { setContext } from 'svelte';
+  import { setContext, untrack } from 'svelte';
   import type { Design, Slot, Widget as W, Zone } from '../lib/schema';
   import Fit from './Fit.svelte';
   import Widget from './Widget.svelte';
@@ -35,7 +35,10 @@
   let topEl: HTMLDivElement;
   let botEl: HTMLDivElement;
 
-  /** How much a band must shrink so its three slots fit side by side with the middle one centered. */
+  /**
+   * How much a band must shrink so its three slots fit side by side with the
+   * middle one centered, and it takes at most 30% of the screen's height.
+   */
   function bandScale(band: HTMLElement, k: number): number {
     const widths = Array.from(band.children, (slot) =>
       Math.max(0, ...Array.from(slot.children, (w) => (w as HTMLElement).offsetWidth / k)),
@@ -43,9 +46,12 @@
     const gapPx = parseFloat(getComputedStyle(band).columnGap) / k || 0;
     const [l, c, r] = widths;
     const need = c ? 2 * Math.max(l, r) + c + 2 * gapPx : l + r + (l && r ? gapPx : 0);
-    const avail = band.clientWidth;
-    if (!need || need <= avail) return 1;
-    return Math.max(0.45, Math.floor((avail / need) * 100) / 100);
+    const kw = need > band.clientWidth ? band.clientWidth / need : 1;
+    const tall = band.offsetHeight / k;
+    const maxH = (band.parentElement?.clientHeight ?? 0) * 0.3;
+    const kh = maxH && tall > maxH ? maxH / tall : 1;
+    const s = Math.min(kw, kh);
+    return s >= 1 ? 1 : Math.max(0.45, Math.floor(s * 100) / 100);
   }
 
   $effect(() => {
@@ -59,7 +65,7 @@
       ro.observe(band);
       for (const slot of band.children) for (const w of slot.children) ro.observe(w);
     }
-    measure();
+    untrack(measure);
     return () => ro.disconnect();
   });
   let leftW = $state(0);
@@ -85,14 +91,16 @@
     if (sunny) return ticker.use();
   });
   const minute = $derived(Math.floor(ticker.now / 60000));
+  // True black for OLED screens: dark, on #000, with no backdrop.
+  const oled = $derived(design.display.oled);
   const mode = $derived.by(() => {
-    if (sky) return 'dark';
+    if (sky || oled) return 'dark';
     if (theme.mode !== 'sun') return theme.mode;
     if (!coords) return 'auto';
     return daylight(new Date(minute * 60000), coords.lat, coords.lon) === 'day' ? 'light' : 'dark';
   });
   let skyPaper = $state<string | null>(null);
-  const backdrop = $derived(theme.background === 'solid' ? null : import('./Backdrop.svelte'));
+  const backdrop = $derived(theme.background === 'solid' || oled ? null : import('./Backdrop.svelte'));
   const band = $derived(Math.max(topH, botH));
   const side = $derived(Math.max(leftW, rightW));
 </script>
@@ -109,7 +117,7 @@
   data-font={font.attr}
   style:--font={font.stack}
   style:--fg-c={design.theme.fg}
-  style:--bg-c={(sky && skyPaper) || design.theme.bg}
+  style:--bg-c={oled ? '#000' : (sky && skyPaper) || design.theme.bg}
   style:--accent-c={design.theme.accent}
   style:--scale={design.display.scale}
   style:--band="{band ? band + gap : 0}px"

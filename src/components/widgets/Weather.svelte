@@ -23,6 +23,10 @@
   const updated = $derived(
     r ? new Date(r.fetched).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '',
   );
+  // A reading kept from earlier says how old it is.
+  const old = $derived(!preview && feed.status !== 'ok' && !!r && Date.now() - r.fetched > 20 * 60000);
+  const extras = $derived(p.feels || p.rain || p.uv || p.air || p.hourly || p.days > 0 || p.arc || p.moon);
+  const more = $derived(extras ? import('./WeatherMore.svelte') : null);
 </script>
 
 <div class={['weather', { edge, stale: !preview && feed.status === 'stale' }]} title={r ? `Updated ${updated}` : undefined}>
@@ -31,7 +35,7 @@
       {#if p.icon}
         <span class={['icon', { big: bigIcon }]}><WeatherIcon kind={info.icon} day={r.isDay} style={p.iconStyle} /></span>
       {/if}
-      <span class={['temp', { big: bigTemp }]}>{r.temp}°<span class="unit">{feed.units.toUpperCase()}</span></span>
+      <span class={['temp', { big: bigTemp }]}>{r.temp < 0 ? '−' : ''}{Math.abs(r.temp)}°<span class="unit">{feed.units.toUpperCase()}</span></span>
     </div>
     {#if p.condition && info.text}<div class="line">{info.text}</div>{/if}
     {#if p.sun && r.sunrise && r.sunset}
@@ -42,10 +46,14 @@
     {#if p.name && (preview || feed.name)}
       <div class="line name">{preview ? (typeof p.place === 'object' && p.place.name) || 'Your city' : feed.name}{!preview && feed.approx ? ' (approx.)' : ''}</div>
     {/if}
+    {#if more}
+      {#await more then { default: More }}<More {p} {r} {preview} place={feed.place} units={feed.units} />{/await}
+    {/if}
+    {#if old}<div class="line note">{navigator.onLine ? 'as of' : 'Offline · as of'} {updated}</div>{/if}
   {:else if feed.status === 'denied'}
     <div class="line note">Weather needs your location or a city</div>
   {:else if feed.status === 'error'}
-    <div class="line note">Weather unavailable</div>
+    <div class="line note">{navigator.onLine ? 'Weather unavailable' : 'Offline'}</div>
   {:else}
     <div class="line note loading" aria-label="Loading weather">···</div>
   {/if}

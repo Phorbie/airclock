@@ -71,7 +71,7 @@
     if (z === 'clock') return zoneTz(design.widgets.find((x) => x.type === 'clock')?.props.zone as Zone);
     return zoneTz(z);
   });
-  const labelPlaceholder = $derived(w.props.zone === 'local' ? 'Automatic' : zoneName(w.props.zone as Zone));
+  const labelPlaceholder = $derived(w.type !== 'clock' || w.props.zone === 'local' ? 'Automatic' : zoneName(w.props.zone as Zone));
 </script>
 
 <header class="head">

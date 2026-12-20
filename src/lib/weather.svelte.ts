@@ -17,6 +17,14 @@ export interface Reading {
   sunrise: string | null;
   sunset: string | null;
   fetched: number;
+  /** Newer readings only: */
+  feels?: number;
+  /** The place's offset from UTC, seconds. */
+  offset?: number;
+  /** The next 24 hours, as Open-Meteo sends them. */
+  hourly?: { time: string[]; temperature_2m: number[]; precipitation_probability: number[]; uv_index: number[] };
+  /** Today and the next 7 days. */
+  daily?: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max: number[] };
 }
 
 const REFRESH = 10 * 60_000;
@@ -88,6 +96,8 @@ export class Feed {
   name = $state('');
   /** True when "auto" fell back to the time zone's city. */
   approx = $state(false);
+  /** Where the reading is for, once known. */
+  place = $state<Place | null>(null);
 
   #key: string;
   #location: Location;
@@ -116,12 +126,14 @@ export class Feed {
   use(): () => void {
     if (this.#users++ === 0) {
       document.addEventListener('visibilitychange', this.#onVisible);
+      addEventListener('online', this.#onVisible);
       this.#schedule(this.reading ? Math.max(0, this.reading.fetched + REFRESH - Date.now()) : 0);
     }
     return () => {
       if (--this.#users === 0) {
         clearTimeout(this.#timer);
         document.removeEventListener('visibilitychange', this.#onVisible);
+        removeEventListener('online', this.#onVisible);
       }
     };
   }
@@ -147,11 +159,15 @@ export class Feed {
         this.approx = found.approx;
         if (found.place.name) this.name = found.place.name;
       } else this.#place = this.#location;
+      this.place = this.#place;
     }
     const p = this.#place;
+    // One richer request for every widget, whatever each shows.
     const url =
-      `${API}?latitude=${p.lat}&longitude=${p.lon}` +
-      `&current=temperature_2m,weather_code,is_day&daily=sunrise,sunset&timezone=auto&forecast_days=1` +
+      `${API}?latitude=${p.lat}&longitude=${p.lon}&timezone=auto&forecast_days=8&forecast_hours=24` +
+      `&current=temperature_2m,apparent_temperature,weather_code,is_day` +
+      `&hourly=temperature_2m,precipitation_probability,uv_index` +
+      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset` +
       (this.#units === 'f' ? '&temperature_unit=fahrenheit' : '');
     try {
       const res = await fetch(url);
@@ -167,6 +183,10 @@ export class Feed {
         sunrise: time(j.daily?.sunrise?.[0]),
         sunset: time(j.daily?.sunset?.[0]),
         fetched: Date.now(),
+        feels: Math.round(c.apparent_temperature ?? c.temperature_2m),
+        offset: j.utc_offset_seconds,
+        hourly: j.hourly,
+        daily: j.daily,
       };
       this.reading = r;
       this.status = 'ok';

@@ -1,14 +1,19 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Stage from './Stage.svelte';
-  import { fromQuery, fromUrl, readsNow } from '../lib/codec';
+  import { fromUrl, readsNow } from '../lib/codec';
+  import { DEFAULT_DESIGN } from '../lib/default';
   import { ticker } from '../lib/ticker.svelte';
   import { startKiosk, toggleFullscreen } from '../lib/kiosk';
   import { uses12h } from '../lib/time';
   import { makeWidget, validate, DISPLAY, type Design } from '../lib/schema';
 
-  let design = $state<Design>(fromQuery(location.search));
+  let design = $state<Design>(validate(DEFAULT_DESIGN));
   let ready = $state(readsNow(location.search, location.hash));
+  // A design with scenes shows the one that applies (SceneSwitch says which).
+  let sceneView = $state<Design | null>(null);
+  let editScene = $state(-1);
+  const shown = $derived(sceneView ?? design);
   // The editor and its button load on demand; until then the page is just the clock.
   let editing = $state(false);
   let editStart = $state<'design' | 'presets'>('design');
@@ -49,7 +54,7 @@
   // Theme onto the page root.
   $effect(() => {
     const root = document.documentElement;
-    const t = design.theme;
+    const t = shown.theme;
     root.dataset.theme = t.mode;
     root.dataset.font = t.font; // the stage carries Google fonts itself
     for (const [k, v] of [['--fg-c', t.fg], ['--bg-c', t.bg], ['--accent-c', t.accent]] as const) {
@@ -178,12 +183,20 @@
 
 <main class="screen" aria-label="Clock">
   {#if ready}
-    <Stage {design} />
+    <Stage design={shown} />
   {/if}
 </main>
+{#if ready && !editing && (design.display.shift || design.display.dim !== 'off' || design.display.off || design.display.chime !== 'off')}
+  {#await import('./Care.svelte') then { default: Care }}<Care {design} />{/await}
+{/if}
+{#if ready && design.scenes?.length}
+  {#await import('./SceneSwitch.svelte') then { default: Switch }}
+    <Switch {design} force={editing ? editScene : undefined} onview={(d) => (sceneView = d)} />
+  {/await}
+{/if}
 {#if editing}
   {#await import('../editor/Editor.svelte') then { default: Editor }}
-    <Editor {design} set={setDesign} close={() => (editing = false)} start={editStart} />
+    <Editor {design} set={setDesign} close={() => (editing = false)} start={editStart} onscene={(i) => (editScene = i)} />
   {/await}
 {:else if launcher && ready && !design.display.kiosk}
   {#await import('./Launcher.svelte') then { default: Launcher }}
