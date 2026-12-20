@@ -1,26 +1,16 @@
 <script lang="ts">
   import { ticker } from '../../lib/ticker.svelte';
-  import type { Parts } from '../../lib/time';
+  import type { FaceProps } from './faces';
+  import { reducedMotion } from '../../lib/motion';
 
-  let {
-    t,
-    seconds,
-    sweep,
-    ticks,
-    numerals,
-    marker,
-    markerSize,
-    wide,
-  }: {
-    t: Parts;
-    seconds: boolean;
-    sweep: boolean;
-    ticks: boolean;
-    numerals: boolean;
-    marker: string;
-    markerSize: number;
-    wide: boolean;
-  } = $props();
+  let { t, p, seconds }: FaceProps = $props();
+  // Sweep and railway glide on animation frames; railway waits at the end of each minute.
+  const sweep = $derived(p.motion !== 'tick' && !reducedMotion());
+  const ticks = $derived(p.ticks);
+  const numerals = $derived(p.numerals);
+  const marker = $derived(p.marker);
+  const markerSize = $derived(p.markerSize);
+  const wide = $derived(p.wide);
 
   $effect(() => {
     if (seconds && sweep) return ticker.sweep();
@@ -30,7 +20,8 @@
   const W = $derived(wide ? 200 : 100);
   const step = $derived(numerals ? 15 : 10);
   const tracks = $derived.by(() => {
-    const secFrac = seconds && sweep ? (ticker.frame % 60000) / 60000 : t.s / 60;
+    const ms = seconds && sweep ? ticker.frame % 60000 : t.s * 1000;
+    const secFrac = p.motion === 'railway' && sweep ? Math.min(1, ms / 58500) : ms / 60000;
     const list = [
       { name: 'hour', f: ((t.h % 12) + t.mi / 60) / 12, labels: ['12', '3', '6', '9', '12'] },
       { name: 'minute', f: (t.mi + t.s / 60) / 60, labels: ['0', '15', '30', '45', '60'] },

@@ -11,6 +11,7 @@ import {
   DISPLAY,
   THEME,
   cleanValue,
+  isFontId,
   makeWidget,
   minify,
   sameDesign,
@@ -23,7 +24,8 @@ import {
   type Widget,
   type Zone,
 } from './schema';
-import { DEFAULT_DESIGN, PRESETS, presetById } from './presets';
+import { DEFAULT_DESIGN } from './default';
+import type { Preset } from './presets';
 import { cityOf, cityPlace, findCity, resolveZone } from './cities';
 
 // ---------------------------------------------------------------------------
@@ -73,7 +75,9 @@ export const ORDER = ['p', 'z', 'l', 'ls', 'fc', 'h', 's', 'b', 't', 'f', 'fg', 
 
 export const FILL_NAMES: Record<string, number> = { xs: 0.5, s: 0.65, m: 0.8, l: 0.9, xl: 1 };
 export const SCALE_NAMES: Record<string, number> = { xs: 0.6, s: 0.8, m: 1, l: 1.25, xl: 1.5 };
-const FACE_NAMES: Record<string, string> = { d: 'digital', a: 'analog', l: 'linear' };
+const FACE_NAMES: Record<string, string> = {
+  d: 'digital', a: 'analog', l: 'linear', led: 'segment', '7seg': 'segment', dots: 'matrix', words: 'word', bin: 'binary',
+};
 
 export type Quick = Map<string, string>;
 
@@ -164,9 +168,16 @@ export function applyQuick(base: Design, q: Quick): Design {
   const themeOpt = (k: string, prop: keyof typeof THEME, color = false) => {
     if ((v = get(k)) === undefined) return;
     if (color && isOff(v)) return void (theme[prop] = null);
-    const val = cleanValue(THEME[prop], color ? '#' + v.replace(/^#/, '') : v.toLowerCase());
-    if (val !== null && (color || (THEME[prop] as { options: readonly string[] }).options.includes(String(val)))) {
-      theme[prop] = val;
+    const def = THEME[prop];
+    if (color) {
+      const val = cleanValue(def, '#' + v.replace(/^#/, ''));
+      if (val !== null) theme[prop] = val;
+    } else if (def.kind === 'enum') {
+      if ((def.options as readonly string[]).includes(v.toLowerCase())) theme[prop] = v.toLowerCase();
+    } else if (def.kind === 'font') {
+      // Our own fonts by id in any case (f=Mono), otherwise a Google Fonts family name.
+      const val = cleanValue(def, isFontId(v.toLowerCase()) ? v.toLowerCase() : v);
+      if (val !== def.default || v.toLowerCase() === def.default) theme[prop] = val;
     }
   };
   themeOpt('t', 'mode');
@@ -237,13 +248,16 @@ export function applyQuick(base: Design, q: Quick): Design {
   return validate(d);
 }
 
-/** Design for a URL's query and hash. Sync when there is no hash. */
-export function fromQuery(search: string): Design {
+/** Design for a URL's query, given the presets when it names one (?p=). */
+export function fromQuery(search: string, presets: readonly Preset[] = []): Design {
   const q = readQuick(search);
-  const p = q.get('p');
-  const base = (p && presetById(p)?.design) || DEFAULT_DESIGN;
+  const p = q.get('p')?.toLowerCase();
+  const base = (p && presets.find((x) => x.id === p)?.design) || DEFAULT_DESIGN;
   return applyQuick(base, q);
 }
+
+/** True when a link can be read without loading anything more: no ?p= and no #d=. */
+export const readsNow = (search: string, hash: string) => !hashPayload(hash) && !readQuick(search).has('p');
 
 export function hashPayload(hash: string): string | null {
   const m = /^#?(?:.*&)?d=([A-Za-z0-9_-]+)/.exec(hash);
@@ -256,6 +270,7 @@ export async function fromUrl(search: string, hash: string): Promise<Design> {
     const base = await decodeDesign(payload);
     if (base) return applyQuick(base, readQuick(search));
   }
-  return fromQuery(search);
+  const presets = readQuick(search).has('p') ? (await import('./presets')).PRESETS : [];
+  return fromQuery(search, presets);
 }
 

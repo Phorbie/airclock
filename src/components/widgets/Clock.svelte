@@ -16,9 +16,7 @@
   import { daylight } from '../../lib/sun';
   import { CITIES } from '../../lib/cities';
   import type { ClockProps, Place } from '../../lib/schema';
-  import Digital from './Digital.svelte';
-  import Analog from './Analog.svelte';
-  import Linear from './Linear.svelte';
+  import { faceKey, faceNow, loadFace } from './faces';
 
   let {
     p,
@@ -48,6 +46,14 @@
   const seconds = $derived(p.seconds && !lowPower);
   const h12 = $derived(uses12h(p.hours));
   const hasMeta = $derived(!!(label || offset || dayMark || sky));
+
+  // Faces other than plain digital arrive in their own chunk; the clock draws them once loaded.
+  const face = $derived(faceKey(p, lowPower));
+  let arrived = $state(0);
+  const Face = $derived.by(() => (void arrived, faceNow(face)));
+  $effect(() => {
+    if (!faceNow(face)) void loadFace(face).then(() => arrived++);
+  });
 </script>
 
 <div class={['clock', p.face, { edge, beside: p.date === 'beside', off: offHours }]}>
@@ -76,22 +82,7 @@
     </div>
   {/if}
   <div class="body">
-    {#if p.face === 'analog'}
-      <Analog {t} {seconds} sweep={p.motion === 'sweep'} dial={p.dial} numerals={p.numerals} hands={p.hands} />
-    {:else if p.face === 'linear'}
-      <Linear
-        {t}
-        {seconds}
-        sweep={p.motion === 'sweep'}
-        ticks={p.ticks}
-        numerals={p.numerals}
-        marker={p.marker}
-        markerSize={p.markerSize}
-        wide={p.wide}
-      />
-    {:else}
-      <Digital {t} {h12} pad={p.pad} {seconds} meridiem={p.meridiem} blink={p.blink && !lowPower} weight={p.weight} />
-    {/if}
+    {#if Face}<Face {t} {p} {seconds} {h12} {lowPower} />{/if}
     {#if dateText}<div class="date">{dateText}</div>{/if}
   </div>
 </div>
@@ -113,7 +104,11 @@
   }
   .clock.analog { --meta: 0.42em; --date: 0.42em; }
   .clock.linear { --meta: 0.3em; --date: 0.3em; }
+  .clock.word { --meta: 0.24em; --date: 0.24em; }
+  .clock.binary { --meta: 0.2em; --date: 0.2em; }
   .clock.edge.analog { font-size: 1em; --meta: 0.8em; --date: 0.8em; }
+  .clock.edge.word { font-size: 2em; --meta: 0.4em; --date: 0.4em; }
+  .clock.edge.binary { font-size: 1.6em; --meta: 0.45em; --date: 0.45em; }
   .clock.edge.linear { font-size: 1.2em; --meta: 0.7em; --date: 0.7em; }
   .off { opacity: 0.4; }
   .meta {

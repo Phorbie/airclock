@@ -13,3 +13,4 @@ dist/
 
 # Screenshot matrix output (npm run screens)
 screens/
+scripts/.scratch/

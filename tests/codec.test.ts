@@ -38,7 +38,7 @@ describe('quick params', () => {
   });
 
   it('applies on top of a preset', () => {
-    const d = fromQuery('?p=watch&t=light');
+    const d = fromQuery('?p=watch&t=light', PRESETS);
     const watch = presetById('watch')!.design;
     expect(d.theme.mode).toBe('light');
     expect(d.widgets.find((w) => w.type === 'clock')!.props).toEqual(watch.widgets.find((w) => w.type === 'clock')!.props);
@@ -47,11 +47,11 @@ describe('quick params', () => {
   it('weather by city, coordinates and off', () => {
     expect(fromQuery('?w=paris').widgets.find((w) => w.type === 'weather')!.props.place).toMatchObject({ name: 'Paris' });
     expect(fromQuery('?w=51.5,-0.12').widgets.find((w) => w.type === 'weather')!.props.place).toEqual({ lat: 51.5, lon: -0.12 });
-    expect(fromQuery('?p=weather&w=0').widgets.some((w) => w.type === 'weather')).toBe(false);
+    expect(fromQuery('?p=weather&w=0', PRESETS).widgets.some((w) => w.type === 'weather')).toBe(false);
   });
 
   it('date off removes date widgets and inline dates', () => {
-    const d = fromQuery('?p=world&d=0');
+    const d = fromQuery('?p=world&d=0', PRESETS);
     expect(d.widgets.some((w) => w.type === 'date')).toBe(false);
     expect(d.widgets.filter((w) => w.type === 'clock').every((w) => w.props.date === 'none')).toBe(true);
   });
@@ -78,7 +78,7 @@ describe('links', () => {
   });
 
   it('picks the shortest base', async () => {
-    const d = fromQuery('?p=watch&t=light&k=1');
+    const d = fromQuery('?p=watch&t=light&k=1', PRESETS);
     expect(await toUrl(d)).toBe('?p=watch&t=light&k=1');
   });
 
@@ -99,7 +99,7 @@ describe('links', () => {
       '?p=bedside&k=0&fg=0',
     ];
     for (const c of cases) {
-      const d = fromQuery(c);
+      const d = fromQuery(c, PRESETS);
       const { back } = await roundTrip(d);
       expect(sameDesign(back, d), c).toBe(true);
     }

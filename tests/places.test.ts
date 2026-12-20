@@ -3,6 +3,7 @@ import { CITIES, canonicalZone, cityOf, cityPlace, findCity, normalize, resolveZ
 import { isValidZone, validate, sameDesign } from '../src/lib/schema';
 import { daylight, solarElevation } from '../src/lib/sun';
 import { DEFAULT_DESIGN, PRESETS } from '../src/lib/presets';
+import screens from '../scripts/screens.mjs?raw';
 
 describe('cities', () => {
   it('every city has a zone this runtime knows, and sane coordinates', () => {
@@ -71,6 +72,13 @@ describe('presets', () => {
     const ids = PRESETS.map((p) => p.id);
     for (const id of ['minimal', 'bedside', 'world', 'analog', 'watch', 'linear', 'weather', 'serif', 'colors', 'analog-world'])
       expect(ids).toContain(id);
+  });
+
+  it('make a gallery of at least 30, all listed for the screenshot check', () => {
+    expect(PRESETS.length + 1).toBeGreaterThanOrEqual(30);
+    const src = screens;
+    const listed = [...src.slice(src.indexOf('const PRESETS'), src.indexOf('];', src.indexOf('const PRESETS'))).matchAll(/'([a-z-]+)'/g)].map((m) => m[1]);
+    expect(listed).toEqual(PRESETS.map((p) => p.id));
   });
 
   it('the default design shows the logo, the date and one clock', () => {

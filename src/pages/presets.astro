@@ -6,12 +6,10 @@
  */
 import Gallery from '../components/Gallery.svelte';
 import { CITIES } from '../lib/cities';
-import { WIDGETS, WIDGET_BASE, THEME, DISPLAY, type PropDef } from '../lib/schema';
+import { WIDGETS, WIDGET_BASE, THEME, DISPLAY, FONT_IDS, type PropDef } from '../lib/schema';
 import { QUICK_DOCS } from '../lib/quick-docs';
-import '@fontsource-variable/inter';
-import '@fontsource-variable/jetbrains-mono';
-import '@fontsource-variable/eb-garamond';
-import '@fontsource-variable/space-grotesk';
+import { docFor } from '../lib/docs';
+import '../styles/fonts.css';
 import '../styles/global.css';
 
 const values = (d: PropDef) => {
@@ -23,13 +21,14 @@ const values = (d: PropDef) => {
     case 'text': return 'text';
     case 'zone': return 'local · clock · a place';
     case 'location': return 'auto · a place';
+    case 'font': return FONT_IDS.join(' · ') + ' · any Google Font';
   }
 };
 const shown = (v: unknown) => (v === null ? 'theme' : typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v));
 const groups = [
-  { title: 'Theme', props: THEME },
-  { title: 'Display', props: DISPLAY },
-  ...Object.values(WIDGETS).map((w) => ({ title: `${w.label} widget`, props: { ...w.props, ...WIDGET_BASE } })),
+  { title: 'Theme', scope: 'theme', props: THEME },
+  { title: 'Display', scope: 'display', props: DISPLAY },
+  ...Object.entries(WIDGETS).map(([type, w]) => ({ title: `${w.label} widget`, scope: type, props: { ...w.props, ...WIDGET_BASE } })),
 ];
 const keys = [
   ['E', 'Edit: the editor, beside the live clock'], ['P', 'The editor, at its presets'], ['F', 'Fullscreen'],
@@ -100,7 +99,7 @@ const keys = [
                 <thead><tr><th>Option</th><th>Values</th><th>Default</th><th>Notes</th></tr></thead>
                 <tbody>
                   {Object.entries(g.props).map(([key, d]) => (
-                    <tr><td>{d.label} <code class="dim">{key}</code></td><td>{values(d as PropDef)}</td><td>{shown(d.default)}</td><td>{d.doc ?? ''}</td></tr>
+                    <tr><td>{d.label} <code class="dim">{key}</code></td><td>{values(d as PropDef)}</td><td>{shown(d.default)}</td><td>{docFor(g.scope, key) ?? ''}</td></tr>
                   ))}
                 </tbody>
               </table>

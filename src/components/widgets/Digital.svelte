@@ -1,29 +1,27 @@
 <script lang="ts">
-  import { digital, type Parts } from '../../lib/time';
+  import type { Component } from 'svelte';
+  import { digital } from '../../lib/time';
+  import type { FaceProps } from './faces';
 
-  let {
-    t,
-    h12,
-    pad,
-    seconds,
-    meridiem,
-    blink,
-    weight,
-  }: { t: Parts; h12: boolean; pad: boolean; seconds: boolean; meridiem: boolean; blink: boolean; weight: string } =
+  // Cells, when given, draws each run of digits so changes can animate (DigitalMotion).
+  let { t, p, seconds, h12, lowPower, Cells }: FaceProps & { Cells?: Component<{ text: string; kind: string }> } =
     $props();
 
-  const d = $derived(digital(t, { h12, pad }));
-  const showAp = $derived(h12 && meridiem && !!d.ap);
+  const d = $derived(digital(t, { h12, pad: p.pad }));
+  const showAp = $derived(h12 && p.meridiem && !!d.ap);
+  const blink = $derived(p.blink && !lowPower);
 </script>
 
-<span class="digital {weight}" role="timer" aria-label="{d.hh}:{d.mm}{showAp ? ' ' + d.ap : ''}">
-  <span class="hm" aria-hidden="true"
-    >{d.hh}<span class={['colon', { dim: blink && t.s % 2 === 1 }]}>:</span>{d.mm}</span
+<span class="digital" role="timer" aria-label="{d.hh}:{d.mm}{showAp ? ' ' + d.ap : ''}">
+  <span class="hm glyph" aria-hidden="true"
+    >{#if Cells}<Cells text={d.hh} kind={p.change} />{:else}{d.hh}{/if}<span
+      class={['colon', { dim: blink && t.s % 2 === 1 }]}>:</span
+    >{#if Cells}<Cells text={d.mm} kind={p.change} />{:else}{d.mm}{/if}</span
   >
   {#if seconds || showAp}
     <span class="tail" aria-hidden="true">
       {#if showAp}<span class="ap">{d.ap}</span>{/if}
-      {#if seconds}<span class="ss">{d.ss}</span>{/if}
+      {#if seconds}<span class="ss">{#if Cells}<Cells text={d.ss} kind={p.change} />{:else}{d.ss}{/if}</span>{/if}
     </span>
   {/if}
 </span>
@@ -35,13 +33,10 @@
     line-height: 1;
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum' 1, 'lnum' 1;
-    letter-spacing: -0.02em;
+    letter-spacing: calc(-0.02em + var(--track, 0em));
+    font-weight: var(--wt, 200);
     white-space: nowrap;
   }
-  .thin { font-weight: 100; }
-  .light { font-weight: 200; }
-  .regular { font-weight: 400; }
-  .bold { font-weight: 700; }
   .hm { display: inline-block; }
   .colon {
     display: inline-block;

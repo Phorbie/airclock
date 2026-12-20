@@ -1,9 +1,11 @@
 <!-- The inspector for one widget: where it sits, its size, and its own options. -->
 <script lang="ts">
-  import { WIDGETS, type Design, type PropDef, type Widget, type Zone } from '../lib/schema';
+  import { docFor } from '../lib/docs';
+  import { WIDGETS, validate, type Design, type PropDef, type Widget, type Zone } from '../lib/schema';
   import { moveWidget, resize, setProp, sizeOf } from '../lib/edit';
   import { zoneName, zoneTz } from '../lib/time';
-  import { MORE, SWATCHES } from './hints';
+  import { MORE, PICTURED, STYLE, SWATCHES, optionLabel } from './hints';
+  import ThumbPicker from './controls/ThumbPicker.svelte';
   import Field from './controls/Field.svelte';
   import Slider from './controls/Slider.svelte';
   import SlotPicker from './controls/SlotPicker.svelte';
@@ -28,12 +30,36 @@
   } = $props();
 
   let showMore = $state(false);
+  let showStyle = $state(false);
   const touch = matchMedia('(pointer: coarse)').matches;
 
   const defs = $derived(Object.entries(WIDGETS[w.type].props as Record<string, PropDef>));
   const visible = $derived(defs.filter(([, def]) => !def.when || def.when(w.props)));
   const more = $derived(visible.filter(([k]) => MORE[w.type]?.includes(k)));
-  const main = $derived(visible.filter(([k]) => !MORE[w.type]?.includes(k)));
+  const style = $derived(visible.filter(([k]) => STYLE.includes(k)));
+  const main = $derived(visible.filter(([k]) => !MORE[w.type]?.includes(k) && !STYLE.includes(k)));
+  const styled = $derived(style.filter(([k, def]) => w.props[k] !== def.default).length);
+
+  // Miniatures for pictured options: this widget alone, in the design's colors, with each choice.
+  function pictures(k: string, def: PropDef) {
+    if (def.kind !== 'enum') return [];
+    return def.options.map((o) => ({
+      value: o,
+      label: optionLabel(k, o),
+      design: validate({
+        theme: design.theme,
+        display: { fill: 0.9 },
+        widgets: [
+          {
+            type: w.type,
+            slot: 'c',
+            props: { ...$state.snapshot(w.props), [k]: o, label: '', labelStyle: 'none', date: 'none', dayOffset: false },
+          },
+        ],
+      }),
+    }));
+  }
+  const square = (k: string) => k !== 'face';
   const size = $derived(sizeOf(design, w.id));
   const counts = $derived(
     design.widgets.reduce<Record<string, number>>((m, x) => ((m[x.slot] = (m[x.slot] ?? 0) + 1), m), {}),
@@ -85,22 +111,57 @@
 {#if main.length}
   <section class="ui-section fields">
     {#each main as [k, def] (k)}
-      <Field
-        name={k}
-        {def}
-        value={w.props[k]}
-        {tz}
-        allowClock={w.type === 'date'}
-        autofocus={focusZone && def.kind === 'zone'}
-        placeholder={k === 'label' ? labelPlaceholder : ''}
-        swatches={SWATCHES.fg}
-        onchange={(v) => apply(setProp(design, w.id, k, v), def.kind === 'text' || def.kind === 'number' ? `${w.id}:${k}` : undefined)}
-      />
+      {#if PICTURED.includes(k) && def.kind === 'enum'}
+        <ThumbPicker
+          label={def.label}
+          value={String(w.props[k])}
+          options={pictures(k, def)}
+          w={square(k) ? 300 : 480}
+          h={300}
+          columns={square(k) ? 3 : 4}
+          onchange={(v) => apply(setProp(design, w.id, k, v))}
+        />
+      {:else}
+        <Field
+          name={k}
+          {def}
+          doc={docFor(w.type, k)}
+          value={w.props[k]}
+          {tz}
+          allowClock={w.type === 'date'}
+          autofocus={focusZone && def.kind === 'zone'}
+          placeholder={k === 'label' ? labelPlaceholder : ''}
+          swatches={SWATCHES.fg}
+          onchange={(v) => apply(setProp(design, w.id, k, v), def.kind === 'text' || def.kind === 'number' ? `${w.id}:${k}` : undefined)}
+        />
+      {/if}
     {/each}
   </section>
 {:else}
   <section class="ui-section">
     <p class="ui-hint">The Air:Clock wordmark. It links to airclock.net, except in kiosk mode.</p>
+  </section>
+{/if}
+
+{#if style.length}
+  <section class="ui-section fields">
+    <button class="disclose" aria-expanded={showStyle} onclick={() => (showStyle = !showStyle)}>
+      <span>Style</span>
+      {#if styled}<span class="count">{styled} set</span>{/if}
+      <Icon name={showStyle ? 'down' : 'chevron'} size={16} />
+    </button>
+    {#if showStyle}
+      {#each style as [k, def] (k)}
+        <Field
+          name={k}
+          {def}
+          doc={docFor(w.type, k)}
+          value={w.props[k]}
+          swatches={SWATCHES.fg}
+          onchange={(v) => apply(setProp(design, w.id, k, v), def.kind === 'number' ? `${w.id}:${k}` : undefined)}
+        />
+      {/each}
+    {/if}
   </section>
 {/if}
 
@@ -116,6 +177,7 @@
         <Field
           name={k}
           {def}
+          doc={docFor(w.type, k)}
           value={w.props[k]}
           {tz}
           placeholder={k === 'label' ? labelPlaceholder : ''}

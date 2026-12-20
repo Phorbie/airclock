@@ -38,7 +38,7 @@ export default defineConfig({
               {
                 name: 'display',
                 tags: ['$initial'],
-                test: (id) => !/[\\/]src[\\/]components[\\/](Gallery|Thumb)\.svelte/.test(id),
+                test: (id) => !/[\\/]src[\\/]components[\\/](Gallery|Thumb)\.svelte|[\\/]src[\\/]lib[\\/]presets\.ts/.test(id),
               },
             ],
           },

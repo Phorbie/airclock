@@ -3,7 +3,9 @@
   import type { PropDef, Place } from '../../lib/schema';
   import { DATE_FORMATS } from '../../lib/schema';
   import { formatDate } from '../../lib/time';
-  import { optionLabel } from '../hints';
+  import { FORMATS, optionLabel } from '../hints';
+  import { WEIGHTS } from '../../lib/fonts';
+  import FontPicker from './FontPicker.svelte';
   import Segmented from './Segmented.svelte';
   import Toggle from './Toggle.svelte';
   import Slider from './Slider.svelte';
@@ -13,6 +15,7 @@
   let {
     name,
     def,
+    doc,
     value,
     onchange,
     tz,
@@ -23,6 +26,8 @@
   }: {
     name: string;
     def: PropDef;
+    /** One line of help (docs.ts). */
+    doc?: string;
     value: unknown;
     onchange: (v: unknown) => void;
     /** For live date samples. */
@@ -33,7 +38,6 @@
     swatches?: string[];
   } = $props();
 
-  const WEIGHTS: Record<string, number> = { thin: 200, light: 300, regular: 400, bold: 650 };
   const isDateFormat = $derived(def.kind === 'enum' && def.options === DATE_FORMATS);
   const id = 'f' + Math.random().toString(36).slice(2, 8);
 
@@ -47,7 +51,7 @@
 </script>
 
 {#if def.kind === 'bool'}
-  <Toggle label={def.label} doc={def.doc} checked={value === true} onchange={(v) => onchange(v)} />
+  <Toggle label={def.label} doc={doc} checked={value === true} onchange={(v) => onchange(v)} />
 {:else if def.kind === 'enum' && isDateFormat}
   <div class="field">
     <label for={id}>{def.label}</label>
@@ -57,20 +61,21 @@
       {/each}
     </select>
   </div>
-{:else if def.kind === 'enum' && def.options.length <= 5}
+{:else if def.kind === 'enum' && (def.options.length <= 5 || name === 'weight')}
   <div class="field">
     <div class="ui-label">{def.label}</div>
     <Segmented
       label={def.label}
+      wrap={def.options.length > 5}
       value={String(value)}
       onchange={(v) => onchange(v)}
       options={def.options.map((o) => ({
         value: o,
         label: optionLabel(name, o),
-        style: name === 'weight' ? `font-weight:${WEIGHTS[o]}` : undefined,
+        style: name === 'weight' && WEIGHTS[o] ? `font-weight:${WEIGHTS[o]}` : undefined,
       }))}
     />
-    {#if def.doc}<div class="doc">{def.doc}</div>{/if}
+    {#if doc}<div class="doc">{doc}</div>{/if}
   </div>
 {:else if def.kind === 'enum'}
   <div class="field">
@@ -82,7 +87,10 @@
     </select>
   </div>
 {:else if def.kind === 'number'}
-  <Slider label={def.label} value={Number(value)} min={def.min} max={def.max} step={def.step} onchange={(v) => onchange(v)} />
+  <Slider label={def.label} value={Number(value)} min={def.min} max={def.max} step={def.step} format={FORMATS[name]} onchange={(v) => onchange(v)} />
+  {#if doc}<div class="doc">{doc}</div>{/if}
+{:else if def.kind === 'font'}
+  <FontPicker label={def.label} value={String(value ?? '')} inherit={def.default === ''} onchange={(v) => onchange(v)} />
 {:else if def.kind === 'color'}
   <ColorField label={def.label} value={(value as string | null) ?? null} {swatches} onchange={(v) => onchange(v)} />
 {:else if def.kind === 'text'}
@@ -97,7 +105,7 @@
       placeholder={placeholder || 'Automatic'}
       oninput={(e) => onchange(e.currentTarget.value)}
     />
-    {#if def.doc}<div class="doc">{def.doc}</div>{/if}
+    {#if doc}<div class="doc">{doc}</div>{/if}
   </div>
 {:else if def.kind === 'zone' || def.kind === 'location'}
   <CitySearch

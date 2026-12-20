@@ -16,8 +16,8 @@ Params that kept their names (`z`, `l`, `ls`, `fc`, `h`, `s`, `d`, `w`, `u`,
 | `tz` `z` | clock `zone` | `z` | Cities keep their own names: `mumbai` is labelled Mumbai, not Kolkata |
 | `label` `l` | clock `label` | `l` | |
 | `labelStyle` `ls` | clock `labelStyle` | `ls` | Adds `auto`, `city`, `offset`, `none`. Codes fixed: IST, CST, KST, MSK… |
-| `face` `fc` | clock `face` | `fc` | Per clock, so faces can be mixed |
-| `analogDial` `ad` | clock `dial` | | |
+| `face` `fc` | clock `face` | `fc` | Per clock, so faces can be mixed. Adds flip, segment, matrix, word, binary |
+| `analogDial` `ad` | clock `ring` | | The ring on the classic dial. `dial` now picks one of six dials |
 | `analogNumerals` `an` | clock `numerals` | | Shared with the linear face |
 | `analogArrows` `aa` | clock `hands: arrow` | | |
 | `analogSecond` `as` | clock `seconds` | `s` | One seconds option for every face |
@@ -47,8 +47,8 @@ Params that kept their names (`z`, `l`, `ls`, `fc`, `h`, `s`, `d`, `w`, `u`,
 | `weatherPos` `wp` | weather widget slot | | Any of nine slots |
 | `bigWeatherIcon` `bwi` | weather `emphasis: icon` | | |
 | `bigWeatherTemp` `bwt` | weather `emphasis: temp` | | `both` is new |
-| `font` `f` | theme `font` | `f` | Self-hosted, no Google Fonts request |
-| `theme` `t` | theme `mode` | `t` | |
+| `font` `f` | theme `font`, widget `font` | `f` | 25 self-hosted fonts; any other name loads from Google Fonts. Fonts can differ per widget |
+| `theme` `t` | theme `mode` | `t` | Adds `sun`: light from sunrise to sunset |
 | `fg` `bg` `accent` | theme `fg` `bg` `accent` | `fg` `bg` `ac` | `0` returns to the theme color |
 | `kiosk` `k` | display `kiosk` | `k` | Now keeps the screen awake; double tap toggles fullscreen (documented in v1, never wired) |
 | `blink` `b` | clock `blink` | `b` | Synced to the second |
@@ -56,15 +56,20 @@ Params that kept their names (`z`, `l`, `ls`, `fc`, `h`, `s`, `d`, `w`, `u`,
 | `layout` `ly` | display `arrange` | `ly` | Auto picks the arrangement with the biggest type |
 
 New in v2: multiple clocks anywhere on screen, `hoursOffset`, `dayOffset`,
-`dayNight`, `workHours`, `pad`, `weight`, weather `name`, low-power mode,
-`p=` presets in links, offline support, self-updating after deploys.
+`dayNight`, `workHours`, `pad`, weather `name`, low-power mode, `p=` presets in
+links, offline support, self-updating after deploys. Phase 3 added the flip,
+segment, matrix, word and binary faces, six dials, hand shapes and colors,
+digit transitions, the progress widget, per-widget style (`font`, `weight`,
+`width`, `tracking`, `color`, `accent`, `gradient`, `glow`) and backgrounds.
 
 ## Presets
 
 All ten v1 presets are rebuilt as v2 designs and reachable as `?p=<id>`:
 `minimal`, `bedside`, `world`, `analog`, `watch`, `linear`, `weather` (Mono
 weather), `serif` (Light serif), `colors` (Custom colors), `analog-world`.
-Two are new: `desk` and `calendar`.
+New ones: `desk`, `calendar`, `flip`, `led`, `matrix`, `words`, `sentence`,
+`binary`, `railway`, `chrono`, `roman`, `bauhaus`, `year`, `sky`, `aurora`,
+`sunset`, `neon`, `departures`, `poster`, `pixel` and `roll`.
 
 ## Features
 

@@ -48,6 +48,22 @@ v2 is a rewrite. Compared with v1:
     sizes, a share sheet with a QR code, and designs saved in this browser.
   - The editor loads only when opened: the clock page stays under 40 KB of JS.
 
+- **A look for every screen.** Eight faces (digits, split-flap cards, 7-segment
+  LED, dot matrix, a word clock or the time as a sentence, binary, a dial, tracks)
+  and six dials (classic, minimal, railway with the red second hand that waits at
+  12, chronograph, Roman, Bauhaus), with hand shapes, hand colors and eased,
+  sweeping or railway second motion. Digits can fade, slide, roll or flip as
+  they change.
+  - A progress widget: how far through the day, week, month and year, as rings
+    or bars.
+  - 25 self-hosted fonts and any Google Font by name, with weight, width, letter
+    spacing, color, accent, gradient text and glow per widget.
+  - 20 palettes, a theme that turns light at sunrise and dark at sunset,
+    and backgrounds: gradient, a slowly drifting aurora, the sky as the sun
+    moves, or a picture with blur and dim.
+  - Motion stops in low power and when the system asks for reduced motion.
+  - 31 presets, each checked at six screen sizes.
+
 [docs/parity.md](docs/parity.md) maps every v1 option onto v2.
 
 ## Keyboard
@@ -82,20 +98,25 @@ npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, s
 ### Layout of the code
 
 ```
-src/lib/schema.ts        every option, declared once: validation, defaults, minify, docs
+src/lib/schema.ts        every option, declared once: validation, defaults, minify
 src/lib/codec.ts         reading links: quick params and #d=
 src/lib/link.ts          writing links: the shortest form that rebuilds a design (lazy)
 src/lib/presets.ts       the default design and the presets
 src/lib/cities.ts        cities you can type, with zones and coordinates
 src/lib/time.ts          zone arithmetic, labels, codes, date formats
-src/lib/sun.ts           solar elevation for the day/night marker
+src/lib/sun.ts           solar elevation for the day/night marker and sun theme
+src/lib/sky.ts           sky colors by the sun's elevation
+src/lib/glyphs.ts        7-segment, dot-matrix, word-clock and binary shapes
+src/lib/fonts.json       the 25 self-hosted fonts (npm run fonts writes fonts.css)
+src/lib/docs.ts          one line of help per option, for the editor and /presets
 src/lib/ticker.svelte.ts the shared clock
 src/lib/weather.svelte.ts Open-Meteo feeds, shared per place, cached offline
 src/lib/kiosk.ts         wake lock, cursor hiding, fullscreen gestures
 src/lib/edit.ts          editor operations, undo history, contrast
 src/lib/saved.ts         designs saved in this browser
 src/components/          App, Stage (nine slots), Fit (auto-sizing), widgets,
-                         Thumb (a live preview at any size), Gallery, Launcher
+                         Backdrop, Thumb (a live preview at any size), Gallery,
+                         Launcher; every face but plain digits loads on demand
 src/editor/              the editor (lazy): panel, overlay, controls, place search
 src/pages/presets.astro  the gallery and reference page, generated at build time
 ```

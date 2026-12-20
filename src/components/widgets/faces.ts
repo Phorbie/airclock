@@ -1,0 +1,49 @@
+/**
+ * Clock faces. The plain digital face ships with the page; every other face is
+ * its own chunk, loaded the first time a design uses it and kept for later.
+ */
+import type { Component } from 'svelte';
+import type { ClockProps } from '../../lib/schema';
+import type { Parts } from '../../lib/time';
+import Digital from './Digital.svelte';
+
+/** What every face receives. Faces read the clock options they need from `p`. */
+export interface FaceProps {
+  t: Parts;
+  p: ClockProps;
+  /** Seconds are wanted and allowed (not in low power). */
+  seconds: boolean;
+  h12: boolean;
+  lowPower: boolean;
+}
+
+type Face = Component<FaceProps>;
+type Loader = () => Promise<{ default: Face }>;
+
+const LOADERS: Record<string, Loader> = {
+  'digital-motion': () => import('./DigitalMotion.svelte'),
+  flip: () => import('./Flip.svelte'),
+  segment: () => import('./Segment.svelte'),
+  matrix: () => import('./Matrix.svelte'),
+  word: () => import('./Word.svelte'),
+  binary: () => import('./Binary.svelte'),
+  analog: () => import('./Analog.svelte'),
+  linear: () => import('./Linear.svelte'),
+};
+
+/** Which face to draw: plain digits animate their changes only when asked and allowed. */
+export const faceKey = (p: ClockProps, lowPower: boolean): string =>
+  p.face === 'digital' && p.change !== 'none' && !lowPower ? 'digital-motion' : p.face;
+
+const loaded = new Map<string, Face>([['digital', Digital as Face]]);
+
+/** The face's component if it is already here. */
+export const faceNow = (face: string): Face | undefined => loaded.get(face) ?? (LOADERS[face] ? undefined : loaded.get('digital'));
+
+export async function loadFace(face: string): Promise<Face> {
+  const hit = faceNow(face);
+  if (hit) return hit;
+  const c = (await LOADERS[face]()).default;
+  loaded.set(face, c);
+  return c;
+}

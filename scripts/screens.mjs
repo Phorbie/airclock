@@ -23,7 +23,12 @@ const VIEWPORTS = {
   ultrawide: { width: 2560, height: 1080 },
 };
 
-const PRESETS = ['minimal', 'bedside', 'world', 'analog', 'watch', 'linear', 'weather', 'serif', 'colors', 'analog-world', 'desk', 'calendar'];
+// Keep in step with src/lib/presets.ts (a test checks).
+const PRESETS = [
+  'minimal', 'bedside', 'world', 'analog', 'watch', 'linear', 'weather', 'serif', 'colors', 'analog-world', 'desk', 'calendar',
+  'flip', 'led', 'matrix', 'words', 'sentence', 'binary', 'railway', 'chrono', 'roman', 'bauhaus', 'year', 'sky', 'aurora',
+  'sunset', 'neon', 'departures', 'poster', 'pixel', 'roll',
+];
 const CASES = [
   ['default', ''],
   ...PRESETS.map((p) => [p, `?p=${p}`]),

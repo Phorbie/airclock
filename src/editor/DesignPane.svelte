@@ -3,12 +3,16 @@
   colors, font, layout and screen settings.
 -->
 <script lang="ts">
-  import { DISPLAY, THEME, WIDGETS, WIDGET_TYPES, sameDesign, validate, type Design, type WidgetType, type Zone } from '../lib/schema';
+  import { docFor } from '../lib/docs';
+  import { DISPLAY, THEME, WIDGETS, WIDGET_TYPES, sameDesign, validate, type Design, type PropDef, type WidgetType, type Zone } from '../lib/schema';
   import { AA, BUILT_IN, contrast, fixContrast, setDisplay, setTheme, shownColors } from '../lib/edit';
   import { DEFAULT_DESIGN, PRESETS } from '../lib/presets';
   import { deleteSaved, type Saved } from '../lib/saved';
   import { zoneName } from '../lib/time';
-  import { FONT_LABELS, PALETTES, SWATCHES, WIDGET_BLURBS, optionLabel } from './hints';
+  import { PALETTES, SWATCHES, WIDGET_BLURBS, optionLabel } from './hints';
+  import Field from './controls/Field.svelte';
+  import FontPicker from './controls/FontPicker.svelte';
+  import ThumbPicker from './controls/ThumbPicker.svelte';
   import ColorField from './controls/ColorField.svelte';
   import Segmented from './controls/Segmented.svelte';
   import Slider from './controls/Slider.svelte';
@@ -53,6 +57,7 @@
     clock: validate({ widgets: [{ type: 'clock', slot: 'c' }] }),
     date: validate({ widgets: [{ type: 'date', slot: 'c', props: { zone: 'local' } }] }),
     weather: validate({ widgets: [{ type: 'weather', slot: 'c' }] }),
+    progress: validate({ widgets: [{ type: 'progress', slot: 'c' }] }),
     logo: validate({ widgets: [{ type: 'logo', slot: 'c' }] }),
   };
   // The sample thumbnails wear the design's own colors.
@@ -79,12 +84,25 @@
         return p.zone === 'local' ? 'Local date' : p.zone === 'clock' ? 'Follows the first clock' : zoneName(p.zone as Zone);
       case 'weather':
         return p.place === 'auto' ? 'Your location' : (p.place as { name?: string }).name ?? 'Set place';
+      case 'progress':
+        return (['day', 'week', 'month', 'year'] as const).filter((k) => p[k]).map((k) => k[0].toUpperCase() + k.slice(1)).join(', ') || 'Nothing shown';
       default:
         return '';
     }
   }
   const SLOT_SHORT: Record<string, string> = { tl: 'Top left', tc: 'Top', tr: 'Top right', ml: 'Left', c: 'Center', mr: 'Right', bl: 'Bottom left', bc: 'Bottom', br: 'Bottom right' };
-  const ICON: Record<WidgetType, 'clock' | 'date' | 'weather' | 'logo'> = { clock: 'clock', date: 'date', weather: 'weather', logo: 'logo' };
+  const ICON: Record<WidgetType, 'clock' | 'date' | 'weather' | 'logo' | 'progress'> = {
+    clock: 'clock', date: 'date', weather: 'weather', progress: 'progress', logo: 'logo',
+  };
+
+  const BACKDROP = ['bg2', 'image', 'blur', 'dim'] as const;
+  // Each background as a miniature of this design.
+  const backgrounds = $derived(
+    THEME.background.options.map((o) => {
+      const d = $state.snapshot(design) as Design;
+      return { value: o, label: optionLabel('background', o), design: validate({ ...d, theme: { ...d.theme, background: o } }) };
+    }),
+  );
 
   const centered = $derived(design.widgets.filter((w) => w.slot === 'c').length);
   const KEYS = [
@@ -202,16 +220,38 @@
   {/if}
 </section>
 
+<section class="ui-section fields">
+  <h3 class="ui-title">Background</h3>
+  <ThumbPicker
+    label="Background"
+    showLabel={false}
+    value={design.theme.background}
+    options={backgrounds}
+    w={640}
+    h={400}
+    columns={5}
+    onchange={(v) => apply(setTheme(design, 'background', v))}
+  />
+  {#if docFor('theme', 'background')}<p class="ui-hint">{docFor('theme', 'background')}</p>{/if}
+  {#each BACKDROP as k (k)}
+    {const def = $derived(THEME[k] as PropDef)}
+    {#if !def.when || def.when(design.theme)}
+      <Field
+        name={k}
+        {def}
+        doc={docFor('theme', k)}
+        value={design.theme[k]}
+        swatches={SWATCHES.bg}
+        placeholder="https://…"
+        onchange={(v) => apply(setTheme(design, k, v), k)}
+      />
+    {/if}
+  {/each}
+</section>
+
 <section class="ui-section">
   <h3 class="ui-title">Font</h3>
-  <div class="fonts" role="radiogroup" aria-label="Font">
-    {#each THEME.font.options as f (f)}
-      <button role="radio" aria-checked={design.theme.font === f} class="font" onclick={() => apply(setTheme(design, 'font', f))}>
-        <span class="font-sample" data-font={f}>3:42</span>
-        <span class="font-name">{FONT_LABELS[f]}</span>
-      </button>
-    {/each}
-  </div>
+  <FontPicker label="Font" value={design.theme.font} onchange={(v) => apply(setTheme(design, 'font', v))} />
 </section>
 
 <section class="ui-section">
@@ -247,10 +287,10 @@
 
 <section class="ui-section">
   <h3 class="ui-title">Screen</h3>
-  <Toggle label={DISPLAY.kiosk.label} doc={DISPLAY.kiosk.doc} checked={design.display.kiosk} onchange={(v) => apply(setDisplay(design, 'kiosk', v))} />
+  <Toggle label={DISPLAY.kiosk.label} doc={docFor('display', 'kiosk')} checked={design.display.kiosk} onchange={(v) => apply(setDisplay(design, 'kiosk', v))} />
   <Toggle
     label={DISPLAY.lowPower.label}
-    doc={DISPLAY.lowPower.doc}
+    doc={docFor('display', 'lowPower')}
     checked={design.display.lowPower}
     onchange={(v) => apply(setDisplay(design, 'lowPower', v))}
   />
@@ -394,20 +434,7 @@
   }
   .warn :global(svg) { color: var(--ui-warn); }
 
-  .fonts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .font {
-    display: grid;
-    justify-items: center;
-    gap: 2px;
-    padding: 10px 4px 8px;
-    border-radius: 10px;
-    border: 1px solid var(--ui-line);
-    background: var(--ui-raise);
-    cursor: pointer;
-  }
-  .font[aria-checked='true'] { border-color: var(--ui-accent); box-shadow: 0 0 0 1px var(--ui-accent); }
-  .font-sample { font-family: var(--font); font-size: 22px; font-weight: 300; line-height: 1.1; }
-  .font-name { font-size: 11.5px; color: var(--ui-muted); }
+  .fields { display: grid; gap: 6px; }
 
   .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; align-items: center; }
   .keys dt { display: flex; gap: 3px; }

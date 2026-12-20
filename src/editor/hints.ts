@@ -12,26 +12,52 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
   date: { none: 'Off', below: 'Below', beside: 'Beside' },
   units: { auto: 'Auto', c: '°C', f: '°F' },
   emphasis: { none: 'None', icon: 'Icon', temp: 'Temp', both: 'Both' },
-  mode: { auto: 'Auto', dark: 'Dark', light: 'Light' },
+  mode: { auto: 'Auto', dark: 'Dark', light: 'Light', sun: 'Sun' },
   arrange: { auto: 'Auto', row: 'Row', column: 'Column', grid: 'Grid' },
-  motion: { tick: 'Tick', sweep: 'Sweep' },
+  motion: { tick: 'Tick', sweep: 'Sweep', railway: 'Railway' },
+  face: {
+    digital: 'Digits', flip: 'Flip', segment: '7-segment', matrix: 'Dot matrix',
+    word: 'Words', binary: 'Binary', analog: 'Analog', linear: 'Linear',
+  },
+  dial: { classic: 'Classic', minimal: 'Minimal', railway: 'Railway', chrono: 'Chronograph', roman: 'Roman', bauhaus: 'Bauhaus' },
+  background: { solid: 'Solid', gradient: 'Gradient', aurora: 'Aurora', sky: 'Sky', image: 'Picture' },
 };
+
+/** How sliders show their values, by prop name. */
+export const FORMATS: Record<string, (v: number) => string> = {
+  width: (v) => `${v}%`,
+  tracking: (v) => `${+(v * 100).toFixed(1)}%`,
+  blur: (v) => `${v}px`,
+  dim: (v) => `${Math.round(v * 100)}%`,
+  markerSize: (v) => `×${v}`,
+};
+
+/** The style options every text widget shares (schema LOOK), shown together under "Style". */
+export const STYLE = ['font', 'weight', 'width', 'tracking', 'color', 'accent', 'gradient', 'glow'];
+
+/** Options picked from live miniatures instead of words. */
+export const PICTURED = ['face', 'dial', 'hands'];
 
 export const optionLabel = (prop: string, v: string) =>
   OPTION_LABELS[prop]?.[v] ?? v.charAt(0).toUpperCase() + v.slice(1);
 
 /** Options shown under "More" instead of up front. */
 export const MORE: Partial<Record<WidgetType, string[]>> = {
-  clock: ['label', 'pad', 'meridiem', 'blink', 'dateFormat', 'dayOffset', 'hoursOffset', 'dayNight', 'workHours', 'markerSize', 'ticks', 'dial'],
+  clock: [
+    'label', 'pad', 'meridiem', 'blink', 'dateFormat', 'dayOffset', 'hoursOffset', 'dayNight', 'workHours',
+    'markerSize', 'ticks', 'ring', 'hourColor', 'minuteColor', 'secondColor', 'dialColor',
+  ],
   date: ['dayOfYear'],
   weather: ['iconStyle', 'name', 'sun'],
+  progress: ['weekStart'],
 };
 
 /** Shown on the widget's card in the add palette. */
 export const WIDGET_BLURBS: Record<WidgetType, string> = {
-  clock: 'Any city, digital, analog or linear',
+  clock: 'Any city: digits, flip cards, words, dials and more',
   date: 'Today, in six formats',
   weather: 'Temperature and sky, here or anywhere',
+  progress: 'How far through the day, week, month and year',
   logo: 'The Air:Clock wordmark',
 };
 
@@ -51,10 +77,20 @@ export const PALETTES: { name: string; mode: 'dark' | 'light'; fg: string | null
   { name: 'Ocean', mode: 'dark', fg: '#cfe8ff', bg: '#0d1b2a', accent: '#4f8cff' },
   { name: 'Ember', mode: 'dark', fg: '#ffb000', bg: '#2a1512', accent: '#ff6b6b' },
   { name: 'Cream', mode: 'light', fg: '#3b2f2a', bg: '#fff8e7', accent: '#c0582f' },
+  { name: 'Fjord', mode: 'dark', fg: '#d8dee9', bg: '#2e3440', accent: '#88c0d0' },
+  { name: 'Midnight', mode: 'dark', fg: '#e6e9ff', bg: '#0b1030', accent: '#7c8cff' },
+  { name: 'Neon', mode: 'dark', fg: '#ff4fd8', bg: '#0a0014', accent: '#00e5ff' },
+  { name: 'Forest', mode: 'dark', fg: '#d9ead3', bg: '#0f2a1d', accent: '#8fce00' },
+  { name: 'Slate', mode: 'dark', fg: '#cbd5e1', bg: '#1e293b', accent: '#38bdf8' },
+  { name: 'Dusk', mode: 'dark', fg: '#ffd5c2', bg: '#2b1b2e', accent: '#ff7f6b' },
+  { name: 'Mint', mode: 'light', fg: '#0f3d33', bg: '#e8f5ef', accent: '#1f9e78' },
+  { name: 'Rose', mode: 'light', fg: '#4a1f2c', bg: '#fdeef1', accent: '#d64570' },
+  { name: 'Sand', mode: 'light', fg: '#4b3b2a', bg: '#efe6d8', accent: '#a8714a' },
+  { name: 'Ink', mode: 'light', fg: '#0b1f4d', bg: '#f4f1ea', accent: '#c8102e' },
+  { name: 'Lavender', mode: 'light', fg: '#352f5b', bg: '#efeaff', accent: '#7559f0' },
+  { name: 'Swiss', mode: 'light', fg: '#111111', bg: '#ffffff', accent: '#e30613' },
 ];
 
-/** The sample each font is shown with in the font picker. */
-export const FONT_LABELS: Record<string, string> = { sans: 'Sans', mono: 'Mono', serif: 'Serif', display: 'Display' };
 
 /** Devices the preview strip shows, in CSS pixels. */
 export const DEVICES = [

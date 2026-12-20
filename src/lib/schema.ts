@@ -2,9 +2,10 @@
  * The v2 schema: the single description of everything a design can hold.
  *
  * Every option is declared once, here. Validation, defaults, the link codec,
- * the minifier that keeps links short, and (from Phase 2) the inspector and the
- * reference page all read these declarations. Adding an option means adding
- * one entry to one of the maps below.
+ * the minifier that keeps links short, the inspector and the reference page all
+ * read these declarations. Adding an option means adding one entry to one of
+ * the maps below, and a line of help to docs.ts if it needs one (kept apart so
+ * the clock page does not carry the prose).
  */
 
 export type Slot = 'tl' | 'tc' | 'tr' | 'ml' | 'c' | 'mr' | 'bl' | 'bc' | 'br';
@@ -27,8 +28,6 @@ type When = (props: Record<string, unknown>) => boolean;
 interface Base<T> {
   default: T;
   label: string;
-  /** One line for the reference page and inspector tooltips. */
-  doc?: string;
   /** Show this option in the inspector only when this returns true. */
   when?: When;
 }
@@ -39,6 +38,8 @@ export type PropDef =
   | (Base<number> & { kind: 'number'; min: number; max: number; step: number })
   | (Base<string | null> & { kind: 'color' })
   | (Base<string> & { kind: 'text'; max: number })
+  /** A self-hosted font's id (fonts.json), or any Google Font by name. */
+  | (Base<string> & { kind: 'font' })
   | (Base<Zone> & { kind: 'zone' })
   | (Base<Location> & { kind: 'location' });
 
@@ -46,42 +47,100 @@ export type PropMap = Record<string, PropDef>;
 
 const isFace = (...faces: string[]): When => (p) => faces.includes(String(p.face));
 
+/** Self-hosted fonts, as listed in fonts.json (a test keeps the two in step). */
+export const FONT_IDS: readonly string[] = [
+  'sans', 'display', 'outfit', 'manrope', 'dm-sans', 'sora', 'archivo', 'bricolage',
+  'nunito', 'serif', 'fraunces', 'playfair', 'bodoni', 'instrument', 'mono', 'fira-code',
+  'martian', 'unbounded', 'big-shoulders', 'syne', 'orbitron', 'comfortaa', 'doto', 'silkscreen',
+  'caveat'
+];
+/** Anything else that looks like a font family name is fetched from Google Fonts. */
+export const isFontId = (v: string) => FONT_IDS.includes(v);
+
+export const FACES = ['digital', 'flip', 'segment', 'matrix', 'word', 'binary', 'analog', 'linear'] as const;
+/** Faces that show the time as digits. */
+const DIGITS = ['digital', 'flip', 'segment', 'matrix'];
+export const DIALS = ['classic', 'minimal', 'railway', 'chrono', 'roman', 'bauhaus'] as const;
+const NUMERAL_DIALS: string[] = ['classic', 'minimal', 'bauhaus'];
+
 // ---------------------------------------------------------------------------
 // Widgets
 // ---------------------------------------------------------------------------
 
 export const DATE_FORMATS = ['short', 'med', 'long', 'iso', 'weekday', 'daymonth'] as const;
 
+/** Faces drawn as shapes rather than text: gradient text does not apply to them. */
+const SHAPES = ['flip', 'segment', 'matrix', 'binary', 'analog', 'linear'];
+
+/** Style options every text-bearing widget shares. */
+const LOOK = {
+  font: { kind: 'font', default: '', label: 'Font' },
+  weight: {
+    kind: 'enum', options: ['auto', 'thin', 'light', 'regular', 'medium', 'bold', 'black'], default: 'auto', label: 'Weight',
+  },
+  width: {
+    kind: 'number', min: 50, max: 150, step: 1, default: 100, label: 'Width',
+  },
+  tracking: { kind: 'number', min: -0.1, max: 0.4, step: 0.005, default: 0, label: 'Letter spacing' },
+  color: { kind: 'color', default: null, label: 'Color' },
+  accent: { kind: 'color', default: null, label: 'Accent' },
+  gradient: {
+    kind: 'bool', default: false, label: 'Gradient text',
+    when: (p) => !SHAPES.includes(String(p.face)),
+  },
+  glow: { kind: 'bool', default: false, label: 'Glow' },
+} as const satisfies PropMap;
+
 export const WIDGETS = {
   clock: {
     label: 'Clock',
     props: {
       zone: { kind: 'zone', default: 'local', label: 'Time zone' },
-      label: { kind: 'text', max: 40, default: '', label: 'Label', doc: 'Leave empty to label automatically.' },
+      label: { kind: 'text', max: 40, default: '', label: 'Label' },
       labelStyle: {
         kind: 'enum', options: ['auto', 'city', 'code', 'offset', 'none'], default: 'auto', label: 'Label style',
-        doc: 'Auto shows the city when the clock is not local time or there is more than one clock.',
       },
-      face: { kind: 'enum', options: ['digital', 'analog', 'linear'], default: 'digital', label: 'Face' },
+      face: {
+        kind: 'enum', options: FACES, default: 'digital', label: 'Face',
+      },
       hours: {
-        kind: 'enum', options: ['auto', '12', '24'], default: 'auto', label: 'Hours',
-        doc: 'Auto follows the browser language.', when: isFace('digital'),
+        kind: 'enum', options: ['auto', '12', '24'], default: 'auto', label: 'Hours', when: isFace(...DIGITS, 'binary'),
       },
-      pad: { kind: 'bool', default: false, label: 'Zero-pad 12-hour time', when: isFace('digital') },
-      seconds: { kind: 'bool', default: false, label: 'Seconds', doc: 'Digits, a second hand, or a seconds track.' },
-      meridiem: { kind: 'bool', default: true, label: 'AM/PM', when: isFace('digital') },
-      blink: { kind: 'bool', default: false, label: 'Blink colon', when: isFace('digital') },
-      weight: {
-        kind: 'enum', options: ['thin', 'light', 'regular', 'bold'], default: 'light', label: 'Weight',
+      pad: { kind: 'bool', default: false, label: 'Zero-pad 12-hour time', when: isFace(...DIGITS) },
+      seconds: {
+        kind: 'bool', default: false, label: 'Seconds',
+        when: (p) => p.face !== 'word',
+      },
+      meridiem: { kind: 'bool', default: true, label: 'AM/PM', when: isFace(...DIGITS) },
+      blink: { kind: 'bool', default: false, label: 'Blink colon', when: isFace('digital', 'segment', 'matrix') },
+      change: {
+        kind: 'enum', options: ['none', 'fade', 'slide', 'roll', 'flip'], default: 'none', label: 'Digit change',
         when: isFace('digital'),
       },
-      dial: { kind: 'bool', default: true, label: 'Dial ring', when: isFace('analog') },
-      numerals: { kind: 'bool', default: false, label: 'Numerals', when: isFace('analog', 'linear') },
-      hands: { kind: 'enum', options: ['line', 'arrow'], default: 'line', label: 'Hands', when: isFace('analog') },
-      motion: {
-        kind: 'enum', options: ['tick', 'sweep'], default: 'tick', label: 'Second motion',
-        when: (p) => p.face !== 'digital' && p.seconds === true,
+      words: {
+        kind: 'enum', options: ['grid', 'sentence'], default: 'grid', label: 'Layout', when: isFace('word'),
       },
+      dial: {
+        kind: 'enum', options: DIALS, default: 'classic', label: 'Dial', when: isFace('analog'),
+      },
+      ring: {
+        kind: 'bool', default: true, label: 'Dial ring', when: (p) => p.face === 'analog' && p.dial === 'classic',
+      },
+      numerals: {
+        kind: 'bool', default: false, label: 'Numerals',
+        when: (p) => p.face === 'linear' || p.face === 'binary' || (p.face === 'analog' && NUMERAL_DIALS.includes(String(p.dial))),
+      },
+      hands: {
+        kind: 'enum', options: ['auto', 'line', 'arrow', 'baton', 'leaf', 'sword'], default: 'auto', label: 'Hands', when: isFace('analog'),
+      },
+      motion: {
+        kind: 'enum', options: ['tick', 'sweep', 'railway'], default: 'tick', label: 'Second motion',
+        when: (p) => (p.face === 'analog' || p.face === 'linear') && p.seconds === true,
+      },
+      hourColor: { kind: 'color', default: null, label: 'Hour hand', when: isFace('analog') },
+      minuteColor: { kind: 'color', default: null, label: 'Minute hand', when: isFace('analog') },
+      secondColor: { kind: 'color', default: null, label: 'Second hand', when: (p) => p.face === 'analog' && p.seconds === true },
+      dialColor: { kind: 'color', default: null, label: 'Dial color', when: isFace('analog') },
       ticks: { kind: 'bool', default: true, label: 'Tick marks', when: isFace('linear') },
       marker: {
         kind: 'enum', options: ['circle', 'line', 'triangle', 'diamond', 'none'], default: 'circle',
@@ -95,27 +154,28 @@ export const WIDGETS = {
       },
       dayOffset: {
         kind: 'bool', default: true, label: 'Day marker',
-        doc: 'Shows "+1 day" when this clock is on a different date than yours.',
       },
-      hoursOffset: { kind: 'bool', default: false, label: 'Hours from local', doc: 'Shows "+5h" next to the label.' },
-      dayNight: { kind: 'bool', default: false, label: 'Day/night marker', doc: 'Needs a city with coordinates.' },
+      hoursOffset: { kind: 'bool', default: false, label: 'Hours from local' },
+      dayNight: { kind: 'bool', default: false, label: 'Day/night marker' },
       workHours: { kind: 'bool', default: false, label: 'Dim outside 9:00–18:00' },
+      ...LOOK,
     },
   },
   date: {
     label: 'Date',
     props: {
-      zone: { kind: 'zone', default: 'clock', label: 'Time zone', doc: '"clock" follows the first clock.' },
+      zone: { kind: 'zone', default: 'clock', label: 'Time zone' },
       format: { kind: 'enum', options: DATE_FORMATS, default: 'med', label: 'Format' },
       big: { kind: 'bool', default: false, label: 'Big day number' },
       week: { kind: 'bool', default: false, label: 'Week number' },
       dayOfYear: { kind: 'bool', default: false, label: 'Day of year' },
+      ...LOOK,
     },
   },
   weather: {
     label: 'Weather',
     props: {
-      place: { kind: 'location', default: 'auto', label: 'Location', doc: '"auto" asks the browser for your location.' },
+      place: { kind: 'location', default: 'auto', label: 'Location' },
       units: { kind: 'enum', options: ['auto', 'c', 'f'], default: 'auto', label: 'Units' },
       icon: { kind: 'bool', default: true, label: 'Icon' },
       iconStyle: {
@@ -127,8 +187,25 @@ export const WIDGETS = {
       name: { kind: 'bool', default: false, label: 'Place name' },
       emphasis: {
         kind: 'enum', options: ['none', 'icon', 'temp', 'both'], default: 'none', label: 'Emphasis',
-        doc: 'Makes the icon, the temperature, or both large.',
       },
+      ...LOOK,
+    },
+  },
+  progress: {
+    label: 'Progress',
+    props: {
+      zone: { kind: 'zone', default: 'clock', label: 'Time zone' },
+      style: { kind: 'enum', options: ['rings', 'bars'], default: 'rings', label: 'Style' },
+      day: { kind: 'bool', default: true, label: 'Day' },
+      week: { kind: 'bool', default: false, label: 'Week' },
+      month: { kind: 'bool', default: true, label: 'Month' },
+      year: { kind: 'bool', default: true, label: 'Year' },
+      labels: { kind: 'bool', default: true, label: 'Labels' },
+      percent: { kind: 'bool', default: true, label: 'Percent' },
+      weekStart: {
+        kind: 'enum', options: ['monday', 'sunday'], default: 'monday', label: 'Week starts', when: (p) => p.week === true,
+      },
+      ...LOOK,
     },
   },
   logo: {
@@ -150,25 +227,33 @@ export const WIDGET_BASE = {
 // ---------------------------------------------------------------------------
 
 export const THEME = {
-  mode: { kind: 'enum', options: ['auto', 'dark', 'light'], default: 'auto', label: 'Theme' },
-  font: { kind: 'enum', options: ['sans', 'mono', 'serif', 'display'], default: 'sans', label: 'Font' },
+  mode: { kind: 'enum', options: ['auto', 'dark', 'light', 'sun'], default: 'auto', label: 'Theme' },
+  font: { kind: 'font', default: 'sans', label: 'Font' },
   fg: { kind: 'color', default: null, label: 'Text' },
   bg: { kind: 'color', default: null, label: 'Background' },
   accent: { kind: 'color', default: null, label: 'Accent' },
+  background: {
+    kind: 'enum', options: ['solid', 'gradient', 'aurora', 'sky', 'image'], default: 'solid', label: 'Background',
+  },
+  bg2: {
+    kind: 'color', default: null, label: 'Second color',
+    when: (p) => p.background === 'gradient' || p.background === 'aurora',
+  },
+  image: { kind: 'text', max: 400, default: '', label: 'Image URL', when: (p) => p.background === 'image' },
+  blur: { kind: 'number', min: 0, max: 40, step: 1, default: 0, label: 'Blur', when: (p) => p.background === 'image' },
+  dim: { kind: 'number', min: 0, max: 0.9, step: 0.05, default: 0.35, label: 'Dim', when: (p) => p.background === 'image' },
 } as const satisfies PropMap;
 
 export const DISPLAY = {
   fill: {
     kind: 'number', min: 0.3, max: 1, step: 0.01, default: 0.8, label: 'Fill',
-    doc: 'How much of the center area the main widgets fill.',
   },
   arrange: {
     kind: 'enum', options: ['auto', 'row', 'column', 'grid'], default: 'auto', label: 'Arrangement',
-    doc: 'How several widgets in the center share the space.',
   },
-  scale: { kind: 'number', min: 0.5, max: 3, step: 0.05, default: 1, label: 'Corner size', doc: 'Scales widgets outside the center.' },
-  kiosk: { kind: 'bool', default: false, label: 'Kiosk mode', doc: 'Hides controls, keeps the screen awake, fullscreen on first tap.' },
-  lowPower: { kind: 'bool', default: false, label: 'Low power', doc: 'Updates once a minute, no animation.' },
+  scale: { kind: 'number', min: 0.5, max: 3, step: 0.05, default: 1, label: 'Corner size' },
+  kiosk: { kind: 'bool', default: false, label: 'Kiosk mode' },
+  lowPower: { kind: 'bool', default: false, label: 'Low power' },
 } as const satisfies PropMap;
 
 // ---------------------------------------------------------------------------
@@ -181,7 +266,7 @@ type ValueOf<P extends PropDef> = P extends { kind: 'zone' }
     ? Location
     : P extends { kind: 'color' }
       ? string | null
-      : P extends { kind: 'text' }
+      : P extends { kind: 'text' | 'font' }
         ? string
         : P['default'] extends boolean
           ? boolean
@@ -197,6 +282,7 @@ export type DisplaySettings = Values<typeof DISPLAY>;
 export type ClockProps = Values<typeof WIDGETS.clock.props>;
 export type DateProps = Values<typeof WIDGETS.date.props>;
 export type WeatherProps = Values<typeof WIDGETS.weather.props>;
+export type ProgressProps = Values<typeof WIDGETS.progress.props>;
 
 export interface Widget<T extends WidgetType = WidgetType> {
   id: string;
@@ -272,6 +358,13 @@ export function cleanValue(def: PropDef, v: unknown): unknown {
     }
     case 'text':
       return typeof v === 'string' ? v.slice(0, def.max) : def.default;
+    case 'font': {
+      if (typeof v !== 'string') return def.default;
+      const name = v.trim().replace(/\s+/g, ' ');
+      if (isFontId(name)) return name;
+      // A Google Fonts family: letters, digits and spaces, with at least one capital (ids are lowercase).
+      return /^[A-Za-z][A-Za-z0-9 ]{1,39}$/.test(name) && /[A-Z]/.test(name) ? name : def.default;
+    }
     case 'zone':
       if (v === 'local' || v === 'clock') return v;
       if (typeof v === 'string') return isValidZone(v) ? { tz: v } : def.default;

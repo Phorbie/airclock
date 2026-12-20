@@ -1,9 +1,13 @@
 /**
- * The default design and the built-in presets. Each is an ordinary design,
- * exactly what a user could build, so `?p=watch` is shorthand for a link.
+ * The built-in presets. Each is an ordinary design, exactly what a user could
+ * build, so `?p=watch` is shorthand for a link. The clock page loads this
+ * module only for ?p= links.
  */
 import { validate, type Design } from './schema';
 import { cityPlace, findCity } from './cities';
+import { DEFAULT_DESIGN } from './default';
+
+export { DEFAULT_DESIGN };
 
 const city = (key: string) => cityPlace(findCity(key)!);
 const world = ['nyc', 'london', 'tokyo'].map(city);
@@ -18,16 +22,23 @@ export interface Preset {
 const logo = { type: 'logo', slot: 'tl' };
 const date = { type: 'date', slot: 'tr' };
 
-export const DEFAULT_DESIGN: Design = validate({
-  widgets: [logo, date, { type: 'clock', slot: 'c' }],
-});
+const preset = (id: string, name: string, blurb: string, d: object): Preset => {
+  const design = validate(d);
+  if (import.meta.env.DEV) kept(id, d, design);
+  return { id, name, blurb, design };
+};
 
-const preset = (id: string, name: string, blurb: string, d: object): Preset => ({
-  id,
-  name,
-  blurb,
-  design: validate(d),
-});
+/** In development and tests: every value a preset sets must survive validation (no typos, no out-of-range values). */
+function kept(id: string, src: Record<string, any>, d: Design) {
+  const same = (where: string, a: Record<string, unknown> = {}, b: Record<string, unknown>) => {
+    for (const [k, v] of Object.entries(a))
+      if (JSON.stringify(b[k]) !== JSON.stringify(v)) throw new Error(`Preset ${id}: ${where}.${k} became ${JSON.stringify(b[k])}`);
+  };
+  same('theme', src.theme, d.theme);
+  same('display', src.display, d.display);
+  if (d.widgets.length !== (src.widgets ?? []).length) throw new Error(`Preset ${id}: a widget was dropped`);
+  src.widgets?.forEach((w: Record<string, any>, i: number) => same(`${w.type}`, w.props, d.widgets[i].props));
+}
 
 export const PRESETS: Preset[] = [
   preset('minimal', 'Minimal', 'The time, nothing else.', {
@@ -107,6 +118,99 @@ export const PRESETS: Preset[] = [
       { type: 'clock', slot: 'tr', props: { labelStyle: 'none' } },
       { type: 'date', slot: 'c', props: { big: true, week: true, zone: 'local' } },
     ],
+  }),
+  // Phase 3: faces, dials, fonts, colors and backgrounds.
+  preset('flip', 'Flip', 'Split-flap cards that fold over as the minutes turn.', {
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'flip' } }],
+  }),
+  preset('led', 'LED', 'Glowing red segments, like an old alarm clock.', {
+    theme: { mode: 'dark', fg: '#ff2a1a', bg: '#0a0000', accent: '#ff2a1a' },
+    widgets: [{ type: 'clock', slot: 'c', props: { face: 'segment', glow: true, blink: true } }],
+  }),
+  preset('matrix', 'Dot matrix', 'Amber dots on black, like a station sign.', {
+    theme: { mode: 'dark', fg: '#ffb000', bg: '#000000', accent: '#b36b00', font: 'silkscreen' },
+    widgets: [date, { type: 'clock', slot: 'c', props: { face: 'matrix', seconds: true } }],
+  }),
+  preset('words', 'Words', 'A grid of letters that spells out the time.', {
+    theme: { font: 'mono' },
+    widgets: [logo, { type: 'clock', slot: 'c', props: { face: 'word' } }],
+  }),
+  preset('sentence', 'Sentence', 'The time, written out to the minute, in Fraunces.', {
+    theme: { mode: 'light', fg: '#3b2f2a', bg: '#fff8e7', accent: '#c0582f', font: 'fraunces' },
+    widgets: [date, { type: 'clock', slot: 'c', props: { face: 'word', words: 'sentence' } }],
+  }),
+  preset('binary', 'Binary', 'Hours, minutes and seconds as lit bits.', {
+    theme: { mode: 'dark', fg: '#39ff88', bg: '#000000', accent: '#1f8a4c', font: 'mono' },
+    widgets: [date, { type: 'clock', slot: 'c', props: { face: 'binary', seconds: true, numerals: true, hours: '24' } }],
+  }),
+  preset('railway', 'Railway', 'A station clock whose red second hand waits at 12.', {
+    theme: { mode: 'light' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'analog', dial: 'railway', seconds: true, motion: 'railway' } }],
+  }),
+  preset('chrono', 'Chronograph', 'Sub-dials for the seconds and a 24-hour hand.', {
+    theme: { mode: 'dark', fg: '#cbd5e1', bg: '#1e293b', accent: '#38bdf8' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'analog', dial: 'chrono', seconds: true, motion: 'sweep' } }],
+  }),
+  preset('roman', 'Roman', 'Roman numerals and a Garamond date on cream.', {
+    theme: { mode: 'light', fg: '#3b2f2a', bg: '#fff8e7', accent: '#c0582f', font: 'serif' },
+    widgets: [date, { type: 'clock', slot: 'c', props: { face: 'analog', dial: 'roman' } }],
+  }),
+  preset('bauhaus', 'Bauhaus', 'Bold numerals, plain hands and a red second hand.', {
+    theme: { mode: 'light', fg: '#111111', bg: '#f2efe6', accent: '#e30613', font: 'outfit' },
+    widgets: [logo, { type: 'clock', slot: 'c', props: { face: 'analog', dial: 'bauhaus', numerals: true, seconds: true } }],
+  }),
+  preset('year', 'Year progress', 'The time, and how much of the day, month and year has gone.', {
+    widgets: [logo, date, { type: 'clock', slot: 'c' }, { type: 'progress', slot: 'c', props: { week: true } }],
+  }),
+  preset('sky', 'Sky', 'The background follows the sun where the clock is.', {
+    theme: { background: 'sky' },
+    widgets: [
+      { type: 'clock', slot: 'c', props: { zone: city('nyc'), date: 'below' } },
+      { type: 'weather', slot: 'br', props: { place: city('nyc'), sun: true } },
+    ],
+  }),
+  preset('aurora', 'Aurora', 'Thin digits over slowly drifting color.', {
+    theme: { mode: 'dark', bg: '#05070d', background: 'aurora', bg2: '#1fd1a5', accent: '#7c5cff' },
+    widgets: [date, { type: 'clock', slot: 'c', props: { weight: 'thin' } }],
+  }),
+  preset('sunset', 'Sunset', 'Gradient Fraunces digits with a soft glow.', {
+    theme: { mode: 'dark', bg: '#1b1026', background: 'gradient', bg2: '#4a1d3f', font: 'fraunces' },
+    widgets: [
+      { type: 'date', slot: 'tr', props: { color: '#ffd6a5' } },
+      { type: 'clock', slot: 'c', props: { gradient: true, glow: true, color: '#ffd6a5', accent: '#ff5e7e', weight: 'light' } },
+    ],
+  }),
+  preset('neon', 'Neon', 'Pink and cyan, glowing, in Unbounded.', {
+    theme: { mode: 'dark', fg: '#ff4fd8', bg: '#0a0014', accent: '#00e5ff', font: 'unbounded' },
+    widgets: [date, { type: 'clock', slot: 'c', props: { glow: true, seconds: true, weight: 'light' } }],
+  }),
+  preset('departures', 'Departures', 'Four cities on flip cards, like an airport board.', {
+    theme: { mode: 'dark', bg: '#111214' },
+    widgets: [
+      logo,
+      ...['nyc', 'london', 'dubai', 'tokyo'].map((k) => ({
+        type: 'clock',
+        slot: 'c',
+        props: { zone: city(k), face: 'flip', labelStyle: 'city', hours: '24' },
+      })),
+    ],
+  }),
+  preset('poster', 'Poster', 'Huge, condensed, black digits that fill the screen.', {
+    theme: { mode: 'light', fg: '#111111', bg: '#ffffff', accent: '#e30613', font: 'archivo' },
+    display: { fill: 1 },
+    widgets: [{ type: 'clock', slot: 'c', props: { width: 62, weight: 'black', meridiem: false, tracking: -0.02 } }],
+  }),
+  preset('pixel', 'Pixel', 'Doto dots for the time, Silkscreen for the rest.', {
+    theme: { mode: 'dark', fg: '#e6e9ff', bg: '#0b1030', accent: '#7c8cff', font: 'doto' },
+    widgets: [
+      { type: 'date', slot: 'tr', props: { font: 'silkscreen' } },
+      { type: 'clock', slot: 'c', props: { weight: 'black' } },
+      { type: 'weather', slot: 'br', props: { font: 'silkscreen' } },
+    ],
+  }),
+  preset('roll', 'Rolling digits', 'Each digit rolls into place, in Space Grotesk.', {
+    theme: { font: 'display' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { change: 'roll', seconds: true } }],
   }),
 ];
 

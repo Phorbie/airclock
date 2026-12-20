@@ -62,6 +62,7 @@ const HOMES: Record<WidgetType, Slot[]> = {
   clock: ['c'],
   date: ['tr', 'tl', 'br', 'bl', 'tc', 'bc'],
   weather: ['br', 'tc', 'bl', 'tr', 'bc', 'tl'],
+  progress: ['bl', 'br', 'tc', 'bc', 'tl', 'tr'],
   logo: ['tl', 'bl', 'tr', 'br'],
 };
 
@@ -240,7 +241,11 @@ export const BUILT_IN = {
 
 /** The text and background colors a design actually shows. */
 export function shownColors(theme: Design['theme'], prefersDark = true): { fg: string; bg: string } {
-  const mode = theme.mode === 'auto' ? (prefersDark ? 'dark' : 'light') : theme.mode;
+  // Sun mode is dark half the day; sky backgrounds are always dark.
+  const mode =
+    theme.background === 'sky' || theme.mode === 'sun' ? 'dark'
+    : theme.mode === 'auto' ? (prefersDark ? 'dark' : 'light')
+    : theme.mode;
   return { fg: theme.fg ?? BUILT_IN[mode].fg, bg: theme.bg ?? BUILT_IN[mode].bg };
 }
 

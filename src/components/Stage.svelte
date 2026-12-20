@@ -12,6 +12,11 @@
   import type { Design, Slot, Widget as W, Zone } from '../lib/schema';
   import Fit from './Fit.svelte';
   import Widget from './Widget.svelte';
+  import { fontAttrs } from '../lib/fonts';
+  import { ticker } from '../lib/ticker.svelte';
+  import { daylight } from '../lib/sun';
+  import { homeCoords } from '../lib/home';
+  import { reducedMotion } from '../lib/motion';
 
   let { design, preview = false }: { design: Design; preview?: boolean } = $props();
   // Previews never ask for location or fetch weather, and their logo is not a link.
@@ -69,6 +74,25 @@
     return () => ro.disconnect();
   });
 
+  const font = $derived(fontAttrs(design.theme.font));
+
+  // Sun mode and the sky background follow the sun where the design is.
+  const theme = $derived(design.theme);
+  const sky = $derived(theme.background === 'sky');
+  const sunny = $derived(theme.mode === 'sun' || sky);
+  const coords = $derived(sunny ? homeCoords(design) : undefined);
+  $effect(() => {
+    if (sunny) return ticker.use();
+  });
+  const minute = $derived(Math.floor(ticker.now / 60000));
+  const mode = $derived.by(() => {
+    if (sky) return 'dark';
+    if (theme.mode !== 'sun') return theme.mode;
+    if (!coords) return 'auto';
+    return daylight(new Date(minute * 60000), coords.lat, coords.lon) === 'day' ? 'light' : 'dark';
+  });
+  let skyPaper = $state<string | null>(null);
+  const backdrop = $derived(theme.background === 'solid' ? null : import('./Backdrop.svelte'));
   const band = $derived(Math.max(topH, botH));
   const side = $derived(Math.max(leftW, rightW));
 </script>
@@ -81,16 +105,22 @@
 
 <div
   class={['stage', 'scope', { preview }]}
-  data-theme={design.theme.mode}
-  data-font={design.theme.font}
+  data-theme={mode}
+  data-font={font.attr}
+  style:--font={font.stack}
   style:--fg-c={design.theme.fg}
-  style:--bg-c={design.theme.bg}
+  style:--bg-c={(sky && skyPaper) || design.theme.bg}
   style:--accent-c={design.theme.accent}
   style:--scale={design.display.scale}
   style:--band="{band ? band + gap : 0}px"
   style:--side="{side ? side + gap : 0}px"
 >
   <div class="probe" bind:this={probe} aria-hidden="true"></div>
+  {#if backdrop}
+    {#await backdrop then { default: Backdrop }}
+      <Backdrop {theme} {coords} still={preview || design.display.lowPower || reducedMotion()} onpaper={(c) => (skyPaper = c)} />
+    {/await}
+  {/if}
   <div class="band top" bind:this={topEl} bind:clientHeight={topH} style:--k={topK}>
     <div class="slot tl" data-slot="tl">{@render slot('tl')}</div>
     <div class="slot tc" data-slot="tc">{@render slot('tc')}</div>
@@ -122,6 +152,7 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
+    isolation: isolate;
     background: var(--paper);
     color: var(--ink);
     font-family: var(--font);

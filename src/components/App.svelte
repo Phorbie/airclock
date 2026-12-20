@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Stage from './Stage.svelte';
-  import { fromQuery, fromUrl, hashPayload } from '../lib/codec';
+  import { fromQuery, fromUrl, readsNow } from '../lib/codec';
   import { ticker } from '../lib/ticker.svelte';
   import { startKiosk, toggleFullscreen } from '../lib/kiosk';
   import { uses12h } from '../lib/time';
   import { makeWidget, validate, DISPLAY, type Design } from '../lib/schema';
 
   let design = $state<Design>(fromQuery(location.search));
-  let ready = $state(!hashPayload(location.hash));
+  let ready = $state(readsNow(location.search, location.hash));
   // The editor and its button load on demand; until then the page is just the clock.
   let editing = $state(false);
   let editStart = $state<'design' | 'presets'>('design');
@@ -51,7 +51,7 @@
     const root = document.documentElement;
     const t = design.theme;
     root.dataset.theme = t.mode;
-    root.dataset.font = t.font;
+    root.dataset.font = t.font; // the stage carries Google fonts itself
     for (const [k, v] of [['--fg-c', t.fg], ['--bg-c', t.bg], ['--accent-c', t.accent]] as const) {
       if (v) root.style.setProperty(k, v);
       else root.style.removeProperty(k);
@@ -85,7 +85,10 @@
         void toggleFullscreen();
         break;
       case 't':
-        update((d) => (d.theme.mode = d.theme.mode === 'auto' ? 'dark' : d.theme.mode === 'dark' ? 'light' : 'auto'));
+        update((d) => {
+          const modes = ['auto', 'dark', 'light', 'sun'] as const;
+          d.theme.mode = modes[(modes.indexOf(d.theme.mode) + 1) % modes.length];
+        });
         break;
       case 'h':
         update((d) => {
