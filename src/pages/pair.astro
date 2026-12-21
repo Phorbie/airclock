@@ -1,0 +1,90 @@
+---
+/**
+ * /pair: type the code a screen shows, and this phone becomes its editor
+ * (/?remote=CODE). The QR code on the screen opens the same address directly.
+ */
+import Doc from '../layouts/Doc.astro';
+---
+
+<Doc title="Edit a screen from your phone · Air Clock" description="Type the code your Air Clock screen shows, and change it from your phone.">
+  <h1>Edit a screen from your phone</h1>
+  <p class="lead">On the screen, choose <b>Edit from your phone</b> (the phone button beside Customize), or
+    <b>Pair a phone</b> under Share in Customize. It shows a QR code and a code. Point your camera at the QR code,
+    or type the code here.</p>
+  <form id="pair" class="pair" novalidate>
+    <label for="code">Code on the screen</label>
+    <div class="row">
+      <input id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text"
+        maxlength="12" placeholder="7KQ2-M9XD" aria-describedby="code-note" required />
+      <button type="submit">Connect</button>
+    </div>
+    <p id="code-note" class="note" aria-live="polite">8 letters and numbers. Dashes and spaces don’t matter.</p>
+  </form>
+  <h2>How it works</h2>
+  <ul>
+    <li>Every change you make on the phone shows on the screen at once, and the screen remembers it.</li>
+    <li>The screen stays paired. Open the same link on your phone any time to change it again.</li>
+    <li>Several phones can edit one screen. Anyone with the code can, so choose <b>Stop pairing</b> on the screen to retire it.</li>
+    <li>The pairing passes through airclock.net, which keeps only the screen’s latest design, and forgets it after 30 days unused.</li>
+  </ul>
+</Doc>
+
+<script>
+  import { readCode } from '../lib/pair';
+
+  const form = document.getElementById('pair') as HTMLFormElement;
+  const input = form.elements.namedItem('code') as HTMLInputElement;
+  const note = document.getElementById('code-note')!;
+  const fromLink = new URLSearchParams(location.search).get('code');
+  if (fromLink) input.value = fromLink;
+  input.focus();
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const code = readCode(input.value);
+    if (!code) {
+      note.textContent = 'That isn’t a pairing code. It is 8 letters and numbers, like 7KQ2-M9XD.';
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
+      return;
+    }
+    location.href = `/?remote=${code}`;
+  });
+  input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
+</script>
+
+<style>
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 26px 0 34px; max-width: 460px; }
+  label { font-weight: 600; }
+  .row { display: flex; gap: 8px; }
+  input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    height: 52px;
+    padding: 0 14px;
+    border: 1px solid var(--faint);
+    border-radius: 12px;
+    background: transparent;
+    color: inherit;
+    font: 600 24px/1 'JetBrains Mono Variable', ui-monospace, monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  input::placeholder { color: var(--muted); opacity: 0.5; }
+  input:focus { outline: 2px solid var(--accent, #2563d9); outline-offset: 1px; }
+  input[aria-invalid='true'] { border-color: #e5484d; }
+  button {
+    height: 52px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 12px;
+    background: #2563d9;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { background: #1d4fb0; }
+  .note { margin: 0; color: var(--muted); font-size: 14px; }
+  ul { display: grid; gap: 8px; padding-left: 20px; }
+</style>

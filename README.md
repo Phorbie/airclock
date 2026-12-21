@@ -23,8 +23,9 @@ which is generated from the same schema the app runs on.
 v2 is a rewrite. Compared with v1:
 
 - **Designs, not settings.** A design is a list of widgets (clocks, dates,
-  weather, countdowns, timers, text, calendars, a day timeline, the sky tonight,
-  the solar system, the moon, day and night, progress, the logo) placed in nine slots, plus a theme. Any number of clocks, each with its
+  weather, countdowns, timers, text, calendars, your calendar's events, a day
+  timeline, the sky tonight, the solar system, the moon, day and night, progress,
+  the logo) placed in nine slots, plus a theme. Any number of clocks, each with its
   own zone, face and options.
 - **The time fills the screen.** The center measures its widgets and picks the
   arrangement and size that give the biggest type at the chosen fill. Corners
@@ -132,7 +133,7 @@ v2 is a rewrite. Compared with v1:
     where the sun is near the horizon), the **solar system** slowly circling,
     the **Earth** by day and night, a **nebula**, and the view **from orbit**
     at sunrise.
-  - 54 presets, each checked at six screen sizes.
+  - 55 presets, each checked at six screen sizes.
 
 - **Easy to start.** A first visit to the plain address opens a start screen:
   eight live looks, Make your own, Just the time, and Keep this screen on (a wake
@@ -141,6 +142,27 @@ v2 is a rewrite. Compared with v1:
   TV, an iPad by the bed and a kiosk screen. The gallery is grouped by kind, a
   wrong address gets a page that leads back, and shared links show a card image
   (`npm run card` draws it).
+
+- **A phone for a remote, and your calendar.** The only parts with a server, a
+  small Cloudflare Worker (`worker/index.ts`) that answers `/api/*` and nothing else:
+  - **Edit from your phone.** The phone button beside Customize (or Pair a phone
+    under Share, or Set it up from your phone on the start screen) shows a QR code
+    and an eight-character code. Scan it or type it at `/pair`, and the phone opens
+    the editor on the screen's design; every change shows on the screen at once,
+    and the screen's own changes show on the phone. Both hold a WebSocket to a
+    Durable Object named by the code, which keeps only the latest design link
+    (forgotten after 30 days unused) and says who is connected. Each side
+    remembers the last design they agreed on, so after a reload or an outage the
+    side that changed something wins. The screen stays paired until Stop pairing.
+  - **Events.** A widget with what's next on any calendar that has an `.ics` or
+    `webcal://` address (Google, iCloud, Outlook): Today, Tomorrow, weekdays,
+    all-day events, what's on now, and places. The Worker fetches the file (most
+    calendar servers don't let a page read them), checks it is a calendar, caps it
+    at 5 MB and caches it for five minutes; the device reads it (`src/lib/ics.ts`:
+    time zones, Windows zone names, repeats with BYDAY, BYSETPOS, COUNT and UNTIL,
+    exceptions and moved instances), refreshes every 15 minutes and keeps the list
+    for a reload or an outage. Until an address is set it shows sample events. The
+    address is part of the link, and Share says so.
 
 - **Old screens too.** The page is compiled for Chrome 69, Safari 12 and Firefox
   68, so an old iPad or a smart TV can be the clock. A few lines in the page's
@@ -192,8 +214,13 @@ Node 22 or later.
 ```bash
 npm install
 npm run dev          # http://localhost:4321
-npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, screenshot matrix
+npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, pairing, screenshot matrix
+npx wrangler dev     # the built site with the Worker (pairing, calendars) on http://localhost:8787
 ```
+
+`npm run dev` serves the site without the Worker: pairing and the Events widget's
+calendars need `wrangler dev` (after `npm run build`). Locally, add
+`--var ALLOW_PRIVATE:1` to let `/api/ics` fetch calendars on this machine.
 
 | Script | What it does |
 | --- | --- |
@@ -201,6 +228,7 @@ npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, s
 | `npm run size` | Fails when the JS the clock page loads exceeds 44 KB gzipped; lists the lazy chunks and the old-browser runtime |
 | `npm run smoke` | The start screen, keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline, the gallery, the reference and help |
 | `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save. `SHOTS=1` also writes `screens/editor/*.png` |
+| `npm run pair` | Starts the Worker locally (`wrangler dev`) and checks pairing with two browsers (a screen and a phone, both ways, through a reload, wrong codes, stop pairing), `/api/ics`, and the Events widget added in the editor with a calendar served locally, also offline after a reload |
 | `npm run screens` | Every preset at six viewports (phone, phone landscape, tablet, Pi 800×480, TV, ultrawide) with a fixed time and mocked weather; checks for console errors, widgets off screen or overlapping, and a center that fills too little. Writes `screens/*.png`, contact sheets and `report.json` |
 | `npm run icons` | Renders the app icons |
 | `npm run card` | Draws the social card (`public/card.png`) from a preset on the built site |
@@ -212,7 +240,8 @@ npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, s
 ```
 src/lib/schema.ts        every option, declared once: validation, defaults, minify
 src/lib/schema-more.ts   the widgets that load on demand: countdown, timer, text,
-                         calendar, timeline, sky tonight, solar system, moon, day and night
+                         calendar, timeline, sky tonight, solar system, moon, day and
+                         night, events
 src/lib/scenes.ts        scenes: validation, minify, and which one applies now (lazy)
 src/lib/codec.ts         reading links: #d= and whether quick params are present
 src/lib/quick.ts         quick params, both ways (lazy)
@@ -248,6 +277,10 @@ src/lib/weather.svelte.ts Open-Meteo feeds, shared per place, cached offline
 src/lib/awake.ts         Keep this screen on: the wake lock, also held by kiosk mode
 src/lib/kiosk.ts         kiosk mode: cursor hiding, fullscreen gestures
 src/lib/keys.ts          the one-letter shortcuts that change the design (lazy)
+src/lib/updates.ts       the offline cache and reloading for new deploys (lazy)
+src/lib/pair.ts          pairing: codes, and a WebSocket that reconnects (lazy)
+src/lib/ics.ts           reading iCalendar files: zones, repeats, exceptions (lazy)
+src/lib/events.ts        the Events widget's calendar: fetch, cache, sample (lazy)
 src/lib/edit.ts          editor operations, undo history, contrast
 src/lib/saved.ts         designs saved in this browser
 src/components/          App, Stage (nine slots), Fit (auto-sizing), widgets,
@@ -257,10 +290,14 @@ src/components/          App, Stage (nine slots), Fit (auto-sizing), widgets,
                          plain digits loads on demand
 src/components/ambient/  weather, generative backgrounds (WebGL) and the photo frame
 src/components/night/    the bedside mode: alarms, sunrise, sleep sounds, its sheet
+src/components/pair/     pairing, both ends: the screen's sheet and the phone's bar
 src/editor/              the editor (lazy): panel, overlay, controls, place search,
                          Surprise me
-src/pages/               the clock, the gallery (presets), every option (reference)
-                         and the not-found page; src/layouts/Doc.astro frames the last three
+src/pages/               the clock, the gallery (presets), every option (reference),
+                         typing a pairing code (pair) and the not-found page;
+                         src/layouts/Doc.astro frames all but the clock
+worker/                  the Cloudflare Worker for /api/*: pairing rooms (a Durable
+                         Object) and the calendar fetcher
 src/legacy/              old browsers: the loader in the page's head, the runtime it
                          loads, and the build step that adds stylesheet fallbacks
 ```

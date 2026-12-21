@@ -102,6 +102,18 @@ export const MORE = {
       ...LOOK,
     },
   },
+  events: {
+    label: 'Events',
+    props: {
+      url: { kind: 'text', max: 1000, default: '', label: 'Calendar address' },
+      count: { kind: 'number', min: 1, max: 10, step: 1, default: 4, label: 'How many' },
+      place: { kind: 'bool', default: false, label: 'Places' },
+      days: { kind: 'number', min: 1, max: 60, step: 1, default: 14, label: 'Days ahead' },
+      heading: { kind: 'bool', default: true, label: 'Calendar name' },
+      zone: { kind: 'zone', default: 'clock', label: 'Time zone' },
+      ...LOOK,
+    },
+  },
   earth: {
     label: 'Day and night',
     props: {
@@ -125,3 +137,4 @@ export type SkyProps = Values<typeof MORE.sky.props>;
 export type SolarProps = Values<typeof MORE.solar.props>;
 export type MoonProps = Values<typeof MORE.moon.props>;
 export type EarthProps = Values<typeof MORE.earth.props>;
+export type EventsProps = Values<typeof MORE.events.props>;

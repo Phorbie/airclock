@@ -242,6 +242,13 @@ export const PRESETS: Preset[] = [
       { type: 'calendar', slot: 'c' },
     ],
   }),
+  preset('family', 'Family board', 'The time, the weather and what’s next on your calendar.', {
+    widgets: [
+      { type: 'clock', slot: 'c', props: { date: 'below' } },
+      { type: 'weather', slot: 'tr', props: { days: 3, condition: false } },
+      { type: 'events', slot: 'c', props: { count: 5, place: true } },
+    ],
+  }),
   preset('quotes', 'Quote board', 'A new line every five minutes, the time in the corner.', {
     theme: { font: 'fraunces' },
     widgets: [
@@ -376,7 +383,7 @@ export const GROUPS: { id: string; name: string; blurb: string; ids: string[] }[
     id: 'everyday',
     name: 'Everyday',
     blurb: 'Time, date and weather for a desk, a kitchen or a hallway, with timers, countdowns and calendars.',
-    ids: ['minimal', 'desk', 'world', 'analog-world', 'weather', 'forecast', 'calendar', 'month', 'planner', 'kitchen', 'pomodoro', 'newyear', 'quotes', 'hello', 'year'],
+    ids: ['minimal', 'desk', 'world', 'analog-world', 'weather', 'forecast', 'calendar', 'month', 'family', 'planner', 'kitchen', 'pomodoro', 'newyear', 'quotes', 'hello', 'year'],
   },
   {
     id: 'bedside',

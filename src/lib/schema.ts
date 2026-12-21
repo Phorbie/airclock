@@ -234,7 +234,7 @@ const CORE = {
  * are declared in schema-more.ts, which joins this registry when the first
  * design that needs it loads (see withWidgets). The clock page stays small.
  */
-export const MORE_TYPES = ['countdown', 'timer', 'text', 'calendar', 'timeline', 'sky', 'solar', 'moon', 'earth'] as const;
+export const MORE_TYPES = ['countdown', 'timer', 'text', 'calendar', 'timeline', 'sky', 'solar', 'moon', 'earth', 'events'] as const;
 export const WIDGETS = CORE as typeof CORE & typeof import('./schema-more').MORE;
 
 /**

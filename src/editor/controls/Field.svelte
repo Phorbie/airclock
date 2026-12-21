@@ -164,7 +164,9 @@
 {:else if def.kind === 'text'}
   <div class="field">
     <label for={id}>{def.label}</label>
+    <!-- svelte-ignore a11y_autofocus: only when a widget asks for its missing setting -->
     <input
+      {autofocus}
       {id}
       class="ui-input"
       type="text"

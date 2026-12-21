@@ -14,3 +14,6 @@ dist/
 # Screenshot matrix output (npm run screens)
 screens/
 scripts/.scratch/
+
+# wrangler dev: local Durable Object state and caches
+.wrangler/

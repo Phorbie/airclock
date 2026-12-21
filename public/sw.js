@@ -1,6 +1,6 @@
 // Air Clock service worker: the clock keeps working offline.
 // Hashed assets are cached forever; pages are network-first with the cache as
-// a fallback. Weather and version checks always go to the network.
+// a fallback. Weather, version checks and /api/ always go to the network.
 const CACHE = 'air-clock-v2';
 const PRECACHE = ['/', '/presets', '/manifest.webmanifest', '/favicon.svg'];
 
@@ -21,6 +21,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname === '/version.json') return;
+  // Pairing and calendars are live: never from the cache.
+  if (url.pathname.startsWith('/api/')) return;
 
   if (url.pathname.startsWith('/_astro/')) {
     e.respondWith(

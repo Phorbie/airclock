@@ -18,12 +18,14 @@
     onpick,
     onmake,
     onplain,
+    onpair,
   }: {
     awake: boolean;
     onawake: (on: boolean) => void;
     onpick: (design: Design) => void;
     onmake: () => void;
     onplain: () => void;
+    onpair: () => void;
   } = $props();
 
   // Useful ones first, then a few that show how far a look can go.
@@ -81,6 +83,7 @@
     <div class="actions foot">
       <button class="btn primary" onclick={onmake}>Make your own</button>
       <button class="btn" onclick={onplain}>Just the time</button>
+      <button class="btn" onclick={onpair}>Set it up from your phone</button>
       <a class="more" href="/presets">All {PRESETS.length} looks</a>
     </div>
   </div>

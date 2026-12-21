@@ -4,7 +4,6 @@
   import { fromUrl, readsNow } from '../lib/codec';
   import { DEFAULT_DESIGN } from '../lib/default';
   import { ticker } from '../lib/ticker.svelte';
-  import { toggleFullscreen } from '../lib/fullscreen';
   import { validate, type Design } from '../lib/schema';
 
   let design = $state<Design>(validate(DEFAULT_DESIGN));
@@ -29,7 +28,13 @@
   // Alarms, sleep sounds and brightness: loaded on first touch, or at once when set.
   let bedside = $state(false);
   let night = $state(false);
+  // Pairing (components/pair): this is the phone editing a screen (?remote=CODE),
+  // or a screen that phones edit. 0: neither, 1: paired, 2: and its sheet opens.
+  const remote = new URLSearchParams(location.search).has('remote');
+  let pair = $state(remote ? 1 : 0);
   const wantLauncher = () => (launcher = true);
+  const openPair = () => dispatchEvent(new Event('ac:pair'));
+  const onPair = () => (pair ||= 2);
 
   function edit(from: 'design' | 'presets' = 'design', pick?: string) {
     editStart = from;
@@ -55,20 +60,13 @@
     ready = true;
   }
 
-  /** Change the design and write it back to the address bar. */
-  async function update(change: (d: Design) => void) {
-    const d = $state.snapshot(design) as Design;
-    change(d);
-    design = validate(d);
-    const { toUrl } = await import('../lib/link');
-    history.replaceState(null, '', location.pathname + (await toUrl(design)));
-  }
-
   // The editor's changes: already valid. The address bar follows a moment later.
   let writeTimer: ReturnType<typeof setTimeout> | undefined;
   function setDesign(next: Design) {
     design = next;
     clearTimeout(writeTimer);
+    // The phone editing a screen keeps ?remote= in its address.
+    if (remote) return;
     writeTimer = setTimeout(async () => {
       const { toUrl } = await import('../lib/link');
       history.replaceState(null, '', location.pathname + (await toUrl(design)));
@@ -101,7 +99,7 @@
   });
 
   $effect(() => {
-    if (!design.display.kiosk || editing) return;
+    if (!design.display.kiosk || editing || remote) return;
     let stop: (() => void) | undefined, gone = false;
     void import('../lib/kiosk').then((k) => gone || (stop = k.startKiosk(document.documentElement)));
     return () => ((gone = true), stop?.());
@@ -123,7 +121,11 @@
     // T, H, S, D, K, + and − change the design (lib/keys, loaded on first use).
     if ('thsdk+=-_'.includes(e.key)) {
       const key = e.key;
-      void import('../lib/keys').then((k) => update((d) => k.changeFor(key, d)));
+      void import('../lib/keys').then((k) => {
+        const d = $state.snapshot(design) as Design;
+        k.changeFor(key, d);
+        setDesign(validate(d));
+      });
       e.preventDefault();
       return;
     }
@@ -134,7 +136,7 @@
         break;
       case 'f':
       case 'F':
-        void toggleFullscreen();
+        void import('../lib/fullscreen').then((f) => f.toggleFullscreen());
         break;
       case 'a':
         night = true;
@@ -170,7 +172,8 @@
       edit();
     }
     try {
-      bedside = !!localStorage.getItem('ac:night');
+      if (localStorage.getItem('ac:pair')) pair ||= 1;
+      bedside = !remote && !!localStorage.getItem('ac:night');
       awake = localStorage.getItem('ac:awake') === '1';
       firstVisit = !localStorage.getItem('ac:seen');
       // A shared link opens straight to its design; the start screen waits for a plain visit.
@@ -183,26 +186,19 @@
     const onNav = () => void load();
     const onPlace = (e: Event) => edit('design', (e as CustomEvent<string | undefined>).detail);
     addEventListener('ac:place', onPlace);
+    addEventListener('ac:pair', onPair);
     addEventListener('popstate', onNav);
     addEventListener('hashchange', onNav);
 
-    // Pick up new deploys on screens that stay open for weeks (not while an alarm is set).
-    let poll: ReturnType<typeof setInterval> | undefined;
-    if (import.meta.env.PROD) {
-      navigator.serviceWorker?.register('/sw.js').catch(() => {});
-      poll = setInterval(async () => {
-        try {
-          const res = await fetch('/version.json', { cache: 'no-store' });
-          const { build } = await res.json();
-          if (build && build !== __BUILD_ID__ && !document.documentElement.dataset.keep) location.reload();
-        } catch {}
-      }, 30 * 60_000);
-    }
+    // The offline cache, and new deploys on screens that stay open for weeks.
+    let stopUpdates: (() => void) | undefined;
+    if (import.meta.env.PROD) void import('../lib/updates').then((u) => (stopUpdates = u.watchUpdates()));
     return () => {
       removeEventListener('ac:place', onPlace);
+      removeEventListener('ac:pair', onPair);
       removeEventListener('popstate', onNav);
       removeEventListener('hashchange', onNav);
-      clearInterval(poll);
+      stopUpdates?.();
     };
   });
 </script>
@@ -214,7 +210,7 @@
     <Stage design={shown} />
   {/if}
 </main>
-{#if ready && !editing && (design.display.shift || design.display.dim !== 'off' || design.display.off || design.display.chime !== 'off')}
+{#if ready && !editing && !remote && (design.display.shift || design.display.dim !== 'off' || design.display.off || design.display.chime !== 'off')}
   {#await import('./Care.svelte') then { default: Care }}<Care {design} />{/await}
 {/if}
 {#if ready && design.scenes?.length}
@@ -224,6 +220,11 @@
 {/if}
 {#if ready && (bedside || launcher || night)}
   {#await import('./night/Bedside.svelte') then { default: Bedside }}<Bedside design={shown} {editing} bind:open={night} />{/await}
+{/if}
+{#if pair && ready}
+  {#await import('./pair/Pair.svelte') then { default: Pair }}
+    <Pair {remote} open={pair > 1} {design} apply={(d, first) => (setDesign(d), first && edit())} stop={() => (pair = 0)} />
+  {/await}
 {/if}
 {#if help}
   {#await import('./Help.svelte') then { default: Help }}<Help onclose={() => (help = false)} />{/await}
@@ -236,6 +237,7 @@
       onpick={(d) => started(() => ((launcher = true), setDesign(validate(JSON.parse(JSON.stringify(d))))))}
       onmake={() => started(() => edit())}
       onplain={() => started(() => (launcher = true))}
+      onpair={() => started(() => ((launcher = true), openPair()))}
     />
   {/await}
 {:else if editing}
@@ -244,7 +246,7 @@
   {/await}
 {:else if launcher && ready && (!design.display.kiosk || summon)}
   {#await import('./Launcher.svelte') then { default: Launcher }}
-    <Launcher onopen={() => edit()} onnight={() => (night = true)} first={firstVisit} {summon} {awake} onawake={design.display.kiosk ? undefined : keepAwake} />
+    <Launcher onopen={() => edit()} onnight={() => (night = true)} first={firstVisit} {summon} {awake} onawake={design.display.kiosk ? undefined : keepAwake} paired={!!pair} onpair={remote ? undefined : openPair} />
   {/await}
 {/if}
 

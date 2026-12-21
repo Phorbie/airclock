@@ -1,6 +1,7 @@
 <!--
   The ways in: a quiet "Customize" button, and beside it the bedside button
-  (alarms and sleep sounds), which shows the next alarm when one is set, and a
+  (alarms and sleep sounds), which shows the next alarm when one is set, a
+  button that pairs a phone to edit this screen (lit while paired), and a
   switch that keeps this screen on (not shown in kiosk mode, which always
   does, or where the browser cannot). On a
   first visit they show for five seconds, then fade; after that they appear
@@ -22,6 +23,8 @@
     summon = 0,
     awake = false,
     onawake,
+    paired = false,
+    onpair,
   }: {
     onopen: () => void;
     onnight: () => void;
@@ -29,6 +32,8 @@
     summon?: number;
     awake?: boolean;
     onawake?: (on: boolean) => void;
+    paired?: boolean;
+    onpair?: () => void;
   } = $props();
   const lockable = canKeepAwake();
   let customize = $state<HTMLButtonElement>();
@@ -90,6 +95,11 @@
       title={awake ? 'This screen stays on' : 'Keep this screen on'}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>
+    </button>
+  {/if}
+  {#if onpair}
+    <button class={['icon', { on: paired }]} onclick={onpair} aria-label="Edit from your phone" title={paired ? 'Paired with a phone' : 'Edit from your phone'}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2" /></svg>
     </button>
   {/if}
   <button class={{ icon: !alarm }} onclick={onnight} aria-label={alarm ? `Bedside: alarm at ${alarm}` : 'Bedside: alarms and sleep sounds'} title="Alarms and sleep sounds (A)">

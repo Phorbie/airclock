@@ -137,8 +137,8 @@
           value={w.props[k]}
           {tz}
           allowClock={w.type === 'date'}
-          autofocus={focusZone && (def.kind === 'zone' || def.kind === 'location')}
-          placeholder={k === 'label' ? labelPlaceholder : ''}
+          autofocus={focusZone && (def.kind === 'zone' || def.kind === 'location' || k === 'url')}
+          placeholder={k === 'label' ? labelPlaceholder : k === 'url' ? 'https://…/basic.ics' : ''}
           tokens={k === 'text' ? tokens : undefined}
           swatches={SWATCHES.fg}
           onchange={(v) => apply(setProp(design, w.id, k, v), def.kind === 'text' || def.kind === 'number' ? `${w.id}:${k}` : undefined)}

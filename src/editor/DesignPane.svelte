@@ -87,6 +87,7 @@
     solar: validate({ widgets: [{ type: 'solar', slot: 'c' }] }),
     moon: validate({ widgets: [{ type: 'moon', slot: 'c', props: { caption: false } }] }),
     earth: validate({ widgets: [{ type: 'earth', slot: 'c' }] }),
+    events: validate({ widgets: [{ type: 'events', slot: 'c', props: { count: 3, heading: false } }] }),
   };
   // The sample thumbnails wear the design's own colors.
   const sample = (t: WidgetType) => validate({ ...SAMPLES[t], theme: design.theme });
@@ -131,6 +132,8 @@
         return `${p.planets === 'inner' ? 'Mercury to Mars' : 'All eight planets'}${p.speed === 'fast' ? ' · a day a second' : ''}`;
       case 'earth':
         return p.lights ? 'With city lights' : 'Day and night';
+      case 'events':
+        return p.url ? String(p.url).replace(/^\w+:\/\/(?:www\.)?([^/]+).*$/, '$1') : 'Sample events';
       default:
         return '';
     }
@@ -139,7 +142,7 @@
   const ICON: Record<WidgetType, IconName> = {
     clock: 'clock', date: 'date', weather: 'weather', progress: 'progress', logo: 'logo',
     countdown: 'countdown', timer: 'timer', text: 'text', calendar: 'calendar', timeline: 'timeline', sky: 'sky',
-    solar: 'solar', moon: 'moon', earth: 'earth',
+    solar: 'solar', moon: 'moon', earth: 'earth', events: 'events',
   };
 
   const BACKDROP = ['lines', 'bg2', 'image', 'photos', 'every', 'drift', 'blur', 'dim'] as const;

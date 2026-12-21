@@ -1,11 +1,14 @@
-<!-- Share a design: its link, a QR code for the screen across the room, or save it in this browser. -->
+<!--
+  Share a design: its link, a QR code for the screen across the room, or save it
+  in this browser. Also the way to pair a phone that then edits this screen live.
+-->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { encode } from 'uqr';
   import { toUrl } from '../lib/link';
   import { freshName, saveDesign } from '../lib/saved';
   import type { Design } from '../lib/schema';
   import Icon from './Icon.svelte';
+  import Qr from '../components/Qr.svelte';
 
   let { design, onclose, onsaved }: { design: Design; onclose: () => void; onsaved: () => void } = $props();
 
@@ -20,14 +23,14 @@
     void toUrl(d).then((u) => (link = location.origin + location.pathname + u));
   });
 
-  /** The QR code as one SVG path, a unit square per dark module. */
-  const qr = $derived.by(() => {
-    if (!link) return null;
-    const { size, data } = encode(link, { ecc: 'M', border: 2 });
-    let d = '';
-    data.forEach((row, y) => row.forEach((on, x) => on && (d += `M${x} ${y}h1v1h-1z`)));
-    return { size, d };
-  });
+  // An Events widget's calendar address travels in the link.
+  const private_ = $derived(/"url":"[^"]/.test(JSON.stringify($state.snapshot(design))));
+  // The phone editing a screen (?remote=) doesn't pair another.
+  const remote = new URLSearchParams(location.search).has('remote');
+  function pairUp() {
+    dialog?.close();
+    dispatchEvent(new Event('ac:pair'));
+  }
 
   async function copy() {
     try {
@@ -70,18 +73,21 @@
     </div>
 
     <div class="qr-row">
-      {#if qr}
-        <svg class="qr" viewBox="0 0 {qr.size} {qr.size}" role="img" aria-label="QR code of the link" shape-rendering="crispEdges">
-          <rect width={qr.size} height={qr.size} fill="#fff" />
-          <path d={qr.d} fill="#000" />
-        </svg>
-      {/if}
+      {#if link}<Qr text={link} label="QR code of the link" />{/if}
       <div class="qr-text">
         <p><strong>Point a phone or tablet at the code</strong> to open this clock there.</p>
         <p class="ui-hint">The link holds the whole design. Nothing is stored on a server, so anyone with the link sees the same clock.</p>
+        {#if private_}<p class="warn"><Icon name="warn" size={14} /> It holds your calendar’s address too. Anyone with this link can see its events.</p>{/if}
         <a class="ui-btn ghost open" href={link} target="_blank" rel="noopener">Open in a new tab</a>
       </div>
     </div>
+
+    {#if !remote}
+      <div class="pair">
+        <p><strong>Edit this screen from your phone</strong>, live: every change shows here as you make it.</p>
+        <button class="ui-btn" onclick={pairUp}><Icon name="phone" size={16} />Pair a phone</button>
+      </div>
+    {/if}
 
     <form class="save" onsubmit={save}>
       <label for="save-name">Save to my designs <span class="ui-hint">(this browser)</span></label>
@@ -112,10 +118,14 @@
   .link-row { display: flex; gap: 8px; }
   .link-row .ui-input { flex: 1; min-width: 0; }
   .qr-row { display: grid; grid-template-columns: 152px 1fr; gap: 18px; align-items: center; }
-  .qr { width: 152px; height: 152px; border-radius: 8px; }
+  .qr-row :global(.qr) { width: 152px; height: 152px; border-radius: 8px; }
+  .pair { display: flex; gap: 14px; align-items: center; padding-top: 16px; border-top: 1px solid var(--ui-line); }
+  .pair p { margin: 0; flex: 1; }
+  .pair .ui-btn { flex: none; }
   .qr-text p { margin: 0 0 8px; }
   .open { padding: 0 8px; margin-left: -8px; color: var(--ui-accent); }
   .save { display: grid; gap: 8px; padding-top: 16px; border-top: 1px solid var(--ui-line); }
+  .warn { display: flex; gap: 6px; align-items: baseline; font-size: 13px; color: var(--ui-fg); }
   .ok { margin: 0; color: var(--ui-muted); display: flex; gap: 6px; align-items: center; }
   @media (max-width: 440px) {
     .qr-row { grid-template-columns: 1fr; justify-items: center; text-align: center; }

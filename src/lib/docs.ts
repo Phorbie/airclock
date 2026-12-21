@@ -37,6 +37,13 @@ export const DOCS: Record<string, string> = {
   'text.rotate': 'Every screen showing this design shows the same line at the same time.',
   'text.measure': 'How wide a line may get before it wraps, in letters (roughly ×2).',
   'calendar.weekStart': 'Auto follows the browser language.',
+  'events.url':
+    'Your calendar’s .ics or webcal:// address. Google Calendar: Settings, your calendar, Secret address in iCal format. iCloud: share the calendar as a Public Calendar. Outlook: Settings, Shared calendars, Publish, ICS. The address is part of this clock’s link: anyone you share the link with can see these events.',
+  'events.count': 'The first ones from now; an event under way counts.',
+  'events.days': 'Events further ahead are left out.',
+  'events.place': 'Where each event is, when the calendar says.',
+  'events.heading': 'The calendar’s own name, when it has one.',
+  'events.zone': '"clock" follows the first clock. All-day events, and times written without a zone, are read in it.',
   'timeline.blocks': 'One per line, like "9-12 Focus" or "13:30-17 Meetings".',
   'timeline.daylight': 'Shades the hours the sun is up where the time zone is.',
   'sky.zone': 'Uses that city’s coordinates. A time zone without a city uses its biggest city.',

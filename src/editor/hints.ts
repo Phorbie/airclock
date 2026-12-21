@@ -84,6 +84,7 @@ export const MORE: Partial<Record<WidgetType, string[]>> = {
   sky: ['heading'],
   solar: ['speed'],
   earth: ['zone'],
+  events: ['days', 'heading', 'zone'],
 };
 
 /** Shown on the widget's card in the add palette. */
@@ -102,6 +103,7 @@ export const WIDGET_BLURBS: Record<WidgetType, string> = {
   solar: 'Every planet where it is now around the sun',
   moon: 'Tonight’s moon, its phase and the next full moon',
   earth: 'The world map with night, twilight and city lights',
+  events: 'What’s next on your calendar, from its .ics link',
 };
 
 export const SWATCHES = {

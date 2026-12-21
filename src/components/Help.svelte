@@ -91,8 +91,12 @@
           <dd>Press <strong>Customize</strong> (or <kbd>E</kbd>). Start from a look, then click anything on the clock to change it, or drag it to another spot. Undo is always there.</dd>
           <dt>Your design is the link</dt>
           <dd>Every change is written into the page’s address. Bookmark it, or use <strong>Share</strong> for a link and a QR code that open the same clock on another screen. <strong>Save</strong> keeps it under Your designs in this browser.</dd>
+          <dt>Edit a screen from your phone</dt>
+          <dd>The phone button beside Customize shows a QR code. Scan it, or type its code at <strong>airclock.net/pair</strong>, and every change you make on the phone shows on the screen at once. The screen stays paired until you stop it.</dd>
+          <dt>Your calendar</dt>
+          <dd>Add an <strong>Events</strong> widget and give it your calendar’s .ics address (Google, iCloud and Outlook all have one) to see what’s next. The address is part of the clock’s link, so share that link only with people who may see your events.</dd>
           <dt>Nothing to sign up for</dt>
-          <dd>Designs travel in their links. Alarms, photos and Keep this screen on stay on this device and are never part of a link.</dd>
+          <dd>Designs travel in their links. Alarms, photos and Keep this screen on stay on this device and are never part of a link. Pairing passes through airclock.net, which keeps only the paired screen’s latest design.</dd>
           <dt>Changes through the day</dt>
           <dd>Scenes, near the end of Customize, give one design other looks by time, weekday, sunrise and sunset, or screen shape: a dim red clock after dark, a calendar at weekends.</dd>
           <dt>By the bed</dt>
@@ -120,12 +124,12 @@
             {#if guide === id && id === 'tv'}
               <ol>
                 <li>Open the TV’s web browser and go to <strong>airclock.net</strong>.</li>
-                <li>Press an arrow or OK to bring up <strong>Customize</strong>. The arrows move between controls, OK presses, and Back goes back.</li>
+                <li>Press an arrow or OK to bring up the clock’s buttons, then choose the phone button, <strong>Edit from your phone</strong>, and scan its code: your phone is now the TV’s editor. Or use <strong>Customize</strong> on the TV itself: the arrows move between controls, OK presses, and Back goes back.</li>
                 <li>Pick a look, then turn on <strong>Kiosk mode</strong> under Screen, so the page keeps the screen on.</li>
                 <li>In the TV’s own settings, turn off the screen saver, auto power off and any sleep or eco timer. They can switch the screen off whatever the page asks.</li>
                 <li>If the controls look small, add <code>?tv</code> to the address; <code>?tv=0</code> turns that off.</li>
               </ol>
-              <p class="ui-hint">Typing on a remote is slow: build the design on a phone or laptop, and open its link on the TV.</p>
+              <p class="ui-hint">The TV stays paired: change it from your phone again any time by opening the same link.</p>
             {:else if guide === id && id === 'ipad'}
               <ol>
                 <li>In Safari, open <strong>airclock.net</strong> and pick <strong>Nightstand</strong>, or any look you like.</li>
@@ -137,7 +141,7 @@
               <p class="ui-hint">An alarm rings only while Air Clock is open and the screen is on. If the iPad locks, it can’t ring.</p>
             {:else if guide === id && id === 'kiosk'}
               <ol>
-                <li>Build the design, then copy its link from <strong>Share</strong>.</li>
+                <li>Build the design, then copy its link from <strong>Share</strong>. Or pair the screen with a phone (the phone button beside Customize) and change it from there whenever you like.</li>
                 <li>Turn on <strong>Kiosk mode</strong> under Screen: the screen stays on, the cursor hides, and the first tap goes fullscreen.</li>
                 <li>Start the browser full screen on that link, for example <code>chromium --kiosk "https://airclock.net/?p=desk"</code>.</li>
                 <li>On a Raspberry Pi or other small board, turn on <strong>Low power</strong>. On an OLED screen, turn on pixel shift; set screen-off hours for the night.</li>

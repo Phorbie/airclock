@@ -39,8 +39,9 @@ check('Just the time closes it for good', (await start.count()) === 0 && (await 
 await page.reload({ waitUntil: 'networkidle' });
 check('default page shows a clock', (await page.locator('span.digital').count()) === 1 && (await start.count()) === 0);
 
+// The address bar follows a change after 250 ms.
 await page.keyboard.press('s');
-await page.waitForTimeout(300);
+await page.waitForTimeout(450);
 check('S turns seconds on and writes ?s=1', (await search()) === '?s=1', await search());
 const s1 = await page.locator('.ss').textContent();
 await page.waitForTimeout(1300);
@@ -49,12 +50,12 @@ check('the clock ticks', s1 !== s2, `${s1} → ${s2}`);
 
 await page.keyboard.press('t');
 await page.keyboard.press('h');
-await page.waitForTimeout(300);
+await page.waitForTimeout(450);
 check('T and H add theme and hours', (await search()) === '?h=24&s=1&t=dark', await search());
 check('24-hour digits drop AM/PM', (await page.locator('.ap').count()) === 0);
 
 await page.keyboard.press('d');
-await page.waitForTimeout(200);
+await page.waitForTimeout(450);
 check('D removes the date', (await page.locator('.date').count()) === 0 && (await search()).includes('d=0'), await search());
 
 await page.keyboard.press('p');
