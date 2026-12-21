@@ -145,6 +145,12 @@ export function projector(t: number, lat: number, lon: number, view: View) {
       const k = scale / (1 + f);
       return [view.w / 2 + (e * right[0] + n * right[1] + u * right[2]) * k * 2, view.h / 2 - (e * up[0] + n * up[1] + u * up[2]) * k * 2];
     },
+    /** The equatorial unit vector toward a compass bearing and altitude, degrees. */
+    toward(az: number, alt: number): [number, number, number] {
+      const e = Math.sin(az * RAD) * Math.cos(alt * RAD), n = Math.cos(az * RAD) * Math.cos(alt * RAD), u = Math.sin(alt * RAD);
+      const ex = -n * sinLat + u * cosLat, ey = -e;
+      return [ex * cl + ey * sl, ex * sl - ey * cl, n * cosLat + u * sinLat];
+    },
     /** Pixels per degree at the middle of the view. */
     perDegree: (scale * RAD),
   };

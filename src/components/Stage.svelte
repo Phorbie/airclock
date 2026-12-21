@@ -86,7 +86,9 @@
   const theme = $derived(design.theme);
   const sky = $derived(theme.background === 'sky');
   const sunny = $derived(theme.mode === 'sun' || sky);
-  const coords = $derived(sunny ? homeCoords(design) : undefined);
+  // The night sky and the Earth need the place too; every space background is dark.
+  const space = $derived(['nightsky', 'orrery', 'earth', 'nebula', 'planet'].includes(theme.background));
+  const coords = $derived(sunny || theme.background === 'nightsky' || theme.background === 'earth' ? homeCoords(design) : undefined);
   $effect(() => {
     if (sunny) return ticker.use();
   });
@@ -94,7 +96,7 @@
   // True black for OLED screens: dark, on #000, with no backdrop. The sky and the stars are dark too.
   const oled = $derived(design.display.oled);
   const mode = $derived.by(() => {
-    if (sky || oled || theme.background === 'starfield') return 'dark';
+    if (sky || space || oled || theme.background === 'starfield') return 'dark';
     if (theme.mode !== 'sun') return theme.mode;
     if (!coords) return 'auto';
     return daylight(new Date(minute * 60000), coords.lat, coords.lon) === 'day' ? 'light' : 'dark';

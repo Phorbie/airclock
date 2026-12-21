@@ -1,17 +1,28 @@
 <!--
   The eclipse face: the digits are dark, like the moon in front of the sun,
-  and lit only from behind, by a bright rim and a corona that slowly breathes.
+  and lit only from behind, by a bright rim and a corona that slowly breathes
+  (stepped at 8 frames a second; still in previews, low power and reduced motion).
   Two copies of the digits: a blurred glow behind (its breathing is only an
   opacity change, which costs next to nothing) and the silhouette in front.
 -->
 <script lang="ts">
+  import { getContext } from 'svelte';
   import Digital from './Digital.svelte';
+  import { reducedMotion } from '../../lib/motion';
+  import { slowly } from '../../lib/slowly';
   import type { FaceProps } from './faces';
 
   let props: FaceProps = $props();
+  const preview = getContext<boolean>('ac:preview') ?? false;
+  const still = $derived(preview || props.lowPower || reducedMotion());
+  // The breathing is stepped a few times a second: it moves too slowly for more to show.
+  let root: HTMLSpanElement;
+  $effect(() => {
+    if (!still) return slowly(root);
+  });
 </script>
 
-<span class={['eclipse', { still: props.lowPower }]}>
+<span class={['eclipse', { still }]} bind:this={root}>
   <span class="corona" aria-hidden="true"><Digital {...props} /></span>
   <span class="disc"><Digital {...props} /></span>
 </span>
@@ -30,7 +41,7 @@
     text-shadow:
       0 0 0.12em var(--corona-c),
       0 0 0.3em color-mix(in srgb, var(--corona-c) 60%, transparent);
-    animation: breathe 9s ease-in-out infinite alternate;
+    animation: breathe 14s ease-in-out infinite alternate;
     will-change: opacity;
   }
   .disc {

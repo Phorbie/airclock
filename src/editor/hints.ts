@@ -27,12 +27,16 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
   face: {
     digital: 'Digits', flip: 'Flip', segment: '7-segment', matrix: 'Dot matrix',
     word: 'Words', binary: 'Binary', analog: 'Analog', linear: 'Linear',
+    orbit: 'Orbit', constellation: 'Constellation', eclipse: 'Eclipse', stardust: 'Stardust',
   },
   dial: { classic: 'Classic', minimal: 'Minimal', railway: 'Railway', chrono: 'Chronograph', roman: 'Roman', bauhaus: 'Bauhaus' },
   background: {
     solid: 'Solid', gradient: 'Gradient', aurora: 'Aurora', sky: 'Sky', image: 'Picture',
     flow: 'Flow', lava: 'Lava', waves: 'Waves', contours: 'Contours', starfield: 'Stars', bokeh: 'Bokeh',
+    nightsky: 'Night sky', orrery: 'Solar system', earth: 'Earth', nebula: 'Nebula', planet: 'From orbit',
   },
+  lines: { off: 'Off', lines: 'Lines', names: 'Lines and names' },
+  time: { earth: 'Earth', mars: 'Mars', sidereal: 'Star time' },
   weather: { off: 'None', live: 'Live', rain: 'Rain', snow: 'Snow', storm: 'Storm', fog: 'Fog', clouds: 'Clouds', stars: 'Night' },
 };
 

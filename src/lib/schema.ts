@@ -275,9 +275,16 @@ export const THEME = {
   accent: { kind: 'color', default: null, label: 'Accent' },
   background: {
     kind: 'enum',
-    options: ['solid', 'gradient', 'aurora', 'sky', 'image', 'flow', 'lava', 'waves', 'contours', 'starfield', 'bokeh'],
+    options: [
+      'solid', 'gradient', 'aurora', 'sky', 'image', 'flow', 'lava', 'waves', 'contours', 'starfield', 'bokeh',
+      'nightsky', 'orrery', 'earth', 'nebula', 'planet',
+    ],
     default: 'solid',
     label: 'Background',
+  },
+  lines: {
+    kind: 'enum', options: ['off', 'lines', 'names'], default: 'lines', label: 'Constellations',
+    when: (p) => p.background === 'nightsky',
   },
   bg2: {
     kind: 'color', default: null, label: 'Second color',

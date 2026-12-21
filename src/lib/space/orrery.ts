@@ -36,6 +36,8 @@ export interface OrreryView {
   cy?: number;
   /** Outer orbit's radius as a fraction of what fits. */
   reach?: number;
+  /** Turns the whole system (radians), for a slowly circling view. */
+  spin?: number;
   dpr: number;
   font: string;
 }
@@ -79,7 +81,7 @@ export function drawOrrery(ctx: CanvasRenderingContext2D, w: number, h: number, 
   // Planets, farthest first, so nearer ones (and the sun) cover them.
   const bodies = names.map((n, i) => {
     const [x, y] = helioAt(n, t);
-    const a = Math.atan2(y, x);
+    const a = Math.atan2(y, x) + (v.spin ?? 0);
     return { n, px: cx + ring(i) * Math.cos(a), py: cy - ring(i) * Math.sin(a) * squash, r: base * LOOKS[n].size * (v.inner ? 1.6 : 1), a };
   });
   const sun = () => {
@@ -164,7 +166,7 @@ function planet(
   if (ringBack) saturnRing(ctx, b, look.color, squash, false);
   if (b.n === 'Earth') {
     // The moon, in its true direction from the Earth (geocentric ecliptic longitude).
-    const m = moonAt(t).lon * RAD;
+    const m = moonAt(t).lon * RAD + (v.spin ?? 0);
     const mr = b.r * 2.3;
     ctx.fillStyle = '#d8d6cf';
     ctx.beginPath();

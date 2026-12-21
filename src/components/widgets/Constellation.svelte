@@ -5,8 +5,10 @@
   slow twinkle (none in low power or with reduced motion).
 -->
 <script lang="ts">
+  import { getContext } from 'svelte';
   import { digital } from '../../lib/time';
   import { reducedMotion } from '../../lib/motion';
+  import { slowly } from '../../lib/slowly';
   import type { FaceProps } from './faces';
 
   let { t, p, seconds, h12, lowPower }: FaceProps = $props();
@@ -31,7 +33,7 @@
 
   const d = $derived(digital(t, { h12, pad: p.pad }));
   const showAp = $derived(h12 && p.meridiem && !!d.ap);
-  const still = $derived(lowPower || reducedMotion());
+  const still = $derived((getContext<boolean>('ac:preview') ?? false) || lowPower || reducedMotion());
 
   /** Cells left to right: a digit (with its slot positions) or the colon. */
   interface Cell { kind: 'digit' | 'colon'; x: number; scale: number; y: number; digit: number; key: string }
@@ -61,10 +63,15 @@
   }
   const width = $derived(cells.width + (showAp ? 7 : 0));
   // Each star twinkles on its own clock.
-  const twinkle = (key: string, i: number) => 2.6 + ((key.charCodeAt(0) * 7 + i * 13) % 17) / 4;
+  // Long cycles of several glints each, stepped a few times a second (slowly) instead of every frame.
+  const twinkle = (key: string, i: number) => 14 + ((key.charCodeAt(0) * 7 + i * 13) % 17) / 2;
+  let root: HTMLSpanElement;
+  $effect(() => {
+    if (!still) return slowly(root);
+  });
 </script>
 
-<span class={['constellation', { still }]} role="timer" aria-label="{d.hh}:{d.mm}{showAp ? ' ' + d.ap : ''}">
+<span class={['constellation', { still }]} bind:this={root} role="timer" aria-label="{d.hh}:{d.mm}{showAp ? ' ' + d.ap : ''}">
   <svg viewBox="-1 -1.4 {width + 2} 18.8" style:width="{(width + 2) / 16}em" aria-hidden="true">
     {#each cells.list as c (c.key)}
       <g transform="translate({c.x} {c.y}) scale({c.scale})">
@@ -113,7 +120,7 @@
     /* Mixed toward the ground: a glow on dark themes, a soft tint on light ones. */
     fill: color-mix(in srgb, color-mix(in srgb, var(--accent) 60%, var(--ink)) 50%, var(--paper));
     opacity: 0.5;
-    animation: twinkle 4s ease-in-out infinite alternate;
+    animation: twinkle 16s ease-in-out infinite alternate;
   }
   .pt {
     transition:
@@ -141,8 +148,14 @@
   .still .pt { transition: none; }
   .still .lines line { animation: none; stroke-dashoffset: 0; }
   @keyframes twinkle {
-    from { opacity: 0.25; }
-    to { opacity: 0.7; }
+    0% { opacity: 0.25; }
+    14% { opacity: 0.7; }
+    30% { opacity: 0.3; }
+    44% { opacity: 0.62; }
+    58% { opacity: 0.25; }
+    72% { opacity: 0.68; }
+    86% { opacity: 0.35; }
+    100% { opacity: 0.6; }
   }
   @keyframes draw {
     to { stroke-dashoffset: 0; }
