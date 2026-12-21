@@ -29,6 +29,7 @@ const PRESETS = [
   'flip', 'led', 'matrix', 'words', 'sentence', 'binary', 'railway', 'chrono', 'roman', 'bauhaus', 'year', 'sky', 'aurora',
   'sunset', 'neon', 'departures', 'poster', 'pixel', 'roll', 'pomodoro', 'newyear', 'month', 'quotes', 'planner',
   'forecast', 'kitchen', 'daynight', 'rainy', 'stargazer', 'lava', 'nightstand', 'hello', 'snowday',
+  'observatory', 'starchart', 'orbit', 'totality', 'stardust', 'solar', 'mars', 'mission', 'moonlight',
 ];
 const CASES = [
   ['default', ''],

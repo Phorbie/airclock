@@ -65,6 +65,15 @@ export const MOODS: Mood[] = [
     weather: ['off', 'off', 'clouds'],
   },
   {
+    name: 'Deep space',
+    palettes: ['Night', 'Midnight', 'Ocean', 'Slate'],
+    fonts: ['sora', 'outfit', 'display', 'orbitron', 'sans'],
+    faces: ['orbit', 'constellation', 'eclipse', 'stardust', 'digital'],
+    weights: ['thin', 'light', 'auto', 'bold'],
+    backgrounds: ['nightsky', 'orrery', 'earth', 'nebula', 'planet'],
+    weather: ['off'],
+  },
+  {
     name: 'Weather',
     palettes: ['Fjord', 'Slate', 'Ocean', 'Forest', 'Night'],
     fonts: ['fraunces', 'manrope', 'instrument', 'sans'],

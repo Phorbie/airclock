@@ -118,7 +118,7 @@ gl_FragColor=vec4(col,1.);}`;
 // along the limb, the air glowing blue and warm toward the sun, clouds turning, cities on the night side.
 const PLANET = `${STAR}void main(){
 vec2 p=gl_FragCoord.xy/u_r.y;float a=u_r.x/u_r.y,t=u_t,px=2./u_r.y;
-float R=1.6;vec2 c=vec2(a*.5-.15,.3-R),d=p-c;float hg=length(d)-R;
+float R=1.6;vec2 c=vec2(a*.5-.15*min(a,1.),(a<1.?.21:.3)-R),d=p-c;float hg=length(d)-R;
 vec3 L=normalize(vec3(.25,.45,-.86));vec2 sd=normalize(L.xy);
 float up=max(0.,dot(normalize(d),sd));
 vec3 air=mix(vec3(.25,.5,1.),u_c,pow(up,8.));
@@ -133,7 +133,7 @@ float lam=dot(n,L),lo=atan(n.x,n.z)+t*.002,la=asin(clamp(n.y,-1.,1.));
 vec2 uv=vec2(lo,la)*2.2;
 float land=smoothstep(.5,.56,fbm(uv*1.6+3.1));
 float cl=smoothstep(.45,.85,fbm(uv*3.2+vec2(t*.006,0.)+fbm(uv*2.)));
-vec3 sf=mix(u_b,vec3(.2,.27,.16),land);sf=mix(sf,vec3(.9),cl*.85);
+vec3 sf=mix(u_b,mix(vec3(.2,.27,.16),u_b,.35),land);sf=mix(sf,vec3(.9),cl*.85);
 vec2 cc=uv*vec2(60.,40.);float k=h(floor(cc));
 float city=land*(1.-cl)*step(.9,k)*smoothstep(.4,0.,length(fract(cc)-.5));
 float day=smoothstep(-.05,.12,lam);

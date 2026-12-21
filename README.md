@@ -23,7 +23,7 @@ v2 is a rewrite. Compared with v1:
 
 - **Designs, not settings.** A design is a list of widgets (clocks, dates,
   weather, countdowns, timers, text, calendars, a day timeline, the sky tonight,
-  progress, the logo) placed in nine slots, plus a theme. Any number of clocks, each with its
+  the solar system, the moon, day and night, progress, the logo) placed in nine slots, plus a theme. Any number of clocks, each with its
   own zone, face and options.
 - **The time fills the screen.** The center measures its widgets and picks the
   arrangement and size that give the biggest type at the chosen fill. Corners
@@ -52,7 +52,7 @@ v2 is a rewrite. Compared with v1:
     sizes, a share sheet with a QR code, and designs saved in this browser.
   - The editor loads only when opened: the clock page stays under 41 KB of JS.
 
-- **A look for every screen.** Eight faces (digits, split-flap cards, 7-segment
+- **A look for every screen.** Twelve faces (the four space faces below, and digits, split-flap cards, 7-segment
   LED, dot matrix, a word clock or the time as a sentence, binary, a dial, tracks)
   and six dials (classic, minimal, railway with the red second hand that waits at
   12, chronograph, Roman, Bauhaus), with hand shapes, hand colors and eased,
@@ -111,7 +111,25 @@ v2 is a rewrite. Compared with v1:
     `{sunset}`, `{daylight}`, `{moon}`, `{daysleft}` and more.
   - **Surprise me** in the editor: a palette, font, face and background that go
     together, in one tap; undo brings yours back.
-  - 45 presets, each checked at six screen sizes.
+
+- **Space.** Everything here is worked out on the device from real positions.
+  - Four faces that tell the time dramatically: **Orbit** (the hour and the
+    minute as planets round a sun, the seconds a moon), **Constellation**
+    (digits drawn as star figures that redraw themselves as the time changes),
+    **Eclipse** (black digits in front of a breathing corona) and **Stardust**
+    (digits of glowing particles that burst and gather into the next digit).
+  - Any clock can tell **Mars time** (Coordinated Mars Time, with the sol
+    number) or **star time** (local sidereal time).
+  - Widgets: the **solar system** now (or run at a day a second), **tonight's
+    moon** painted from its real seas and craters with its phase and the next
+    full moon, and **day and night** on a world map with twilight and city
+    lights.
+  - Backgrounds: the **night sky** over your city (1,655 stars, the
+    constellations, the Milky Way, the planets and the moon, with twilight
+    where the sun is near the horizon), the **solar system** slowly circling,
+    the **Earth** by day and night, a **nebula**, and the view **from orbit**
+    at sunrise.
+  - 54 presets, each checked at six screen sizes.
 
 [docs/parity.md](docs/parity.md) maps every v1 option onto v2.
 
@@ -144,13 +162,14 @@ npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, s
 | `npm run screens` | Every preset at six viewports (phone, phone landscape, tablet, Pi 800×480, TV, ultrawide) with a fixed time and mocked weather; checks for console errors, widgets off screen or overlapping, and a center that fills too little. Writes `screens/*.png`, contact sheets and `report.json` |
 | `npm run icons` | Renders the app icons |
 | `npm run cities` | Regenerates the bundled city list (`src/editor/world-cities.ts`) from Natural Earth data |
+| `node scripts/space-data.mjs` | Regenerates the packed stars, constellations, coastlines and city lights (`src/lib/space/*-data.ts`) from d3-celestial and Natural Earth |
 
 ### Layout of the code
 
 ```
 src/lib/schema.ts        every option, declared once: validation, defaults, minify
 src/lib/schema-more.ts   the widgets that load on demand: countdown, timer, text,
-                         calendar, timeline, sky tonight
+                         calendar, timeline, sky tonight, solar system, moon, day and night
 src/lib/scenes.ts        scenes: validation, minify, and which one applies now (lazy)
 src/lib/codec.ts         reading links: #d= and whether quick params are present
 src/lib/quick.ts         quick params, both ways (lazy)
@@ -164,6 +183,9 @@ src/lib/moon.ts          the moon's phase and its lit shape
 src/lib/days.ts          wall time in a zone, durations, month grids, timeline blocks
 src/lib/astro.ts         the moon's and planets' positions, rising and setting,
                          golden hour, meteor showers and eclipses
+src/lib/space/           stars and constellations (sky.ts), the night sky, the orrery,
+                         the moon's face, the Earth by day and night, Mars and sidereal
+                         time, and the packed data they draw from (all lazy)
 src/lib/ambience.ts      the weather on screen: a mood from a forecast or a choice
 src/lib/placeholders.ts  live values in text: {greeting}, {sunset} and the rest
 src/lib/photos.ts        photos kept on this device (IndexedDB)
@@ -193,3 +215,8 @@ src/pages/presets.astro  the gallery and reference page, generated at build time
 ```
 
 Weather comes from [Open-Meteo](https://open-meteo.com) and needs no key.
+
+Star positions, magnitudes, colors and constellation figures come from
+[d3-celestial](https://github.com/ofrohn/d3-celestial) (BSD 3-Clause,
+© 2015 Olaf Frohn). Coastlines and city locations come from
+[Natural Earth](https://www.naturalearthdata.com) (public domain).

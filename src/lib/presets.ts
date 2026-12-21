@@ -323,6 +323,51 @@ export const PRESETS: Preset[] = [
     theme: { mode: 'dark', fg: '#cbd5e1', bg: '#1e293b', accent: '#38bdf8', font: 'manrope', weather: 'snow', background: 'gradient' },
     widgets: [date, { type: 'clock', slot: 'c', props: { face: 'analog', dial: 'minimal' } }],
   }),
+  // Space (Phase 6).
+  preset('observatory', 'Observatory', 'Tonight’s real sky over New York, with local time, star time and the moon.', {
+    theme: { mode: 'dark', fg: '#e8ecff', accent: '#8fa8ff', font: 'sora', background: 'nightsky' },
+    widgets: [
+      { type: 'clock', slot: 'c', props: { zone: city('nyc'), weight: 'thin' } },
+      { type: 'clock', slot: 'c', props: { zone: city('nyc'), time: 'sidereal', weight: 'thin', seconds: true } },
+      { type: 'moon', slot: 'tr' },
+    ],
+  }),
+  preset('starchart', 'Star chart', 'The time drawn as constellations, redrawn as it changes, over the stars.', {
+    theme: { mode: 'dark', fg: '#dfe6ff', accent: '#9fb4ff', background: 'nightsky', lines: 'off' },
+    widgets: [{ type: 'clock', slot: 'c', props: { face: 'constellation' } }],
+  }),
+  preset('orbit', 'Orbit', 'Hours and minutes in orbit round a sun, the seconds a moon.', {
+    theme: { mode: 'dark', fg: '#f2ecff', bg: '#07060f', accent: '#ffb46b', background: 'nebula' },
+    widgets: [{ type: 'clock', slot: 'c', props: { face: 'orbit', seconds: true, motion: 'sweep' } }],
+  }),
+  preset('totality', 'Totality', 'Black digits in front of a breathing corona.', {
+    theme: { mode: 'dark', fg: '#fff3dc', bg: '#000000', accent: '#ffb347', font: 'fraunces' },
+    widgets: [{ type: 'clock', slot: 'c', props: { face: 'eclipse', weight: 'black' } }, { type: 'moon', slot: 'br', props: { caption: false } }],
+  }),
+  preset('stardust', 'Stardust', 'Digits of glowing dust that burst and gather again, above the planet.', {
+    theme: { mode: 'dark', fg: '#fff1d6', bg: '#04050a', accent: '#ffb46b', background: 'planet' },
+    widgets: [{ type: 'clock', slot: 'c', props: { face: 'stardust', weight: 'bold' } }],
+  }),
+  preset('solar', 'Solar system', 'Every planet where it is right now, slowly circling under the time.', {
+    theme: { mode: 'dark', fg: '#eef2ff', accent: '#7fa7ff', font: 'outfit', background: 'orrery' },
+    widgets: [date, { type: 'clock', slot: 'c', props: { weight: 'thin' } }],
+  }),
+  preset('mars', 'Mars base', 'Earth time and Mars time, with the sol, over the red planet.', {
+    theme: { mode: 'dark', fg: '#ffe9dc', bg: '#0a0504', accent: '#ff8a4c', bg2: '#8a3a1c', font: 'display', background: 'planet' },
+    widgets: [
+      { type: 'clock', slot: 'c', props: { label: 'Earth', date: 'below' } },
+      { type: 'clock', slot: 'c', props: { time: 'mars', date: 'below' } },
+    ],
+  }),
+  preset('mission', 'Mission control', 'Day and night across the world, and three cities’ clocks.', {
+    theme: { mode: 'dark', fg: '#e6f0ff', accent: '#5fd4ff', font: 'martian', background: 'earth' },
+    widgets: world.map((zone) => ({ type: 'clock', slot: 'c', props: { zone, labelStyle: 'code', weight: 'light', date: 'below' } })),
+  }),
+  preset('moonlight', 'Moonlight', 'Tonight’s moon, its phase, and the time beneath it.', {
+    theme: { mode: 'dark', fg: '#d9dde8', bg: '#05060a', accent: '#aab6d6', font: 'fraunces' },
+    display: { arrange: 'column' },
+    widgets: [{ type: 'moon', slot: 'c' }, { type: 'clock', slot: 'c', props: { weight: 'light' } }],
+  }),
 ];
 
 export function presetById(id: string): Preset | undefined {

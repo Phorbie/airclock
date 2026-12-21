@@ -122,6 +122,15 @@ const keys = [
           {CITIES.map((c) => (<li><a href={`/?z=${c.key}`}>{c.name}</a> <code>{c.key}</code></li>))}
         </ul>
       </section>
+
+      <section>
+        <h2>Sources</h2>
+        <p class="note">Weather from <a href="https://open-meteo.com">Open-Meteo</a>. Stars, their colors and the
+          constellation figures from <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a> (BSD 3-Clause,
+          © 2015 Olaf Frohn). Coastlines and city locations from <a href="https://www.naturalearthdata.com">Natural
+          Earth</a>. The sun, moon and planets, Mars time and star time are worked out on your device.
+          <a href="/third-party.txt">Notices</a>.</p>
+      </section>
     </main>
   </body>
 </html>

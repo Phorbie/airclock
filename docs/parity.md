@@ -71,6 +71,10 @@ quick param `bk`), a photo frame (`image` with several links, `photos`,
 `every`, `drift`), the sky tonight widget, live values in text, Surprise me in
 the editor, and a bedside mode with alarms and sleep sounds. Alarms and sleep
 sounds belong to the device, not the design, so they are never in a link.
+Phase 6 added the space faces (`orbit`, `constellation`, `eclipse`,
+`stardust`), the clock option `time` (`earth`, `mars`, `sidereal`), the
+solar system, moon and day-and-night widgets, and five space backgrounds
+(`nightsky` with its `lines` option, `orrery`, `earth`, `nebula`, `planet`).
 
 ## Presets
 
@@ -81,7 +85,9 @@ New ones: `desk`, `calendar`, `flip`, `led`, `matrix`, `words`, `sentence`,
 `binary`, `railway`, `chrono`, `roman`, `bauhaus`, `year`, `sky`, `aurora`,
 `sunset`, `neon`, `departures`, `poster`, `pixel`, `roll`, `pomodoro`,
 `newyear`, `month`, `quotes`, `planner`, `forecast`, `kitchen`, `daynight`,
-`rainy`, `stargazer`, `lava`, `nightstand`, `hello` and `snowday`.
+`rainy`, `stargazer`, `lava`, `nightstand`, `hello`, `snowday`,
+`observatory`, `starchart`, `orbit`, `totality`, `stardust`, `solar`, `mars`,
+`mission` and `moonlight`.
 
 ## Features
 

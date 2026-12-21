@@ -137,7 +137,7 @@
     solar: 'solar', moon: 'moon', earth: 'earth',
   };
 
-  const BACKDROP = ['bg2', 'image', 'photos', 'every', 'drift', 'blur', 'dim'] as const;
+  const BACKDROP = ['lines', 'bg2', 'image', 'photos', 'every', 'drift', 'blur', 'dim'] as const;
   // Each background as a miniature of this design.
   const backgrounds = $derived(
     THEME.background.options.map((o) => {
