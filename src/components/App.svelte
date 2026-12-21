@@ -19,6 +19,9 @@
   let editStart = $state<'design' | 'presets'>('design');
   let launcher = $state(false);
   let firstVisit = $state(false);
+  // Alarms, sleep sounds and brightness: loaded on first touch, or at once when set.
+  let bedside = $state(false);
+  let night = $state(false);
   const wantLauncher = () => (launcher = true);
 
   function edit(start: 'design' | 'presets' = 'design') {
@@ -127,6 +130,9 @@
       case '_':
         update((d) => (d.display.fill = step(d.display.fill, -0.05, DISPLAY.fill)));
         break;
+      case 'a':
+        night = true;
+        break;
       case 'p':
       case 'P':
       case '?':
@@ -149,6 +155,7 @@
       edit();
     }
     try {
+      bedside = !!localStorage.getItem('ac:night');
       firstVisit = !localStorage.getItem('ac:seen');
       if (firstVisit) {
         localStorage.setItem('ac:seen', '1');
@@ -159,7 +166,7 @@
     addEventListener('popstate', onNav);
     addEventListener('hashchange', onNav);
 
-    // Pick up new deploys on screens that stay open for weeks.
+    // Pick up new deploys on screens that stay open for weeks (not while an alarm is set).
     let poll: ReturnType<typeof setInterval> | undefined;
     if (import.meta.env.PROD) {
       navigator.serviceWorker?.register('/sw.js').catch(() => {});
@@ -167,7 +174,7 @@
         try {
           const res = await fetch('/version.json', { cache: 'no-store' });
           const { build } = await res.json();
-          if (build && build !== __BUILD_ID__) location.reload();
+          if (build && build !== __BUILD_ID__ && !document.documentElement.dataset.keep) location.reload();
         } catch {}
       }, 30 * 60_000);
     }
@@ -194,13 +201,16 @@
     <Switch {design} force={editing ? editScene : undefined} onview={(d) => (sceneView = d)} />
   {/await}
 {/if}
+{#if ready && (bedside || launcher || night)}
+  {#await import('./night/Bedside.svelte') then { default: Bedside }}<Bedside design={shown} {editing} bind:open={night} />{/await}
+{/if}
 {#if editing}
   {#await import('../editor/Editor.svelte') then { default: Editor }}
     <Editor {design} set={setDesign} close={() => (editing = false)} start={editStart} onscene={(i) => (editScene = i)} />
   {/await}
 {:else if launcher && ready && !design.display.kiosk}
   {#await import('./Launcher.svelte') then { default: Launcher }}
-    <Launcher onopen={() => edit()} first={firstVisit} />
+    <Launcher onopen={() => edit()} onnight={() => (night = true)} first={firstVisit} />
   {/await}
 {/if}
 

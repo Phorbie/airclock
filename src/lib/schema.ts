@@ -228,11 +228,11 @@ const CORE = {
 } as const satisfies Record<string, { label: string; props: PropMap }>;
 
 /**
- * Widgets most designs never use (countdown, timer, text, calendar, timeline)
+ * Widgets most designs never use (countdown, timer, text, calendar, timeline, sky)
  * are declared in schema-more.ts, which joins this registry when the first
  * design that needs it loads (see withWidgets). The clock page stays small.
  */
-export const MORE_TYPES = ['countdown', 'timer', 'text', 'calendar', 'timeline'] as const;
+export const MORE_TYPES = ['countdown', 'timer', 'text', 'calendar', 'timeline', 'sky'] as const;
 export const WIDGETS = CORE as typeof CORE & typeof import('./schema-more').MORE;
 
 /**
@@ -242,7 +242,7 @@ export const WIDGETS = CORE as typeof CORE & typeof import('./schema-more').MORE
 export async function withWidgets(src: unknown): Promise<void> {
   const json = JSON.stringify(src) ?? '';
   await Promise.all([
-    MORE_TYPES.some((t) => !(t in WIDGETS) && json.includes(`"${t}"`)) && import('./schema-more'),
+    MORE_TYPES.some((t) => !(t in WIDGETS) && json.includes(`"type":"${t}"`)) && import('./schema-more'),
     !EXTRA.validate && json.includes('"scenes"') && import('./scenes'),
   ]);
 }
@@ -272,15 +272,27 @@ export const THEME = {
   bg: { kind: 'color', default: null, label: 'Background' },
   accent: { kind: 'color', default: null, label: 'Accent' },
   background: {
-    kind: 'enum', options: ['solid', 'gradient', 'aurora', 'sky', 'image'], default: 'solid', label: 'Background',
+    kind: 'enum',
+    options: ['solid', 'gradient', 'aurora', 'sky', 'image', 'flow', 'lava', 'waves', 'contours', 'starfield', 'bokeh'],
+    default: 'solid',
+    label: 'Background',
   },
   bg2: {
     kind: 'color', default: null, label: 'Second color',
     when: (p) => p.background === 'gradient' || p.background === 'aurora',
   },
-  image: { kind: 'text', max: 400, default: '', label: 'Image URL', when: (p) => p.background === 'image' },
+  image: { kind: 'text', max: 2000, lines: true, default: '', label: 'Picture links', when: (p) => p.background === 'image' },
+  photos: { kind: 'bool', default: false, label: 'Photos on this device', when: (p) => p.background === 'image' },
+  every: {
+    kind: 'enum', options: ['20s', '1m', '5m', '15m', '1h'], default: '1m', label: 'Change every',
+    when: (p) => p.background === 'image' && (p.photos === true || String(p.image).trim().includes('\n')),
+  },
+  drift: { kind: 'bool', default: true, label: 'Slow pan and zoom', when: (p) => p.background === 'image' },
   blur: { kind: 'number', min: 0, max: 40, step: 1, default: 0, label: 'Blur', when: (p) => p.background === 'image' },
   dim: { kind: 'number', min: 0, max: 0.9, step: 0.05, default: 0.35, label: 'Dim', when: (p) => p.background === 'image' },
+  weather: {
+    kind: 'enum', options: ['off', 'live', 'rain', 'snow', 'storm', 'fog', 'clouds', 'stars'], default: 'off', label: 'Weather',
+  },
 } as const satisfies PropMap;
 
 export const DISPLAY = {

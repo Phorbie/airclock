@@ -71,6 +71,19 @@ export const MORE = {
       ...LOOK,
     },
   },
+  sky: {
+    label: 'Sky tonight',
+    props: {
+      zone: { kind: 'zone', default: 'clock', label: 'Where' },
+      heading: { kind: 'bool', default: true, label: 'Title' },
+      golden: { kind: 'bool', default: true, label: 'Golden hour' },
+      moon: { kind: 'bool', default: true, label: 'Moon' },
+      planets: { kind: 'bool', default: true, label: 'Planets' },
+      meteors: { kind: 'bool', default: true, label: 'Meteor showers' },
+      eclipses: { kind: 'bool', default: true, label: 'Eclipses' },
+      ...LOOK,
+    },
+  },
 } as const satisfies Record<string, { label: string; props: PropMap }>;
 
 Object.assign(WIDGETS, MORE);
@@ -80,3 +93,4 @@ export type TimerProps = Values<typeof MORE.timer.props>;
 export type TextProps = Values<typeof MORE.text.props>;
 export type CalendarProps = Values<typeof MORE.calendar.props>;
 export type TimelineProps = Values<typeof MORE.timeline.props>;
+export type SkyProps = Values<typeof MORE.sky.props>;

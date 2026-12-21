@@ -116,6 +116,8 @@ export function applyQuick(base: Design, q: Quick): Design {
   themeOpt('fg', 'fg', true);
   themeOpt('bg', 'bg', true);
   themeOpt('ac', 'accent', true);
+  themeOpt('bk', 'background');
+  themeOpt('wx', 'weather');
 
   // Weather
   if ((v = get('w')) !== undefined) {

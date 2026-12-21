@@ -65,6 +65,12 @@ Phase 4 added the countdown, timer (with Pomodoro and stopwatch), text,
 calendar and timeline widgets; weather `feels`, `rain`, `uv`, `air`, `hourly`,
 `days`, `arc` and `moon`; scenes; and the display options `oled`, `shift`,
 `dim`, `off` (screen-off hours), `chime` and `switch`.
+Phase 5 added on-screen weather (`weather`, quick param `wx`), six generative
+backgrounds (`flow`, `lava`, `waves`, `contours`, `starfield`, `bokeh`;
+quick param `bk`), a photo frame (`image` with several links, `photos`,
+`every`, `drift`), the sky tonight widget, live values in text, Surprise me in
+the editor, and a bedside mode with alarms and sleep sounds. Alarms and sleep
+sounds belong to the device, not the design, so they are never in a link.
 
 ## Presets
 
@@ -74,7 +80,8 @@ weather), `serif` (Light serif), `colors` (Custom colors), `analog-world`.
 New ones: `desk`, `calendar`, `flip`, `led`, `matrix`, `words`, `sentence`,
 `binary`, `railway`, `chrono`, `roman`, `bauhaus`, `year`, `sky`, `aurora`,
 `sunset`, `neon`, `departures`, `poster`, `pixel`, `roll`, `pomodoro`,
-`newyear`, `month`, `quotes`, `planner`, `forecast`, `kitchen` and `daynight`.
+`newyear`, `month`, `quotes`, `planner`, `forecast`, `kitchen`, `daynight`,
+`rainy`, `stargazer`, `lava`, `nightstand`, `hello` and `snowday`.
 
 ## Features
 

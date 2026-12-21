@@ -8,6 +8,8 @@ https://airclock.net/?z=tokyo,nyc,london&ls=code     three cities with zone code
 https://airclock.net/?p=watch&t=light                a preset, on a light theme
 https://airclock.net/?p=bedside                      dim, warm, kiosk, low power
 https://airclock.net/?p=daynight                     bright by day, a dim red clock after sunset
+https://airclock.net/?p=rainy                        rain on the glass, a serif clock, the forecast
+https://airclock.net/?bk=lava&wx=snow                quick params work for ambience too
 https://airclock.net/#d=…                            any design at all
 ```
 
@@ -20,8 +22,8 @@ which is generated from the same schema the app runs on.
 v2 is a rewrite. Compared with v1:
 
 - **Designs, not settings.** A design is a list of widgets (clocks, dates,
-  weather, countdowns, timers, text, calendars, a day timeline, progress, the
-  logo) placed in nine slots, plus a theme. Any number of clocks, each with its
+  weather, countdowns, timers, text, calendars, a day timeline, the sky tonight,
+  progress, the logo) placed in nine slots, plus a theme. Any number of clocks, each with its
   own zone, face and options.
 - **The time fills the screen.** The center measures its widgets and picks the
   arrangement and size that give the biggest type at the chosen fill. Corners
@@ -84,15 +86,40 @@ v2 is a rewrite. Compared with v1:
     true-black OLED mode, dimming at night or on set hours, screen-off hours
     with tap to wake, and an optional chime on the hour or quarter hour.
   - Every new widget loads only when a design uses it.
-  - 39 presets, each checked at six screen sizes.
+
+- **Ambience and the nightstand.**
+  - Weather on the screen itself: rain, snow, a storm with lightning, fog,
+    drifting clouds, or a night sky with the moon in its phase. Live (from the
+    forecast, leaning with the wind) or a fixed mood, over any background.
+  - Six generative backgrounds drawn on the GPU at low resolution: flow, lava,
+    waves, contours, a star field and bokeh, in the design's own colors. They
+    hold still in low power and with reduced motion, and pause when hidden.
+  - A photo frame: picture links, or photos kept on this device (IndexedDB,
+    never uploaded), changing on a schedule with a crossfade and a slow pan and
+    zoom, and a soft shade behind the time. Screens in sync show the same photo.
+  - Sky tonight: golden hour, moonrise and moonset with the phase, the planets
+    up after dark and where to look, the next meteor shower and the next
+    eclipse, all worked out on the device.
+  - A bedside mode (the alarm-clock button, or `A`): alarms kept on this
+    device with weekday repeats, a sunrise that brightens the screen over the
+    last 30 minutes, a sound that rises gently, tap to snooze and hold to stop,
+    and skip-the-next. Sleep sounds (rain, waves, wind, fire, brown noise, or
+    whatever the weather is doing) with a fade-out timer, a swipe for
+    brightness, and a clock that says the time when tapped. The sheet says
+    plainly that a web page can only ring while it is open.
+  - Text with live values picked from a menu: `{greeting}`, `{weekday}`,
+    `{sunset}`, `{daylight}`, `{moon}`, `{daysleft}` and more.
+  - **Surprise me** in the editor: a palette, font, face and background that go
+    together, in one tap; undo brings yours back.
+  - 45 presets, each checked at six screen sizes.
 
 [docs/parity.md](docs/parity.md) maps every v1 option onto v2.
 
 ## Keyboard
 
 `E` edit · `F` fullscreen · `T` theme · `H` 12/24 hours · `S` seconds ·
-`D` date · `K` kiosk · `+` `−` size · `P` presets · `←` `→` previous or next
-scene
+`D` date · `K` kiosk · `+` `−` size · `P` presets · `A` bedside (alarms and
+sleep sounds) · `←` `→` previous or next scene
 
 In the editor: `Ctrl/⌘ Z` undo · `Ctrl/⌘ Shift Z` redo · `Ctrl/⌘ D` duplicate ·
 `Delete` remove · arrows move to the next slot · `+` `−` resize ·
@@ -110,7 +137,7 @@ npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, s
 
 | Script | What it does |
 | --- | --- |
-| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes |
+| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me |
 | `npm run size` | Fails when the JS the clock page loads exceeds 40 KB gzipped; lists the lazy chunks |
 | `npm run smoke` | Keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline |
 | `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save. `SHOTS=1` also writes `screens/editor/*.png` |
@@ -123,7 +150,7 @@ npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, s
 ```
 src/lib/schema.ts        every option, declared once: validation, defaults, minify
 src/lib/schema-more.ts   the widgets that load on demand: countdown, timer, text,
-                         calendar, timeline
+                         calendar, timeline, sky tonight
 src/lib/scenes.ts        scenes: validation, minify, and which one applies now (lazy)
 src/lib/codec.ts         reading links: #d= and whether quick params are present
 src/lib/quick.ts         quick params, both ways (lazy)
@@ -135,6 +162,14 @@ src/lib/sun.ts           solar elevation for the day/night marker and sun theme
 src/lib/sky.ts           sky colors by the sun's elevation
 src/lib/moon.ts          the moon's phase and its lit shape
 src/lib/days.ts          wall time in a zone, durations, month grids, timeline blocks
+src/lib/astro.ts         the moon's and planets' positions, rising and setting,
+                         golden hour, meteor showers and eclipses
+src/lib/ambience.ts      the weather on screen: a mood from a forecast or a choice
+src/lib/placeholders.ts  live values in text: {greeting}, {sunset} and the rest
+src/lib/photos.ts        photos kept on this device (IndexedDB)
+src/lib/alarms.ts        alarms, snooze and sunrise, as pure functions of the time
+src/lib/noise.ts         sleep sounds and alarm sounds, synthesized with Web Audio
+src/lib/slowly.ts        steps slow CSS animations at a few frames a second
 src/lib/timer.ts         timer, Pomodoro and stopwatch state, kept across reloads
 src/lib/chime.ts         the bell, synthesized with Web Audio
 src/lib/quotes.ts        the bundled quotes
@@ -150,7 +185,10 @@ src/components/          App, Stage (nine slots), Fit (auto-sizing), widgets,
                          Backdrop, Thumb (a live preview at any size), Gallery,
                          Launcher, SceneSwitch, Care (dimming, sleep, shift,
                          chime); every face but plain digits loads on demand
-src/editor/              the editor (lazy): panel, overlay, controls, place search
+src/components/ambient/  weather, generative backgrounds (WebGL) and the photo frame
+src/components/night/    the bedside mode: alarms, sunrise, sleep sounds, its sheet
+src/editor/              the editor (lazy): panel, overlay, controls, place search,
+                         Surprise me
 src/pages/presets.astro  the gallery and reference page, generated at build time
 ```
 

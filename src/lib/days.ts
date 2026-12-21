@@ -5,6 +5,8 @@
  */
 import { solarElevation } from './sun';
 import { isoWeek, offsetMinutes, parts, type Parts } from './time';
+import { CITIES } from './cities';
+import type { Place, Zone } from './schema';
 
 const DAY = 86400000;
 
@@ -168,4 +170,12 @@ function refine(f: (min: number) => boolean, a: number, b: number): number {
     else a = mid;
   }
   return b;
+}
+
+/** Where a zone is on the map: its own coordinates, or a city in the same time zone. */
+export function placeOf(zone: Zone, tz: string | undefined): Required<Place> | undefined {
+  const z = zone as Place;
+  if (typeof z === 'object' && z.lat !== undefined) return z as Required<Place>;
+  const zoneName = tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return CITIES.find((c) => c.tz === zoneName && c.lat !== undefined) as Required<Place> | undefined;
 }

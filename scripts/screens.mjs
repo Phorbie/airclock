@@ -28,7 +28,7 @@ const PRESETS = [
   'minimal', 'bedside', 'world', 'analog', 'watch', 'linear', 'weather', 'serif', 'colors', 'analog-world', 'desk', 'calendar',
   'flip', 'led', 'matrix', 'words', 'sentence', 'binary', 'railway', 'chrono', 'roman', 'bauhaus', 'year', 'sky', 'aurora',
   'sunset', 'neon', 'departures', 'poster', 'pixel', 'roll', 'pomodoro', 'newyear', 'month', 'quotes', 'planner',
-  'forecast', 'kitchen', 'daynight',
+  'forecast', 'kitchen', 'daynight', 'rainy', 'stargazer', 'lava', 'nightstand', 'hello', 'snowday',
 ];
 const CASES = [
   ['default', ''],

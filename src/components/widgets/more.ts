@@ -7,6 +7,7 @@ const LOADERS: Record<string, () => Promise<{ default: Component<any> }>> = {
   text: () => import('./Text.svelte'),
   calendar: () => import('./Calendar.svelte'),
   timeline: () => import('./Timeline.svelte'),
+  sky: () => import('./Sky.svelte'),
 };
 
 const loaded = new Map<string, Promise<Component<any>>>();

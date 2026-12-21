@@ -53,10 +53,11 @@ const LONG: Record<string, string> = {
   face: 'fc', hours: 'h', format: 'h', seconds: 's', blink: 'b', theme: 't', font: 'f',
   accent: 'ac', weather: 'w', units: 'u', date: 'd', logo: 'lg', kiosk: 'k',
   lowpower: 'lp', layout: 'ly', arrange: 'ly', size: 'sz', fill: 'sz', scale: 'gs',
+  background: 'bk', mood: 'wx',
 };
 
 /** The order quick params are written in. */
-export const ORDER = ['p', 'z', 'l', 'ls', 'fc', 'h', 's', 'b', 't', 'f', 'fg', 'bg', 'ac', 'w', 'u', 'd', 'lg', 'k', 'lp', 'ly', 'sz', 'gs'];
+export const ORDER = ['p', 'z', 'l', 'ls', 'fc', 'h', 's', 'b', 't', 'f', 'fg', 'bg', 'ac', 'bk', 'wx', 'w', 'u', 'd', 'lg', 'k', 'lp', 'ly', 'sz', 'gs'];
 
 export type Quick = Map<string, string>;
 

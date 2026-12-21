@@ -1,12 +1,13 @@
 <!--
   Backgrounds other than a plain color: a gradient, a slow aurora, the sky as
-  the sun moves, or a picture with blur and dim. Loaded only when a design
-  asks for one.
+  the sun moves, a picture or a slideshow, or one of the shader scenes (the
+  last two loaded on their own). Loaded only when a design asks for one.
 -->
 <script lang="ts">
   import { ticker } from '../lib/ticker.svelte';
   import { skyNow } from '../lib/sky';
   import type { ThemeSettings } from '../lib/schema';
+  import { slowly } from '../lib/slowly';
 
   let {
     theme,
@@ -28,11 +29,16 @@
     onpaper?.(sky?.paper ?? null);
     return () => onpaper?.(null);
   });
-  // Pictures from the web or this site only.
-  const src = $derived(/^(https?:\/\/|\/)/i.test(theme.image) ? theme.image : '');
+  let el: HTMLDivElement;
+  // The aurora drifts at 8 frames a second.
+  $effect(() => {
+    if (theme.background === 'aurora' && !still) return slowly(el);
+  });
+  const GENERATIVE = ['flow', 'lava', 'waves', 'contours', 'starfield', 'bokeh'];
+  const generative = $derived(GENERATIVE.includes(theme.background) ? import('./ambient/Generative.svelte') : null);
 </script>
 
-<div class={['backdrop', theme.background, { still }]} aria-hidden="true" style:--second={second}>
+<div class={['backdrop', theme.background, { still }]} bind:this={el} aria-hidden="true" style:--second={second}>
   {#if theme.background === 'gradient'}
     <div class="fill gradient"></div>
   {:else if theme.background === 'aurora'}
@@ -41,9 +47,12 @@
     <div class="blob c"></div>
   {:else if theme.background === 'sky' && sky}
     <div class="fill" style:background="linear-gradient(to bottom, {sky.top}, {sky.horizon})"></div>
-  {:else if theme.background === 'image' && src}
-    <img {src} alt="" referrerpolicy="no-referrer" decoding="async" style:filter={theme.blur ? `blur(${theme.blur}px)` : null} class={{ blurred: theme.blur > 0 }} />
-    <div class="fill dim" style:opacity={theme.dim}></div>
+  {:else if theme.background === 'image'}
+    {#await import('./ambient/Frame.svelte') then { default: Frame }}<Frame {theme} {still} />{/await}
+  {:else if generative}
+    {#await generative then { default: Generative }}
+      <Generative kind={theme.background} {theme} {still} />
+    {/await}
   {/if}
 </div>
 
@@ -57,9 +66,6 @@
   }
   .fill { position: absolute; inset: 0; }
   .gradient { background: linear-gradient(160deg, var(--paper) 15%, var(--second)); }
-  .dim { background: var(--paper); }
-  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  img.blurred { scale: 1.08; }
   .blob {
     position: absolute;
     width: 75%;

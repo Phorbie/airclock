@@ -291,6 +291,38 @@ export const PRESETS: Preset[] = [
       },
     ],
   }),
+  preset('rainy', 'Rainy day', 'Rain on the glass, a serif clock and tomorrow’s forecast.', {
+    theme: { mode: 'dark', fg: '#d8dee9', bg: '#2e3440', accent: '#88c0d0', font: 'fraunces', weather: 'rain' },
+    widgets: [date, { type: 'clock', slot: 'c', props: { weight: 'light' } }, { type: 'weather', slot: 'br', props: { days: 3 } }],
+  }),
+  preset('stargazer', 'Stargazer', 'A drifting star field and what the sky holds tonight.', {
+    theme: { mode: 'dark', fg: '#e6e9ff', bg: '#0b1030', accent: '#7c8cff', font: 'sora', background: 'starfield' },
+    widgets: [{ type: 'clock', slot: 'c', props: { weight: 'thin' } }, { type: 'sky', slot: 'bl' }],
+  }),
+  preset('lava', 'Lava lamp', 'Slow warm blobs behind big flip cards.', {
+    theme: { mode: 'dark', fg: '#ffb000', bg: '#2a1512', accent: '#ff6b6b', font: 'bricolage', background: 'lava' },
+    widgets: [{ type: 'clock', slot: 'c', props: { face: 'flip' } }],
+  }),
+  preset('nightstand', 'Nightstand', 'Dim and warm, with the night sky outside. Set an alarm with the clock button.', {
+    theme: { mode: 'dark', fg: '#a39486', bg: '#000000', accent: '#5c5048', font: 'outfit', weather: 'stars' },
+    display: { fill: 0.7, dim: 'night', dimLevel: 0.4 },
+    widgets: [
+      { type: 'clock', slot: 'c', props: { weight: 'thin', meridiem: false, date: 'below' } },
+      { type: 'weather', slot: 'br', props: { condition: false } },
+    ],
+  }),
+  preset('hello', 'Hello', 'A greeting that follows the day, over soft color.', {
+    theme: { mode: 'light', fg: '#352f5b', bg: '#efeaff', accent: '#7559f0', font: 'fraunces', background: 'flow' },
+    widgets: [
+      { type: 'text', slot: 'tc', size: 1.8, props: { text: '{greeting}. It’s {weekday}.', measure: 30 } },
+      { type: 'clock', slot: 'c', props: { weight: 'light' } },
+      { type: 'text', slot: 'bc', size: 1.2, props: { text: 'Sunset at {sunset} · {daylight} of daylight', measure: 40 } },
+    ],
+  }),
+  preset('snowday', 'Snow day', 'Snow falling past a quiet analog dial.', {
+    theme: { mode: 'dark', fg: '#cbd5e1', bg: '#1e293b', accent: '#38bdf8', font: 'manrope', weather: 'snow', background: 'gradient' },
+    widgets: [date, { type: 'clock', slot: 'c', props: { face: 'analog', dial: 'minimal' } }],
+  }),
 ];
 
 export function presetById(id: string): Preset | undefined {

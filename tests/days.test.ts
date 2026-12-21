@@ -143,7 +143,7 @@ describe('widgets that load on demand', () => {
     const src = { v: 2, widgets: [{ type: 'countdown', slot: 'c', props: { to: '2027-03-14T09:30', label: 'Launch' } }] };
     await withWidgets(src);
     expect(MORE_TYPES.every((t) => t in WIDGETS)).toBe(true);
-    expect(WIDGET_TYPES).toHaveLength(10);
+    expect(WIDGET_TYPES).toHaveLength(11);
     const d = validate(src);
     expect(d.widgets[0]).toMatchObject({ type: 'countdown', props: { to: '2027-03-14T09:30', label: 'Launch', units: 'auto' } });
   });

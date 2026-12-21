@@ -19,6 +19,8 @@
   import Toggle from './controls/Toggle.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Thumb from '../components/Thumb.svelte';
+  import PhotoShelf from './controls/PhotoShelf.svelte';
+  import { surprise } from './surprise';
 
   let {
     design,
@@ -76,6 +78,7 @@
     text: validate({ widgets: [{ type: 'text', slot: 'c', props: { source: 'quotes' } }] }),
     calendar: validate({ widgets: [{ type: 'calendar', slot: 'c' }] }),
     timeline: validate({ widgets: [{ type: 'timeline', slot: 'c', props: { blocks: '9-12 Focus, 13-17 Meetings' } }] }),
+    sky: validate({ widgets: [{ type: 'sky', slot: 'c' }] }),
   };
   // The sample thumbnails wear the design's own colors.
   const sample = (t: WidgetType) => validate({ ...SAMPLES[t], theme: design.theme });
@@ -113,6 +116,8 @@
         return p.months === 1 ? 'This month' : `${p.months} months`;
       case 'timeline':
         return `${p.from}:00–${p.to}:00`;
+      case 'sky':
+        return p.zone === 'clock' ? 'Where the first clock is' : zoneName(p.zone as Zone);
       default:
         return '';
     }
@@ -120,15 +125,22 @@
   const SLOT_SHORT: Record<string, string> = { tl: 'Top left', tc: 'Top', tr: 'Top right', ml: 'Left', c: 'Center', mr: 'Right', bl: 'Bottom left', bc: 'Bottom', br: 'Bottom right' };
   const ICON: Record<WidgetType, IconName> = {
     clock: 'clock', date: 'date', weather: 'weather', progress: 'progress', logo: 'logo',
-    countdown: 'countdown', timer: 'timer', text: 'text', calendar: 'calendar', timeline: 'timeline',
+    countdown: 'countdown', timer: 'timer', text: 'text', calendar: 'calendar', timeline: 'timeline', sky: 'sky',
   };
 
-  const BACKDROP = ['bg2', 'image', 'blur', 'dim'] as const;
+  const BACKDROP = ['bg2', 'image', 'photos', 'every', 'drift', 'blur', 'dim'] as const;
   // Each background as a miniature of this design.
   const backgrounds = $derived(
     THEME.background.options.map((o) => {
       const d = $state.snapshot(design) as Design;
       return { value: o, label: optionLabel('background', o), design: validate({ ...d, theme: { ...d.theme, background: o } }) };
+    }),
+  );
+  // And each kind of weather over it, on a smaller screen so rain and snow show.
+  const weathers = $derived(
+    THEME.weather.options.map((o) => {
+      const d = $state.snapshot(design) as Design;
+      return { value: o, label: optionLabel('weather', o), design: validate({ ...d, theme: { ...d.theme, weather: o } }) };
     }),
   );
 
@@ -148,7 +160,16 @@
 </script>
 
 <section class="ui-section" bind:this={gallery}>
-  <h3 class="ui-title">Start from</h3>
+  <h3 class="ui-title">
+    Start from
+    <button
+      class="ui-btn ghost add-btn"
+      title="A new palette, font, face and background that go together. Undo brings yours back."
+      onclick={() => apply(surprise($state.snapshot(design) as Design))}
+    >
+      <Icon name="shuffle" size={16} />Surprise me
+    </button>
+  </h3>
   <div class="starts" role="list">
     {#each starts as s (s.id)}
       {const on = $derived(sameDesign(s.design, design))}
@@ -257,7 +278,7 @@
     options={backgrounds}
     w={640}
     h={400}
-    columns={5}
+    columns={4}
     onchange={(v) => apply(setTheme(design, 'background', v))}
   />
   {#if docFor('theme', 'background')}<p class="ui-hint">{docFor('theme', 'background')}</p>{/if}
@@ -270,11 +291,24 @@
         doc={docFor('theme', k)}
         value={design.theme[k]}
         swatches={SWATCHES.bg}
-        placeholder="https://…"
+        placeholder={k === 'image' ? 'https://… (one per line)' : 'https://…'}
         onchange={(v) => apply(setTheme(design, k, v), k)}
       />
+      {#if k === 'photos' && design.theme.photos}<PhotoShelf />{/if}
     {/if}
   {/each}
+  <ThumbPicker
+    label="Weather"
+    value={design.theme.weather}
+    options={weathers}
+    w={360}
+    h={225}
+    columns={4}
+    onchange={(v) => apply(setTheme(design, 'weather', v))}
+  />
+  {#if design.display.oled && design.theme.weather !== 'off'}
+    <p class="ui-hint">True black is on, so the weather is hidden.</p>
+  {:else if docFor('theme', 'weather')}<p class="ui-hint">{docFor('theme', 'weather')}</p>{/if}
 </section>
 
 <section class="ui-section">

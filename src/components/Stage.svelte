@@ -91,16 +91,19 @@
     if (sunny) return ticker.use();
   });
   const minute = $derived(Math.floor(ticker.now / 60000));
-  // True black for OLED screens: dark, on #000, with no backdrop.
+  // True black for OLED screens: dark, on #000, with no backdrop. The sky and the stars are dark too.
   const oled = $derived(design.display.oled);
   const mode = $derived.by(() => {
-    if (sky || oled) return 'dark';
+    if (sky || oled || theme.background === 'starfield') return 'dark';
     if (theme.mode !== 'sun') return theme.mode;
     if (!coords) return 'auto';
     return daylight(new Date(minute * 60000), coords.lat, coords.lon) === 'day' ? 'light' : 'dark';
   });
   let skyPaper = $state<string | null>(null);
   const backdrop = $derived(theme.background === 'solid' || oled ? null : import('./Backdrop.svelte'));
+  // Rain, snow, fog and stars over the background; true black keeps the screen black.
+  const weather = $derived(theme.weather === 'off' || oled ? null : import('./ambient/Weatherfx.svelte'));
+  const still = $derived(preview || design.display.lowPower || reducedMotion());
   const band = $derived(Math.max(topH, botH));
   const side = $derived(Math.max(leftW, rightW));
 </script>
@@ -126,8 +129,11 @@
   <div class="probe" bind:this={probe} aria-hidden="true"></div>
   {#if backdrop}
     {#await backdrop then { default: Backdrop }}
-      <Backdrop {theme} {coords} still={preview || design.display.lowPower || reducedMotion()} onpaper={(c) => (skyPaper = c)} />
+      <Backdrop {theme} {coords} {still} onpaper={(c) => (skyPaper = c)} />
     {/await}
+  {/if}
+  {#if weather}
+    {#await weather then { default: Weatherfx }}<Weatherfx {design} {still} />{/await}
   {/if}
   <div class="band top" bind:this={topEl} bind:clientHeight={topH} style:--k={topK}>
     <div class="slot tl" data-slot="tl">{@render slot('tl')}</div>

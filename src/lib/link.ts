@@ -48,6 +48,8 @@ function quickDiff(base: Design, target: Design): Map<string, string> | null {
   if (b.fg !== t.fg) out.set('fg', hex(t.fg));
   if (b.bg !== t.bg) out.set('bg', hex(t.bg));
   if (b.accent !== t.accent) out.set('ac', hex(t.accent));
+  if (b.background !== t.background) out.set('bk', t.background);
+  if (b.weather !== t.weather) out.set('wx', t.weather);
 
   const bc = clocksIn(base, 'c'), tc = clocksIn(target, 'c');
   const zones = (ws: Widget[]) => JSON.stringify(ws.map((w) => w.props.zone));

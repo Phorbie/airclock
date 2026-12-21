@@ -3,9 +3,8 @@
   import { onMount } from 'svelte';
   import { ticker } from '../../lib/ticker.svelte';
   import { fmt, parts, zoneTz } from '../../lib/time';
-  import { CITIES } from '../../lib/cities';
-  import { daylightSpans, parseBlocks } from '../../lib/days';
-  import type { Place, Zone } from '../../lib/schema';
+  import { daylightSpans, parseBlocks, placeOf } from '../../lib/days';
+  import type { Zone } from '../../lib/schema';
   import type { TimelineProps } from '../../lib/schema-more';
 
   let { p, firstZone, edge }: { p: TimelineProps; firstZone: Zone; edge: boolean } = $props();
@@ -21,13 +20,8 @@
   const pct = (min: number) => ((Math.min(to, Math.max(from, min)) - from) / (to - from)) * 100;
   const minute = $derived(t.h * 60 + t.mi);
 
-  // Daylight where the zone is: its own coordinates, or a city in the same zone.
-  const coords = $derived.by(() => {
-    const z = zone as Place;
-    if (typeof z === 'object' && z.lat !== undefined) return z as Required<Place>;
-    const zoneName = tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-    return CITIES.find((c) => c.tz === zoneName && c.lat !== undefined) as Required<Place> | undefined;
-  });
+  // Daylight where the zone is.
+  const coords = $derived(placeOf(zone, tz));
   const dayKey = $derived(`${t.y}-${t.mo}-${t.d}`);
   const light = $derived.by(() => {
     void dayKey; // once a day is enough

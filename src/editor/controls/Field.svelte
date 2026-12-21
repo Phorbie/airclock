@@ -1,5 +1,6 @@
 <!-- One option, drawn from its declaration in the schema. -->
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { PropDef, Place } from '../../lib/schema';
   import { DATE_FORMATS } from '../../lib/schema';
   import { formatDate } from '../../lib/time';
@@ -23,6 +24,7 @@
     autofocus = false,
     placeholder = '',
     swatches = [],
+    tokens,
   }: {
     name: string;
     def: PropDef;
@@ -36,7 +38,26 @@
     autofocus?: boolean;
     placeholder?: string;
     swatches?: string[];
+    /** Live values the text may hold, offered in an Insert menu: [token, label]. */
+    tokens?: [string, string][];
   } = $props();
+
+  let area = $state<HTMLTextAreaElement>();
+
+  // Puts "{token}" where the cursor is (or over the selection), then puts the cursor after it.
+  function insert(token: string) {
+    if (!token || !area) return;
+    const v = String(value ?? '');
+    const from = area.selectionStart ?? v.length, to = area.selectionEnd ?? from;
+    const add = `{${token}}`;
+    if (v.length - (to - from) + add.length > (def.kind === 'text' ? def.max : Infinity)) return;
+    onchange(v.slice(0, from) + add + v.slice(to));
+    const el = area;
+    tick().then(() => {
+      el.focus();
+      el.setSelectionRange(from + add.length, from + add.length);
+    });
+  }
 
   const isDateFormat = $derived(def.kind === 'enum' && def.options === DATE_FORMATS);
   const id = 'f' + Math.random().toString(36).slice(2, 8);
@@ -95,8 +116,24 @@
   <ColorField label={def.label} value={(value as string | null) ?? null} {swatches} onchange={(v) => onchange(v)} />
 {:else if def.kind === 'text' && def.lines}
   <div class="field">
-    <label for={id}>{def.label}</label>
+    <div class="head">
+      <label for={id}>{def.label}</label>
+      {#if tokens}
+        <select
+          class="ui-input insert"
+          aria-label="Insert a live value"
+          onchange={(e) => {
+            insert(e.currentTarget.value);
+            e.currentTarget.value = '';
+          }}
+        >
+          <option value="">Insert…</option>
+          {#each tokens as [k, label] (k)}<option value={k}>{label}</option>{/each}
+        </select>
+      {/if}
+    </div>
     <textarea
+      bind:this={area}
       {id}
       class="ui-input"
       rows={Math.min(8, Math.max(3, String(value ?? '').split('\n').length))}
@@ -155,5 +192,7 @@
   select.ui-input { appearance: auto; padding-right: 6px; }
   textarea.ui-input { height: auto; min-height: 4.5em; padding: 8px 10px; resize: vertical; font: inherit; line-height: 1.4; }
   .row { display: flex; gap: 6px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .head select.insert { width: auto; flex: none; height: 28px; padding: 0 6px; font-size: 13px; color: var(--ui-accent); }
   .row .ui-input { flex: 1; min-width: 0; }
 </style>

@@ -10,6 +10,7 @@
   import Slider from './controls/Slider.svelte';
   import SlotPicker from './controls/SlotPicker.svelte';
   import Icon from './Icon.svelte';
+  import { TOKENS, fill } from '../lib/placeholders';
 
   let {
     design,
@@ -71,6 +72,13 @@
     if (z === 'clock') return zoneTz(design.widgets.find((x) => x.type === 'clock')?.props.zone as Zone);
     return zoneTz(z);
   });
+  // Live values for a text widget, each with what it reads right now.
+  const tokens = $derived.by(() => {
+    if (w.type !== 'text') return undefined;
+    const zone = (design.widgets.find((x) => x.type === 'clock')?.props.zone ?? 'local') as Zone;
+    const now = Date.now();
+    return TOKENS.map(([k, label]) => [k, `${label} · ${fill(`{${k}}`, now, zone, zoneTz(zone))}`] as [string, string]);
+  });
   const labelPlaceholder = $derived(w.type !== 'clock' || w.props.zone === 'local' ? 'Automatic' : zoneName(w.props.zone as Zone));
 </script>
 
@@ -131,6 +139,7 @@
           allowClock={w.type === 'date'}
           autofocus={focusZone && def.kind === 'zone'}
           placeholder={k === 'label' ? labelPlaceholder : ''}
+          tokens={k === 'text' ? tokens : undefined}
           swatches={SWATCHES.fg}
           onchange={(v) => apply(setProp(design, w.id, k, v), def.kind === 'text' || def.kind === 'number' ? `${w.id}:${k}` : undefined)}
         />

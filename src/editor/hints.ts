@@ -15,6 +15,7 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
   mode: { auto: 'Auto', dark: 'Dark', light: 'Light', sun: 'Sun', timer: 'Timer', pomodoro: 'Pomodoro', stopwatch: 'Stopwatch' },
   after: { up: 'Count up', message: 'Message' },
   source: { mine: 'My text', quotes: 'Quotes' },
+  every: { '20s': '20 s', '1m': '1 min', '5m': '5 min', '15m': '15 min', '1h': 'Hourly' },
   rotate: { off: 'Off', '10s': '10 s', '30s': '30 s', '1m': '1 min', '5m': '5 min', '1h': 'Hourly', day: 'Daily' },
   dim: { off: 'Off', night: 'At night', hours: 'Set hours' },
   chime: { off: 'Off', hourly: 'Hourly', quarters: 'Quarters' },
@@ -26,7 +27,11 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
     word: 'Words', binary: 'Binary', analog: 'Analog', linear: 'Linear',
   },
   dial: { classic: 'Classic', minimal: 'Minimal', railway: 'Railway', chrono: 'Chronograph', roman: 'Roman', bauhaus: 'Bauhaus' },
-  background: { solid: 'Solid', gradient: 'Gradient', aurora: 'Aurora', sky: 'Sky', image: 'Picture' },
+  background: {
+    solid: 'Solid', gradient: 'Gradient', aurora: 'Aurora', sky: 'Sky', image: 'Picture',
+    flow: 'Flow', lava: 'Lava', waves: 'Waves', contours: 'Contours', starfield: 'Stars', bokeh: 'Bokeh',
+  },
+  weather: { off: 'None', live: 'Live', rain: 'Rain', snow: 'Snow', storm: 'Storm', fog: 'Fog', clouds: 'Clouds', stars: 'Night' },
 };
 
 /** How sliders show their values, by prop name. */
@@ -70,6 +75,7 @@ export const MORE: Partial<Record<WidgetType, string[]>> = {
   text: ['quote', 'measure'],
   calendar: ['zone', 'weekStart', 'heading', 'weeks', 'outside'],
   timeline: ['zone', 'daylight', 'hours'],
+  sky: ['heading'],
 };
 
 /** Shown on the widget's card in the add palette. */
@@ -84,6 +90,7 @@ export const WIDGET_BLURBS: Record<WidgetType, string> = {
   text: 'Your own words, or a quote that changes',
   calendar: 'This month at a glance, today marked',
   timeline: 'The day as a line: now, daylight and your blocks',
+  sky: 'Golden hour, the moon, planets, meteors and eclipses',
 };
 
 export const SWATCHES = {

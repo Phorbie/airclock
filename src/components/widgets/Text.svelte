@@ -4,15 +4,20 @@
   import { ticker } from '../../lib/ticker.svelte';
   import { reducedMotion } from '../../lib/motion';
   import { QUOTES, splitQuote } from '../../lib/quotes';
+  import { zoneTz } from '../../lib/time';
+  import { fill, hasTokens } from '../../lib/placeholders';
+  import type { Zone } from '../../lib/schema';
   import type { TextProps } from '../../lib/schema-more';
 
-  let { p, edge }: { p: TextProps; edge: boolean } = $props();
+  let { p, edge, firstZone }: { p: TextProps; edge: boolean; firstZone: Zone } = $props();
 
   onMount(() => ticker.use());
 
-  const lines = $derived(
-    p.source === 'quotes' ? QUOTES : p.text.split('\n').map((l) => l.trim()).filter(Boolean),
-  );
+  const own = $derived(p.text.split('\n').map((l) => l.trim()).filter(Boolean));
+  // Live values such as {time} or {sunset}, worked out again each minute.
+  const minute = $derived(Math.floor(ticker.now / 60_000) * 60_000);
+  const filled = $derived(hasTokens(p.text) ? own.map((l) => fill(l, minute, firstZone, zoneTz(firstZone))) : own);
+  const lines = $derived(p.source === 'quotes' ? QUOTES : filled);
   const PERIOD: Record<string, number> = { off: 0, '10s': 10, '30s': 30, '1m': 60, '5m': 300, '1h': 3600, day: 86400 };
   // Chosen by the clock, so every screen with this design shows the same line and a reload keeps it.
   // A day starts at local midnight; quotes with no rotation change once a day.

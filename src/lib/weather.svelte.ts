@@ -21,6 +21,9 @@ export interface Reading {
   feels?: number;
   /** The place's offset from UTC, seconds. */
   offset?: number;
+  /** Wind at 10 m, km/h, and the direction it blows from, degrees. */
+  wind?: number;
+  windFrom?: number;
   /** The next 24 hours, as Open-Meteo sends them. */
   hourly?: { time: string[]; temperature_2m: number[]; precipitation_probability: number[]; uv_index: number[] };
   /** Today and the next 7 days. */
@@ -165,7 +168,7 @@ export class Feed {
     // One richer request for every widget, whatever each shows.
     const url =
       `${API}?latitude=${p.lat}&longitude=${p.lon}&timezone=auto&forecast_days=8&forecast_hours=24` +
-      `&current=temperature_2m,apparent_temperature,weather_code,is_day` +
+      `&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_direction_10m` +
       `&hourly=temperature_2m,precipitation_probability,uv_index` +
       `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset` +
       (this.#units === 'f' ? '&temperature_unit=fahrenheit' : '');
@@ -185,6 +188,8 @@ export class Feed {
         fetched: Date.now(),
         feels: Math.round(c.apparent_temperature ?? c.temperature_2m),
         offset: j.utc_offset_seconds,
+        wind: c.wind_speed_10m,
+        windFrom: c.wind_direction_10m,
         hourly: j.hourly,
         daily: j.daily,
       };
