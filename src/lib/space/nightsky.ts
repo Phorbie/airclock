@@ -118,8 +118,10 @@ export function drawNightSky(ctx: CanvasRenderingContext2D, w: number, h: number
 
   // Constellation figures, faint, under the stars.
   if (o.lines) {
-    ctx.strokeStyle = `rgba(120,150,230,${0.22 * dark})`;
-    ctx.lineWidth = Math.max(1, o.dpr * 0.8);
+    // Lines thinner than a pixel (a small preview) are drawn a pixel wide and fainter.
+    const lw = o.dpr * 0.8;
+    ctx.strokeStyle = `rgba(120,150,230,${0.22 * dark * Math.min(1, lw)})`;
+    ctx.lineWidth = Math.max(1, lw);
     ctx.beginPath();
     for (const run of c.figures)
       for (let k = 1; k < run.length; k++) {

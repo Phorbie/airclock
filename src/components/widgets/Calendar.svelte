@@ -1,11 +1,12 @@
 <!-- This month (or the next two as well), today marked, with week numbers if asked. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ticker } from '../../lib/ticker.svelte';
+  import { useTicker } from '../../lib/ticker.svelte';
   import { fmt, parts, zoneTz } from '../../lib/time';
   import { monthGrid, weekStartOf } from '../../lib/days';
   import type { Zone } from '../../lib/schema';
   import type { CalendarProps } from '../../lib/schema-more';
+  const ticker = useTicker();
 
   let { p, firstZone, edge }: { p: CalendarProps; firstZone: Zone; edge: boolean } = $props();
 

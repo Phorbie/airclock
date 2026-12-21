@@ -7,10 +7,14 @@
   can disagree by a rounding step; a size that flips back and forth from frame
   to frame settles on the smaller of the two, which always fits, and a long run
   of changes in quick succession stops.
+
+  Sizes are watched through the page's one shared ResizeObserver (lib/sizes), so
+  a screenful of previews all measure while the layout is fresh.
 -->
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
+  import type { Snippet } from 'svelte';
   import type { Widget } from '../lib/schema';
+  import { watchSizes } from '../lib/sizes';
 
   let {
     widgets,
@@ -106,18 +110,27 @@
   }
 
   $effect(() => {
-    // Re-run when the widgets, the arrangement or the fill change.
+    // Re-run when the widgets, the arrangement or the fill change. Observing
+    // anew reports every size once, before the next paint, which measures.
     void widgets.length;
     void fill;
     void arrange;
     void rows;
-    untrack(measure);
-    const ro = new ResizeObserver(() => measure());
-    ro.observe(box);
-    for (const c of box.querySelectorAll('.fit-cell')) ro.observe(c);
-    document.fonts?.ready.then(measure);
+    const els = [box, ...box.querySelectorAll('.fit-cell')];
+    let stop = watchSizes(els, measure);
+    let gone = false;
+    // Fonts arriving resize the cells, which the observer reports. In case one
+    // changes no size, watching anew once they are all in measures once more, in
+    // the observer's batch (a measure from here would force a layout of its own).
+    if (document.fonts?.status === 'loading')
+      document.fonts.ready.then(() => {
+        if (gone) return;
+        stop();
+        stop = watchSizes(els, measure);
+      });
     return () => {
-      ro.disconnect();
+      gone = true;
+      stop();
       clearTimeout(retry);
     };
   });

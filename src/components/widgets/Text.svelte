@@ -1,13 +1,14 @@
 <!-- Your own words, one line or several taking turns, or a quote that changes. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ticker } from '../../lib/ticker.svelte';
+  import { useTicker } from '../../lib/ticker.svelte';
   import { reducedMotion } from '../../lib/motion';
   import { QUOTES, splitQuote } from '../../lib/quotes';
   import { zoneTz } from '../../lib/time';
   import { fill, hasTokens } from '../../lib/placeholders';
   import type { Zone } from '../../lib/schema';
   import type { TextProps } from '../../lib/schema-more';
+  const ticker = useTicker();
 
   let { p, edge, firstZone }: { p: TextProps; edge: boolean; firstZone: Zone } = $props();
 

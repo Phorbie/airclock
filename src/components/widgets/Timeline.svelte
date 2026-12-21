@@ -1,11 +1,12 @@
 <!-- The day as a line: your blocks on it, daylight behind them, the past dimmed, and a marker for now. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ticker } from '../../lib/ticker.svelte';
+  import { useTicker } from '../../lib/ticker.svelte';
   import { fmt, parts, zoneTz } from '../../lib/time';
   import { daylightSpans, parseBlocks, placeOf } from '../../lib/days';
   import type { Zone } from '../../lib/schema';
   import type { TimelineProps } from '../../lib/schema-more';
+  const ticker = useTicker();
 
   let { p, firstZone, edge }: { p: TimelineProps; firstZone: Zone; edge: boolean } = $props();
 

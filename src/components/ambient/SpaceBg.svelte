@@ -7,9 +7,11 @@
   hidden or the screen sleeps.
 -->
 <script lang="ts">
-  import { ticker } from '../../lib/ticker.svelte';
+  import { getContext } from 'svelte';
+  import { useTicker } from '../../lib/ticker.svelte';
   import type { ThemeSettings } from '../../lib/schema';
   import type { Glint } from '../../lib/space/nightsky';
+  const ticker = useTicker();
 
   let { kind, theme, coords, still }: { kind: string; theme: ThemeSettings; coords?: { lat: number; lon: number }; still: boolean } = $props();
 
@@ -18,6 +20,7 @@
   let top: HTMLCanvasElement;
   let probe: HTMLSpanElement;
   let size = $state({ w: 0, h: 0, dpr: 1 });
+  const shown = getContext<(() => number) | undefined>('ac:scale') ?? (() => 1);
   const minute = $derived(Math.floor(ticker.now / 60_000));
   const lib = import('../../lib/space/backgrounds');
 
@@ -25,7 +28,8 @@
   $effect(() => {
     const ro = new ResizeObserver(() => {
       // Soft pictures: one and a half device pixels per CSS pixel is enough, and keeps a 4K canvas small.
-      const dpr = Math.min(1.5, devicePixelRatio || 1);
+      // A preview, shown far smaller than it is laid out, gets no more pixels than it shows.
+      const dpr = Math.min(1.5, devicePixelRatio || 1) * shown();
       const w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr);
       if (w !== size.w || h !== size.h) size = { w, h, dpr };
     });
@@ -44,7 +48,9 @@
     let gone = false;
     lib.then((m) => {
       if (gone) return;
-      for (const c of [base, top]) (c.width = w), (c.height = h);
+      // The twinkle layer is only drawn on while moving.
+      (base.width = w), (base.height = h);
+      (top.width = still ? 1 : w), (top.height = still ? 1 : h);
       const ctx = base.getContext('2d');
       if (!ctx) return;
       const font = getComputedStyle(el).fontFamily;

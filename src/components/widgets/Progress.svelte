@@ -1,10 +1,11 @@
 <!-- Day, week, month and year progress as concentric rings or labelled bars. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ticker } from '../../lib/ticker.svelte';
+  import { useTicker } from '../../lib/ticker.svelte';
   import { parts, zoneTz } from '../../lib/time';
   import { spanFraction, type Span } from '../../lib/progress';
   import type { ProgressProps, Zone } from '../../lib/schema';
+  const ticker = useTicker();
 
   let { p, firstZone, edge }: { p: ProgressProps; firstZone: Zone; edge: boolean } = $props();
 

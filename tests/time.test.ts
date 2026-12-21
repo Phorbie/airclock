@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
-  angles, clockLabel, dayDiff, dayOfYear, digital, formatDate, hoursFromLocal, isoWeek, offsetLabel,
+  angles, clockLabel, dayDiff, dayOfYear, digital, formatDate, hoursFromLocal, isoWeek, localZone, offsetLabel,
   offsetMinutes, parts, uses12h, zoneCode,
 } from '../src/lib/time';
 
@@ -106,5 +106,26 @@ describe('dates', () => {
     expect(isoWeek(2026, 1, 1)).toBe(1);
     expect(dayOfYear(2026, 12, 31)).toBe(365);
     expect(dayOfYear(2028, 12, 31)).toBe(366);
+  });
+});
+
+describe('the local zone', () => {
+  it('is looked up at most once a minute', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
+      const zone = localZone();
+      expect(zone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+      const spy = vi.spyOn(Intl, 'DateTimeFormat');
+      vi.setSystemTime(new Date('2026-12-21T12:00:30Z'));
+      expect(localZone()).toBe(zone);
+      expect(spy).not.toHaveBeenCalled();
+      vi.setSystemTime(new Date('2026-12-21T12:01:30Z'));
+      expect(localZone()).toBe(zone);
+      expect(spy).toHaveBeenCalledTimes(1);
+      spy.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

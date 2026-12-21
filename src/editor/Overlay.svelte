@@ -2,11 +2,14 @@
   Lies over the live clock while editing. Outlines every widget, selects on
   press, drags a widget to any of the nine slots, and resizes it with the
   corner handle, the wheel, or two fingers. Reads the widgets' boxes from the
-  page each frame, so it follows the clock as it re-fits.
+  page each frame while anything moves (a drag, a change, the clock re-fitting
+  or the panel sliding) and a few times a second otherwise: reading them forces
+  a layout, which a slow TV cannot spare every frame.
 -->
 <script lang="ts">
   import { WIDGETS, type Design, type Slot } from '../lib/schema';
   import { zoneName } from '../lib/time';
+  import { watchSizes } from '../lib/sizes';
 
   interface R {
     x: number;
@@ -46,10 +49,28 @@
   const PAD = 6; // outline distance from the widget, px
   const SLOP = 8; // extra hit area, px
 
+  // Until when to read the boxes every frame.
+  let busyUntil = 0;
+  const busy = () => (busyUntil = performance.now() + 1000);
+  $effect(() => {
+    // A new design, or a widget or the screen changing size (the clock re-fitting,
+    // the panel sliding). Watching anew reports every size once, which counts too.
+    void design;
+    if (!el) return;
+    const stop = watchSizes([el, ...document.querySelectorAll('.screen [data-wid]')], busy);
+    addEventListener('resize', busy);
+    return () => {
+      stop();
+      removeEventListener('resize', busy);
+    };
+  });
+
   $effect(() => {
     let raf = 0;
-    const frame = () => {
-      if (el) {
+    let readAt = 0;
+    const frame = (now: number) => {
+      if (el && (drag || now < busyUntil || now - readAt > 250)) {
+        readAt = now;
         const o = el.getBoundingClientRect();
         const next: Record<string, R> = {};
         let changed = false;

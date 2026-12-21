@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { ticker } from '../../lib/ticker.svelte';
+  import { useTicker } from '../../lib/ticker.svelte';
   import type { FaceProps } from './faces';
   import { reducedMotion } from '../../lib/motion';
+  const ticker = useTicker();
 
   let { t, p, seconds }: FaceProps = $props();
   // Sweep and railway glide on animation frames; railway waits at the end of each minute.

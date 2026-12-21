@@ -1,7 +1,7 @@
 <!-- What the sky holds tonight where the zone is, all worked out on the device: golden hour, the moon, planets, the next meteor shower and eclipse. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ticker } from '../../lib/ticker.svelte';
+  import { useTicker } from '../../lib/ticker.svelte';
   import { fmt, parts, zoneTz } from '../../lib/time';
   import { placeOf } from '../../lib/days';
   import { solarElevation } from '../../lib/sun';
@@ -9,6 +9,7 @@
   import { goldenHour, moonLit, moonTimes, nextEclipse, nextShower, nightfall, planetsUp } from '../../lib/astro';
   import type { Zone } from '../../lib/schema';
   import type { SkyProps } from '../../lib/schema-more';
+  const ticker = useTicker();
 
   let { p, firstZone, edge }: { p: SkyProps; firstZone: Zone; edge: boolean } = $props();
 

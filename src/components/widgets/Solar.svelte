@@ -6,12 +6,13 @@
 -->
 <script lang="ts">
   import { getContext, onMount } from 'svelte';
-  import { ticker } from '../../lib/ticker.svelte';
+  import { useTicker } from '../../lib/ticker.svelte';
   import { reducedMotion } from '../../lib/motion';
   import { fmt } from '../../lib/time';
   import { drawOrrery } from '../../lib/space/orrery';
   import SpaceCanvas, { type Paint } from './SpaceCanvas.svelte';
   import type { SolarProps } from '../../lib/schema-more';
+  const ticker = useTicker();
 
   let { p, edge, lowPower }: { p: SolarProps; edge: boolean; lowPower: boolean } = $props();
   const preview = getContext<boolean>('ac:preview') ?? false;

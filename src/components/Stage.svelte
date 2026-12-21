@@ -8,20 +8,34 @@
   share a page.
 -->
 <script lang="ts">
-  import { setContext, untrack } from 'svelte';
+  import { setContext } from 'svelte';
   import type { Design, Slot, Widget as W, Zone } from '../lib/schema';
   import Fit from './Fit.svelte';
   import Widget from './Widget.svelte';
   import { fontAttrs } from '../lib/fonts';
-  import { ticker } from '../lib/ticker.svelte';
+  import { tickerFor } from '../lib/ticker.svelte';
   import { daylight } from '../lib/sun';
   import { homeCoords } from '../lib/home';
   import { reducedMotion } from '../lib/motion';
+  import { watchSizes } from '../lib/sizes';
 
-  let { design, preview = false }: { design: Design; preview?: boolean } = $props();
+  let {
+    design,
+    preview = false,
+    scale = 1,
+  }: {
+    design: Design;
+    preview?: boolean;
+    /** How much a preview is shrunk on screen: its backgrounds draw no finer than that. */
+    scale?: number;
+  } = $props();
   // Previews never ask for location or fetch weather, and their logo is not a link.
   // svelte-ignore state_referenced_locally
   setContext('ac:preview', preview);
+  setContext('ac:scale', () => Math.min(1, scale || 1));
+  // svelte-ignore state_referenced_locally
+  const ticker = tickerFor(preview);
+  setContext('ac:ticker', ticker);
 
   const by = (slot: Slot) => design.widgets.filter((w) => w.slot === slot);
   const clocks = $derived(design.widgets.filter((w) => w.type === 'clock'));
@@ -60,24 +74,33 @@
       topK = bandScale(topEl, topK);
       botK = bandScale(botEl, botK);
     };
-    const ro = new ResizeObserver(measure);
+    const watched: Element[] = [];
     for (const band of [topEl, botEl]) {
-      ro.observe(band);
-      for (const slot of band.children) for (const w of slot.children) ro.observe(w);
+      watched.push(band);
+      for (const slot of band.children) watched.push(...slot.children);
     }
-    untrack(measure);
-    return () => ro.disconnect();
+    return watchSizes(watched, measure);
   });
   let leftW = $state(0);
   let rightW = $state(0);
+  let leftEl: HTMLDivElement;
+  let rightEl: HTMLDivElement;
+  // Read in the shared observer's batch: bind:clientWidth reads once on mount too,
+  // which forces a layout for every preview that is built.
+  $effect(() =>
+    watchSizes([topEl, botEl, leftEl, rightEl], () => {
+      topH = topEl.clientHeight;
+      botH = botEl.clientHeight;
+      leftW = leftEl.clientWidth;
+      rightW = rightEl.clientWidth;
+    }),
+  );
   let gap = $state(0);
   let probe: HTMLDivElement;
 
   $effect(() => {
     void design.display.scale;
-    const ro = new ResizeObserver(() => (gap = probe.offsetWidth));
-    ro.observe(probe);
-    return () => ro.disconnect();
+    return watchSizes([probe], () => (gap = probe.offsetWidth));
   });
 
   const font = $derived(fontAttrs(design.theme.font));
@@ -137,13 +160,13 @@
   {#if weather}
     {#await weather then { default: Weatherfx }}<Weatherfx {design} {still} />{/await}
   {/if}
-  <div class="band top" bind:this={topEl} bind:clientHeight={topH} style:--k={topK}>
+  <div class="band top" bind:this={topEl} style:--k={topK}>
     <div class="slot tl" data-slot="tl">{@render slot('tl')}</div>
     <div class="slot tc" data-slot="tc">{@render slot('tc')}</div>
     <div class="slot tr" data-slot="tr">{@render slot('tr')}</div>
   </div>
   <div class="mid">
-    <div class="slot ml" data-slot="ml" bind:clientWidth={leftW}>{@render slot('ml')}</div>
+    <div class="slot ml" data-slot="ml" bind:this={leftEl}>{@render slot('ml')}</div>
     <div class="center" data-slot="c">
       <Fit widgets={by('c')} fill={design.display.fill} arrange={design.display.arrange}>
         {#snippet item(w: W)}
@@ -151,9 +174,9 @@
         {/snippet}
       </Fit>
     </div>
-    <div class="slot mr" data-slot="mr" bind:clientWidth={rightW}>{@render slot('mr')}</div>
+    <div class="slot mr" data-slot="mr" bind:this={rightEl}>{@render slot('mr')}</div>
   </div>
-  <div class="band bottom" bind:this={botEl} bind:clientHeight={botH} style:--k={botK}>
+  <div class="band bottom" bind:this={botEl} style:--k={botK}>
     <div class="slot bl" data-slot="bl">{@render slot('bl')}</div>
     <div class="slot bc" data-slot="bc">{@render slot('bc')}</div>
     <div class="slot br" data-slot="br">{@render slot('br')}</div>

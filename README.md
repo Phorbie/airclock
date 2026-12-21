@@ -50,6 +50,8 @@ v2 is a rewrite. Compared with v1:
   - Color palettes, swatches and a contrast check with a one-tap fix.
   - Live thumbnails of every preset and widget, a preview on six device
     sizes, a share sheet with a QR code, and designs saved in this browser.
+    Thumbnails are built one after another as they scroll into view and keep
+    to the minute, so a slow TV or tablet stays responsive with dozens open.
   - The editor loads only when opened: the clock page stays under 44 KB of JS.
 
 - **A look for every screen.** Twelve faces (the four space faces below, and digits, split-flap cards, 7-segment
@@ -140,7 +142,7 @@ v2 is a rewrite. Compared with v1:
     `replaceAll`, `ResizeObserver`, `IntersectionObserver`, pointer events from
     touches, `<dialog>`, and a few more;
   - `color-mix()` worked out per element, for stylesheets and inline styles,
-    and again when the theme changes;
+    and again for the parts of the page that change;
   - a check for variable fonts laid out at a fraction of their width (Chromium
     69 on Linux, the base of some TVs), which hands those to the screen's fonts.
 
@@ -218,7 +220,8 @@ src/lib/quotes.ts        the bundled quotes
 src/lib/glyphs.ts        7-segment, dot-matrix, word-clock and binary shapes
 src/lib/fonts.json       the 25 self-hosted fonts (npm run fonts writes fonts.css)
 src/lib/docs.ts          one line of help per option, for the editor and /presets
-src/lib/ticker.svelte.ts the shared clock
+src/lib/ticker.svelte.ts the shared clock, and a once-a-minute one for previews
+src/lib/sizes.ts         one ResizeObserver for everything that measures itself
 src/lib/weather.svelte.ts Open-Meteo feeds, shared per place, cached offline
 src/lib/kiosk.ts         wake lock, cursor hiding, fullscreen gestures
 src/lib/edit.ts          editor operations, undo history, contrast

@@ -1,3 +1,5 @@
+import { getContext } from 'svelte';
+
 /**
  * One clock for the whole page. It wakes on the second (or the minute in low
  * power), runs animation frames only while a sweeping hand needs them, and
@@ -77,3 +79,21 @@ class Ticker {
 }
 
 export const ticker = new Ticker();
+
+/**
+ * The clock for previews: the minute only. A screenful of previews each redrawn
+ * every second kept a slow TV busy; a preview shows the right minute, and its
+ * seconds wait for the next one.
+ */
+const quiet = new Ticker();
+quiet.lowPower = true;
+
+/** The ticker a stage gives its widgets: the page's, or the quiet one in a preview. */
+export function tickerFor(preview: boolean): Ticker {
+  return preview ? quiet : ticker;
+}
+
+/** The ticker for this component: its stage's, else the page's. */
+export function useTicker(): Ticker {
+  return getContext<Ticker | undefined>('ac:ticker') ?? ticker;
+}

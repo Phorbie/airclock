@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ticker } from '../../lib/ticker.svelte';
+  import { useTicker } from '../../lib/ticker.svelte';
   import { bigDate, dayOfYear, formatDate, isoWeek, parts, zoneTz } from '../../lib/time';
   import type { DateProps, Zone } from '../../lib/schema';
+  const ticker = useTicker();
 
   let { p, firstZone, edge }: { p: DateProps; firstZone: Zone; edge: boolean } = $props();
 

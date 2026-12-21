@@ -5,10 +5,11 @@
   kinds loaded on their own). Loaded only when a design asks for one.
 -->
 <script lang="ts">
-  import { ticker } from '../lib/ticker.svelte';
+  import { useTicker } from '../lib/ticker.svelte';
   import { skyNow } from '../lib/sky';
   import type { ThemeSettings } from '../lib/schema';
   import { slowly } from '../lib/slowly';
+  const ticker = useTicker();
 
   let {
     theme,

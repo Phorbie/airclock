@@ -66,9 +66,19 @@ export function parts(date: Date, tz?: string): Parts {
   return out;
 }
 
-/** The browser's own zone. */
+/**
+ * The browser's own zone, looked up again at most once a minute: every clock
+ * asks every second, and a new Intl.DateTimeFormat is slow on old TVs and iPads.
+ */
+let zone = '';
+let zoneAt = -Infinity;
 export function localZone(): string {
-  return new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const now = Date.now();
+  if (Math.abs(now - zoneAt) > 60_000) {
+    zone = new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    zoneAt = now;
+  }
+  return zone;
 }
 
 /** Minutes east of UTC for `tz` at `date`. */

@@ -6,9 +6,10 @@
   lit from the sun's side; the hour planet wears a ring.
 -->
 <script lang="ts">
-  import { ticker } from '../../lib/ticker.svelte';
+  import { useTicker } from '../../lib/ticker.svelte';
   import { reducedMotion } from '../../lib/motion';
   import type { FaceProps } from './faces';
+  const ticker = useTicker();
 
   let { t, p, seconds }: FaceProps = $props();
 

@@ -37,13 +37,14 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ticker } from '../../lib/ticker.svelte';
+  import { useTicker } from '../../lib/ticker.svelte';
   import { fmt } from '../../lib/time';
   import { describeCode } from '../../lib/wmo';
   import { moonPath, moonPhase } from '../../lib/moon';
   import type { WeatherProps } from '../../lib/schema';
   import type { Reading } from '../../lib/weather.svelte';
   import WeatherIcon from './WeatherIcon.svelte';
+  const ticker = useTicker();
 
   let { p, r, preview, place, units }: { p: WeatherProps; r: Reading; preview: boolean; place: Place | null; units: string } =
     $props();

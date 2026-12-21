@@ -19,6 +19,7 @@
   let { design, still }: { design: Design; still: boolean } = $props();
 
   const preview = getContext<boolean>('ac:preview');
+  const shown = getContext<(() => number) | undefined>('ac:scale') ?? (() => 1);
   const setting = $derived(design.theme.weather);
   const weather = $derived(design.widgets.find((w) => w.type === 'weather'));
   const feed = $derived(
@@ -57,8 +58,9 @@
     let rain: Drop[][] = [];
     let snow: Drop[][] = [];
     let stars: Drop[][] = [];
-    // Rain and snow are soft enough to draw at half size; stars stay sharp.
-    const k = m.rain || m.snow ? 0.5 : 1;
+    // Rain and snow are soft enough to draw at half size; stars stay sharp. A
+    // preview, shown far smaller than it is laid out, gets no more pixels than it shows.
+    const k = Math.min(m.rain || m.snow ? 0.5 : 1, shown() * (devicePixelRatio || 1));
 
     const readInk = () => {
       const c = getComputedStyle(el).color.match(/[\d.]+/g);

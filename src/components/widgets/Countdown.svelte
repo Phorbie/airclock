@@ -1,11 +1,12 @@
 <!-- Days, hours and minutes to a moment in a zone, or since it. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ticker } from '../../lib/ticker.svelte';
+  import { useTicker } from '../../lib/ticker.svelte';
   import { formatDate, parts, zoneTz } from '../../lib/time';
   import { dayGap, durationParts, newYear, zonedTime } from '../../lib/days';
   import type { Zone } from '../../lib/schema';
   import type { CountdownProps } from '../../lib/schema-more';
+  const ticker = useTicker();
 
   let { p, firstZone, edge, lowPower }: { p: CountdownProps; firstZone: Zone; edge: boolean; lowPower: boolean } = $props();
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ticker } from '../../lib/ticker.svelte';
+  import { useTicker } from '../../lib/ticker.svelte';
   import {
     clockLabel,
     dayDiff,
@@ -17,6 +17,7 @@
   import { CITIES } from '../../lib/cities';
   import type { ClockProps, Place } from '../../lib/schema';
   import { faceKey, faceNow, loadFace } from './faces';
+  const ticker = useTicker();
 
   let {
     p,

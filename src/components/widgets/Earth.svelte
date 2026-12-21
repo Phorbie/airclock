@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ticker } from '../../lib/ticker.svelte';
+  import { useTicker } from '../../lib/ticker.svelte';
   import { zoneTz } from '../../lib/time';
   import { placeOf } from '../../lib/days';
   import { drawEarth } from '../../lib/space/earth';
@@ -13,6 +13,7 @@
   import SpaceCanvas, { type Paint } from './SpaceCanvas.svelte';
   import type { Zone } from '../../lib/schema';
   import type { EarthProps } from '../../lib/schema-more';
+  const ticker = useTicker();
 
   let { p, firstZone, edge }: { p: EarthProps; firstZone: Zone; edge: boolean } = $props();
 

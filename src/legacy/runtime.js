@@ -14,7 +14,7 @@
  * the mix is worked out, and the result is set on the element as that property.
  * Inline styles the app writes with color-mix() are kept aside the same way.
  * Theme changes reach the page as attribute changes, so a MutationObserver
- * runs it again.
+ * runs it again, over just the parts of the page that changed.
  */
 (function () {
   'use strict';
@@ -78,7 +78,7 @@
   // Safari before 13.1: sizes are checked on resize and twice a second.
   if (!w.ResizeObserver) {
     w.ResizeObserver = function (cb) {
-      var self = this, els = [], seen = [], timer = 0;
+      var self = this, els = [], seen = [], timer = 0, soon = 0;
       function check() {
         var out = [];
         els.forEach(function (el, i) {
@@ -101,7 +101,8 @@
           timer = setInterval(check, 500);
           w.addEventListener('resize', check);
         }
-        requestAnimationFrame(check);
+        // One look a frame however many elements start being watched in it.
+        soon = soon || requestAnimationFrame(function () { soon = 0; check(); });
       };
       this.unobserve = function (el) {
         var i = els.indexOf(el);
@@ -333,14 +334,15 @@
     return 'rgba(' + ch(0) + ',' + ch(1) + ',' + ch(2) + ',' + +(al * scale).toFixed(4) + ')';
   }
   /** Replaces var() with the element's values, then works out each color-mix(), innermost first. */
-  function resolve(value, cs) {
+  function resolve(value, cs, own) {
     var s = value, i, j, guard = 0;
     while ((i = s.lastIndexOf('var(')) >= 0 && guard++ < 200) {
       j = close(s, i + 4);
       if (j < 0) break;
       var a = s.slice(i + 4, j), k = a.indexOf(',');
       var name = (k < 0 ? a : a.slice(0, k)).trim();
-      var v = cs.getPropertyValue(name).trim();
+      // A property this element is being given in the same pass wins over the old value.
+      var v = own && own[name] != null ? own[name] : cs.getPropertyValue(name).trim();
       if (!v && k >= 0) v = a.slice(k + 1).trim();
       s = s.slice(0, i) + v + s.slice(j + 1);
     }
@@ -356,9 +358,6 @@
     return value.indexOf('var(') < 0 && value.indexOf('color-mix(') < 0 ? value : resolve(value, getComputedStyle(el || d.documentElement));
   };
 
-  function select(sel) {
-    try { return d.querySelectorAll(sel); } catch (e) { return []; }
-  }
   function before(a, b) {
     return a === b ? 0 : a.compareDocumentPosition(b) & 4 ? -1 : 1;
   }
@@ -409,9 +408,20 @@
     });
   }
 
-  /** Works out the held inline values on the matched elements: custom properties or the rest. */
-  function inlineMixes(custom) {
-    var held = select('[style*="' + HOLD + '"]');
+  /** The elements in `root`, itself included, that `sel` matches. */
+  function within(root, sel) {
+    var out = [];
+    try {
+      if (root.matches(sel)) out.push(root);
+      var list = root.querySelectorAll(sel);
+      for (var i = 0; i < list.length; i++) out.push(list[i]);
+    } catch (e) {}
+    return out;
+  }
+
+  /** Works out the held inline values in `root`: custom properties or the rest. */
+  function inlineMixes(root, custom) {
+    var held = within(root, '[style*="' + HOLD + '"]');
     for (var h = 0; h < held.length; h++) {
       var el = held[h], st = el.style, cs = null;
       for (var n = 0; n < st.length; n++) {
@@ -424,51 +434,118 @@
     }
   }
 
-  var observer, queued = 0;
-  function run() {
-    queued = 0;
-    // Inline styles as written in the page: hold their mixes like the setters do.
-    var found = select('[style*="color-mix"]');
-    for (var f = 0; f < found.length; f++) found[f].setAttribute('style', hold(found[f].getAttribute('style')));
-    // Custom properties first, ancestors before descendants: they feed each other.
-    inlineMixes(true);
-    var props = [], others = [];
-    MIX.forEach(function (m) {
-      var list = select(m[0]);
-      for (var i = 0; i < list.length; i++) (m[3] ? others : props).push([list[i], m[1], m[2]]);
+  /** Every mix in `list` (elements, each with what is under it), worked out again. */
+  function pass(list) {
+    list.forEach(function (root) {
+      // Inline styles as written in the page: hold their mixes like the setters do.
+      var found = within(root, '[style*="color-mix"]');
+      for (var f = 0; f < found.length; f++) found[f].setAttribute('style', hold(found[f].getAttribute('style')));
+      inlineMixes(root, true);
+    });
+    // Custom properties, one entry an element, in document order.
+    var props = [], others = [], at = [];
+    list.forEach(function (root) {
+      MIX.forEach(function (m) {
+        var els = within(root, m[0]);
+        for (var i = 0; i < els.length; i++) {
+          if (m[3]) { others.push([els[i], m[1], m[2]]); continue; }
+          var n = at.indexOf(els[i]);
+          if (n < 0) { at.push(els[i]); props.push([els[i], []]); n = props.length - 1; }
+          props[n][1].push([m[1], m[2]]);
+        }
+      });
     });
     props.sort(function (x, y) { return before(x[0], y[0]); });
+    // They feed each other down the tree, so an element is read only after what is
+    // above it has been written; elements side by side (every widget on a screen)
+    // are read together, and the page works its styles out once for them all.
+    var batch = [];
+    function write() {
+      batch.forEach(function (b) {
+        for (var k in b[1]) if (b[0].style.getPropertyValue(k) !== b[1][k]) setProp.call(b[0].style, k, b[1][k]);
+      });
+      batch = [];
+    }
     props.forEach(function (p) {
-      var v = resolve(p[2], getComputedStyle(p[0]));
-      if (p[0].style.getPropertyValue(p[1]) !== v) setProp.call(p[0].style, p[1], v);
+      for (var i = 0; i < batch.length; i++) if (batch[i][0].contains(p[0])) { write(); break; }
+      var cs = getComputedStyle(p[0]), own = {};
+      p[1].forEach(function (d) { own[d[0]] = resolve(d[1], cs, own); });
+      batch.push([p[0], own]);
     });
+    write();
     // Then everything that only reads them: all reads, then all writes.
     var writes = others.map(function (p) { return [p[0], p[1], resolve(p[2], getComputedStyle(p[0]))]; });
     writes.forEach(function (p) {
       if (p[0].style.getPropertyValue(p[1]) !== p[2]) setProp.call(p[0].style, p[1], p[2]);
     });
-    inlineMixes(false);
+    list.forEach(function (root) { inlineMixes(root, false); });
+  }
+
+  // What to look at again: the parts of the page that changed, or all of it. With
+  // a screen of previews being built, going over the whole page for each change
+  // kept a slow TV busy.
+  var observer, queued = 0, roots = [], all = true;
+  function run() {
+    queued = 0;
+    var top = d.documentElement;
+    var list = all ? [top] : roots.filter(function (r, i) {
+      if (roots.indexOf(r) !== i || !top.contains(r)) return false;
+      for (var j = 0; j < roots.length; j++) if (roots[j] !== r && roots[j].contains(r)) return false;
+      return true;
+    });
+    roots = [];
+    all = false;
+    pass(list);
     // Our own writes are not news.
     if (observer) observer.takeRecords();
   }
   function soon() {
     if (!queued) queued = setTimeout(run, 40);
   }
-  w.__acMixRun = run;
+  function everything() {
+    all = true;
+    soon();
+  }
+  w.__acMixRun = everything;
+
+  /** The parts of an inline style that can feed a mix: custom properties and held mixes. */
+  function feeding(text) {
+    if (!text || (text.indexOf('--') < 0 && text.indexOf('color-mix(') < 0)) return '';
+    return decls(text).filter(function (x) {
+      return x.trim().indexOf('--') === 0 || x.indexOf('color-mix(') >= 0;
+    }).join(';');
+  }
+  function changed(records) {
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i], t = r.target;
+      if (r.type === 'childList') {
+        for (var k = 0; k < r.addedNodes.length; k++) if (r.addedNodes[k].nodeType === 1) roots.push(r.addedNodes[k]);
+      } else if (r.attributeName !== 'style' || feeding(r.oldValue) !== feeding(t.getAttribute('style'))) {
+        // A class or theme on the page itself reaches everything.
+        if (t === d.documentElement || t === d.body) all = true;
+        else roots.push(t);
+      }
+      // A hand turning or a size being fitted changes no mix: nothing to do.
+    }
+    if (roots.length > 400) all = true;
+    if (all || roots.length) soon();
+  }
 
   function start() {
     run();
-    observer = new MutationObserver(soon);
+    observer = new MutationObserver(changed);
     observer.observe(d.documentElement, {
       subtree: true,
       childList: true,
       attributes: true,
+      attributeOldValue: true,
       attributeFilter: ['style', 'class', 'data-theme', 'data-font', 'data-mode'],
     });
     var dark = w.matchMedia && w.matchMedia('(prefers-color-scheme: dark)');
-    if (dark) dark.addEventListener('change', soon);
+    if (dark) dark.addEventListener('change', everything);
+    w.addEventListener('resize', everything);
     // A safety net for changes no attribute shows.
-    setInterval(soon, 10000);
+    setInterval(everything, 15000);
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start);
   else start();
