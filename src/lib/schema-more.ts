@@ -84,6 +84,34 @@ export const MORE = {
       ...LOOK,
     },
   },
+  solar: {
+    label: 'Solar system',
+    props: {
+      planets: { kind: 'enum', options: ['all', 'inner'], default: 'all', label: 'Planets' },
+      tilt: { kind: 'bool', default: true, label: 'Tilted view' },
+      names: { kind: 'bool', default: false, label: 'Names' },
+      speed: { kind: 'enum', options: ['real', 'fast'], default: 'real', label: 'Speed' },
+      ...LOOK,
+    },
+  },
+  moon: {
+    label: 'Moon',
+    props: {
+      zone: { kind: 'zone', default: 'clock', label: 'Where' },
+      caption: { kind: 'bool', default: true, label: 'Phase and next full moon' },
+      ...LOOK,
+    },
+  },
+  earth: {
+    label: 'Day and night',
+    props: {
+      lights: { kind: 'bool', default: true, label: 'City lights' },
+      marks: { kind: 'bool', default: true, label: 'Sun and moon' },
+      here: { kind: 'bool', default: true, label: 'Mark the place' },
+      zone: { kind: 'zone', default: 'clock', label: 'Where', when: (p) => !!p.here },
+      ...LOOK,
+    },
+  },
 } as const satisfies Record<string, { label: string; props: PropMap }>;
 
 Object.assign(WIDGETS, MORE);
@@ -94,3 +122,6 @@ export type TextProps = Values<typeof MORE.text.props>;
 export type CalendarProps = Values<typeof MORE.calendar.props>;
 export type TimelineProps = Values<typeof MORE.timeline.props>;
 export type SkyProps = Values<typeof MORE.sky.props>;
+export type SolarProps = Values<typeof MORE.solar.props>;
+export type MoonProps = Values<typeof MORE.moon.props>;
+export type EarthProps = Values<typeof MORE.earth.props>;

@@ -1,20 +1,9 @@
 /**
  * Kiosk mode: keep the screen awake (except in screen-off hours, when Care
  * sends "ac:sleep"), hide the cursor when idle, go fullscreen on the first
- * tap, and toggle fullscreen on a double tap.
+ * tap, and toggle fullscreen on a double tap. Loaded only when kiosk mode is on.
  */
-export function isFullscreen() {
-  return !!document.fullscreenElement;
-}
-
-export async function toggleFullscreen() {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-  } catch {
-    /* not allowed here (iOS Safari, iframes) */
-  }
-}
+import { isFullscreen, toggleFullscreen } from './fullscreen';
 
 /** Start kiosk behaviour; returns the matching stop. */
 export function startKiosk(root: HTMLElement): () => void {

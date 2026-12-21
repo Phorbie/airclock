@@ -9,7 +9,8 @@ import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
-const BUDGET = 40 * 1024;
+// 40 KB through Phase 5; Phase 6 added the space faces, backgrounds and Mars time to the schema.
+const BUDGET = 41 * 1024;
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const html = await readFile(dist + 'index.html', 'utf8');
 

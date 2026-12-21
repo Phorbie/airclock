@@ -4,7 +4,7 @@
   import { fromUrl, readsNow } from '../lib/codec';
   import { DEFAULT_DESIGN } from '../lib/default';
   import { ticker } from '../lib/ticker.svelte';
-  import { startKiosk, toggleFullscreen } from '../lib/kiosk';
+  import { toggleFullscreen } from '../lib/fullscreen';
   import { uses12h } from '../lib/time';
   import { makeWidget, validate, DISPLAY, type Design } from '../lib/schema';
 
@@ -73,7 +73,10 @@
   });
 
   $effect(() => {
-    if (design.display.kiosk && !editing) return startKiosk(document.documentElement);
+    if (!design.display.kiosk || editing) return;
+    let stop: (() => void) | undefined, gone = false;
+    void import('../lib/kiosk').then((k) => gone || (stop = k.startKiosk(document.documentElement)));
+    return () => ((gone = true), stop?.());
   });
 
   const clocks = (d: Design) => d.widgets.filter((w) => w.type === 'clock');

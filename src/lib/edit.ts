@@ -70,6 +70,9 @@ const HOMES: Record<WidgetType, Slot[]> = {
   calendar: ['tr', 'br', 'tl', 'bl', 'c'],
   timeline: ['bc', 'tc', 'c'],
   sky: ['bl', 'br', 'tl', 'tr', 'c'],
+  solar: ['c', 'br', 'bl', 'tr', 'tl'],
+  moon: ['tr', 'tl', 'br', 'bl', 'c'],
+  earth: ['bc', 'tc', 'c', 'bl', 'br'],
 };
 
 export function homeSlot(d: Design, type: WidgetType): Slot {

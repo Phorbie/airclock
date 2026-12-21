@@ -62,9 +62,9 @@ export const FONT_IDS: readonly string[] = [
 /** Anything else that looks like a font family name is fetched from Google Fonts. */
 export const isFontId = (v: string) => FONT_IDS.includes(v);
 
-export const FACES = ['digital', 'flip', 'segment', 'matrix', 'word', 'binary', 'analog', 'linear'] as const;
+export const FACES = ['digital', 'flip', 'segment', 'matrix', 'word', 'binary', 'analog', 'linear', 'orbit', 'constellation', 'eclipse', 'stardust'] as const;
 /** Faces that show the time as digits. */
-const DIGITS = ['digital', 'flip', 'segment', 'matrix'];
+const DIGITS = ['digital', 'flip', 'segment', 'matrix', 'constellation', 'eclipse', 'stardust'];
 export const DIALS = ['classic', 'minimal', 'railway', 'chrono', 'roman', 'bauhaus'] as const;
 const NUMERAL_DIALS: string[] = ['classic', 'minimal', 'bauhaus'];
 
@@ -75,7 +75,7 @@ const NUMERAL_DIALS: string[] = ['classic', 'minimal', 'bauhaus'];
 export const DATE_FORMATS = ['short', 'med', 'long', 'iso', 'weekday', 'daymonth'] as const;
 
 /** Faces drawn as shapes rather than text: gradient text does not apply to them. */
-const SHAPES = ['flip', 'segment', 'matrix', 'binary', 'analog', 'linear'];
+const SHAPES = ['flip', 'segment', 'matrix', 'binary', 'analog', 'linear', 'orbit', 'constellation', 'eclipse', 'stardust'];
 
 /** Style options every text-bearing widget shares. */
 export const LOOK = {
@@ -100,7 +100,8 @@ const CORE = {
   clock: {
     label: 'Clock',
     props: {
-      zone: { kind: 'zone', default: 'local', label: 'Time zone' },
+      zone: { kind: 'zone', default: 'local', label: 'Time zone', when: (p) => p.time !== 'mars' },
+      time: { kind: 'enum', options: ['earth', 'mars', 'sidereal'], default: 'earth', label: 'Time' },
       label: { kind: 'text', max: 40, default: '', label: 'Label' },
       labelStyle: {
         kind: 'enum', options: ['auto', 'city', 'code', 'offset', 'none'], default: 'auto', label: 'Label style',
@@ -133,18 +134,18 @@ const CORE = {
       },
       numerals: {
         kind: 'bool', default: false, label: 'Numerals',
-        when: (p) => p.face === 'linear' || p.face === 'binary' || (p.face === 'analog' && NUMERAL_DIALS.includes(String(p.dial))),
+        when: (p) => isFace('linear', 'binary', 'orbit')(p) || (p.face === 'analog' && NUMERAL_DIALS.includes(String(p.dial))),
       },
       hands: {
         kind: 'enum', options: ['auto', 'line', 'arrow', 'baton', 'leaf', 'sword'], default: 'auto', label: 'Hands', when: isFace('analog'),
       },
       motion: {
         kind: 'enum', options: ['tick', 'sweep', 'railway'], default: 'tick', label: 'Second motion',
-        when: (p) => (p.face === 'analog' || p.face === 'linear') && p.seconds === true,
+        when: (p) => isFace('analog', 'linear', 'orbit')(p) && p.seconds === true,
       },
-      hourColor: { kind: 'color', default: null, label: 'Hour hand', when: isFace('analog') },
-      minuteColor: { kind: 'color', default: null, label: 'Minute hand', when: isFace('analog') },
-      secondColor: { kind: 'color', default: null, label: 'Second hand', when: (p) => p.face === 'analog' && p.seconds === true },
+      hourColor: { kind: 'color', default: null, label: 'Hour hand', when: isFace('analog', 'orbit') },
+      minuteColor: { kind: 'color', default: null, label: 'Minute hand', when: isFace('analog', 'orbit') },
+      secondColor: { kind: 'color', default: null, label: 'Second hand', when: (p) => isFace('analog', 'orbit')(p) && p.seconds === true },
       dialColor: { kind: 'color', default: null, label: 'Dial color', when: isFace('analog') },
       ticks: { kind: 'bool', default: true, label: 'Tick marks', when: isFace('linear') },
       marker: {
@@ -228,11 +229,12 @@ const CORE = {
 } as const satisfies Record<string, { label: string; props: PropMap }>;
 
 /**
- * Widgets most designs never use (countdown, timer, text, calendar, timeline, sky)
+ * Widgets most designs never use (countdown, timer, text, calendar, timeline, sky,
+ * solar system, moon, day and night)
  * are declared in schema-more.ts, which joins this registry when the first
  * design that needs it loads (see withWidgets). The clock page stays small.
  */
-export const MORE_TYPES = ['countdown', 'timer', 'text', 'calendar', 'timeline', 'sky'] as const;
+export const MORE_TYPES = ['countdown', 'timer', 'text', 'calendar', 'timeline', 'sky', 'solar', 'moon', 'earth'] as const;
 export const WIDGETS = CORE as typeof CORE & typeof import('./schema-more').MORE;
 
 /**

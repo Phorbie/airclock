@@ -29,6 +29,10 @@ const LOADERS: Record<string, Loader> = {
   binary: () => import('./Binary.svelte'),
   analog: () => import('./Analog.svelte'),
   linear: () => import('./Linear.svelte'),
+  orbit: () => import('./Orbit.svelte'),
+  constellation: () => import('./Constellation.svelte'),
+  eclipse: () => import('./Eclipse.svelte'),
+  stardust: () => import('./Stardust.svelte'),
 };
 
 /** Which face to draw: plain digits animate their changes only when asked and allowed. */

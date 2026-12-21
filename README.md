@@ -50,7 +50,7 @@ v2 is a rewrite. Compared with v1:
   - Color palettes, swatches and a contrast check with a one-tap fix.
   - Live thumbnails of every preset and widget, a preview on six device
     sizes, a share sheet with a QR code, and designs saved in this browser.
-  - The editor loads only when opened: the clock page stays under 40 KB of JS.
+  - The editor loads only when opened: the clock page stays under 41 KB of JS.
 
 - **A look for every screen.** Eight faces (digits, split-flap cards, 7-segment
   LED, dot matrix, a word clock or the time as a sentence, binary, a dial, tracks)
@@ -138,7 +138,7 @@ npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, s
 | Script | What it does |
 | --- | --- |
 | `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me |
-| `npm run size` | Fails when the JS the clock page loads exceeds 40 KB gzipped; lists the lazy chunks |
+| `npm run size` | Fails when the JS the clock page loads exceeds 41 KB gzipped; lists the lazy chunks |
 | `npm run smoke` | Keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline |
 | `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save. `SHOTS=1` also writes `screens/editor/*.png` |
 | `npm run screens` | Every preset at six viewports (phone, phone landscape, tablet, Pi 800×480, TV, ultrawide) with a fixed time and mocked weather; checks for console errors, widgets off screen or overlapping, and a center that fills too little. Writes `screens/*.png`, contact sheets and `report.json` |

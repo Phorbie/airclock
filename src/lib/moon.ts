@@ -26,13 +26,16 @@ const NAMES: [number, string][] = [
   [1, 'New moon'],
 ];
 
+/** The name of a point in the month, 0 new to 1 new again. */
+export const phaseName = (cycle: number) => NAMES.find(([end]) => cycle < end)?.[1] ?? 'New moon';
+
 export function moonPhase(t: number): MoonPhase {
   const days = (t - NEW_MOON) / 86400000;
   const cycle = (((days / SYNODIC) % 1) + 1) % 1;
   return {
     cycle,
     lit: (1 - Math.cos(2 * Math.PI * cycle)) / 2,
-    name: NAMES.find(([end]) => cycle < end)![1],
+    name: phaseName(cycle),
   };
 }
 

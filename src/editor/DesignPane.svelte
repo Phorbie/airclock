@@ -79,6 +79,9 @@
     calendar: validate({ widgets: [{ type: 'calendar', slot: 'c' }] }),
     timeline: validate({ widgets: [{ type: 'timeline', slot: 'c', props: { blocks: '9-12 Focus, 13-17 Meetings' } }] }),
     sky: validate({ widgets: [{ type: 'sky', slot: 'c' }] }),
+    solar: validate({ widgets: [{ type: 'solar', slot: 'c' }] }),
+    moon: validate({ widgets: [{ type: 'moon', slot: 'c', props: { caption: false } }] }),
+    earth: validate({ widgets: [{ type: 'earth', slot: 'c' }] }),
   };
   // The sample thumbnails wear the design's own colors.
   const sample = (t: WidgetType) => validate({ ...SAMPLES[t], theme: design.theme });
@@ -117,7 +120,12 @@
       case 'timeline':
         return `${p.from}:00–${p.to}:00`;
       case 'sky':
+      case 'moon':
         return p.zone === 'clock' ? 'Where the first clock is' : zoneName(p.zone as Zone);
+      case 'solar':
+        return `${p.planets === 'inner' ? 'Mercury to Mars' : 'All eight planets'}${p.speed === 'fast' ? ' · a day a second' : ''}`;
+      case 'earth':
+        return p.lights ? 'With city lights' : 'Day and night';
       default:
         return '';
     }
@@ -126,6 +134,7 @@
   const ICON: Record<WidgetType, IconName> = {
     clock: 'clock', date: 'date', weather: 'weather', progress: 'progress', logo: 'logo',
     countdown: 'countdown', timer: 'timer', text: 'text', calendar: 'calendar', timeline: 'timeline', sky: 'sky',
+    solar: 'solar', moon: 'moon', earth: 'earth',
   };
 
   const BACKDROP = ['bg2', 'image', 'photos', 'every', 'drift', 'blur', 'dim'] as const;

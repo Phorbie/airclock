@@ -22,6 +22,8 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
   switch: { off: 'Off', tap: 'Tap', swipe: 'Swipe' },
   arrange: { auto: 'Auto', row: 'Row', column: 'Column', grid: 'Grid' },
   motion: { tick: 'Tick', sweep: 'Sweep', railway: 'Railway' },
+  planets: { all: 'All eight', inner: 'Mercury to Mars' },
+  speed: { real: 'Now', fast: 'A day a second' },
   face: {
     digital: 'Digits', flip: 'Flip', segment: '7-segment', matrix: 'Dot matrix',
     word: 'Words', binary: 'Binary', analog: 'Analog', linear: 'Linear',
@@ -76,6 +78,8 @@ export const MORE: Partial<Record<WidgetType, string[]>> = {
   calendar: ['zone', 'weekStart', 'heading', 'weeks', 'outside'],
   timeline: ['zone', 'daylight', 'hours'],
   sky: ['heading'],
+  solar: ['speed'],
+  earth: ['zone'],
 };
 
 /** Shown on the widget's card in the add palette. */
@@ -91,6 +95,9 @@ export const WIDGET_BLURBS: Record<WidgetType, string> = {
   calendar: 'This month at a glance, today marked',
   timeline: 'The day as a line: now, daylight and your blocks',
   sky: 'Golden hour, the moon, planets, meteors and eclipses',
+  solar: 'Every planet where it is now around the sun',
+  moon: 'Tonight’s moon, its phase and the next full moon',
+  earth: 'The world map with night, twilight and city lights',
 };
 
 export const SWATCHES = {

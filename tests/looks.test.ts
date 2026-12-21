@@ -28,6 +28,13 @@ describe('live values in text', () => {
     expect(say('{sunset}', SYD)).toMatch(/^8:0\d PM$/);
   });
 
+  it('tells Mars time and star time', () => {
+    expect(say('Sol {sol}')).toMatch(/^Sol 54,\d{3}$/);
+    expect(say('{mars} MTC')).toMatch(/^\d\d:\d\d MTC$/);
+    // Sidereal time in New York at 22:42 UTC on 21 December: 4:44 at Greenwich, less 4:56 for 74° W.
+    expect(say('{sidereal}')).toBe('23:48');
+  });
+
   it('knows the season, turned round south of the equator', () => {
     expect(say('{season}')).toBe('Winter');
     expect(say('{season}', SYD)).toBe('Summer');

@@ -29,22 +29,32 @@
 
   const now = $derived(new Date(ticker.now));
   const tz = $derived(zoneTz(p.zone));
-  const t = $derived(parts(now, tz));
-  const label = $derived(clockLabel(now, p.zone, p.labelStyle as LabelStyle, p.label, { several }));
-  const diff = $derived(p.zone === 'local' ? 0 : dayDiff(now, tz));
-  const offset = $derived(p.hoursOffset && p.zone !== 'local' ? hoursFromLocal(now, tz) : '');
-  const dayMark = $derived(p.dayOffset && p.date === 'none' && diff ? dayWord(diff) : '');
-  const dateText = $derived(p.date === 'none' ? '' : formatDate(now, tz, p.dateFormat));
   // Local clocks borrow their coordinates from the device's time-zone city.
   const coords = $derived.by((): Place | undefined => {
     if (typeof p.zone === 'object') return p.zone.lat !== undefined ? p.zone : undefined;
     const tzLocal = localZone();
     return CITIES.find((c) => c.tz === tzLocal && c.lat !== undefined);
   });
-  const sky = $derived(p.dayNight && coords ? daylight(now, coords.lat!, coords.lon!) : null);
-  const offHours = $derived(p.workHours && (t.h < 9 || t.h >= 18 || t.wd === 0 || t.wd === 6));
+  // Mars time and sidereal time come in a small chunk of their own, the first time a clock needs one.
+  const mars = $derived(p.time === 'mars');
+  let space = $state<typeof import('../../lib/space/times')>();
+  $effect(() => {
+    if (p.time !== 'earth' && !space) void import('../../lib/space/times').then((m) => (space = m));
+  });
+  const earth = $derived(parts(now, tz));
+  // Sidereal time needs a longitude: the place's, or one guessed from the zone's offset.
+  const t = $derived(p.time === 'earth' ? earth : space?.partsOn(p.time, now, earth, coords?.lon ?? -now.getTimezoneOffset() / 4));
+  const zoneLabel = $derived(clockLabel(now, p.zone, p.labelStyle as LabelStyle, p.label, { several }));
+  const label = $derived(mars ? p.label || 'Mars' : p.time === 'sidereal' && !p.label ? `Sidereal ${zoneLabel}`.trim() : zoneLabel);
+  const diff = $derived(p.zone === 'local' || mars ? 0 : dayDiff(now, tz));
+  const offset = $derived(p.hoursOffset && p.zone !== 'local' && !mars ? hoursFromLocal(now, tz) : '');
+  const dayMark = $derived(p.dayOffset && p.date === 'none' && diff ? dayWord(diff) : '');
+  const dateText = $derived(p.date === 'none' ? '' : mars ? (space?.solText(now) ?? '') : formatDate(now, tz, p.dateFormat));
+  const sky = $derived(p.dayNight && coords && !mars ? daylight(now, coords.lat!, coords.lon!) : null);
+  const offHours = $derived(p.workHours && (earth.h < 9 || earth.h >= 18 || earth.wd === 0 || earth.wd === 6));
   const seconds = $derived(p.seconds && !lowPower);
-  const h12 = $derived(uses12h(p.hours));
+  // Mars time and star time are told on a 24-hour clock.
+  const h12 = $derived(p.time === 'earth' && uses12h(p.hours));
   const hasMeta = $derived(!!(label || offset || dayMark || sky));
 
   // Faces other than plain digital arrive in their own chunk; the clock draws them once loaded.
@@ -82,7 +92,7 @@
     </div>
   {/if}
   <div class="body">
-    {#if Face}<Face {t} {p} {seconds} {h12} {lowPower} />{/if}
+    {#if Face && t}<Face {t} {p} {seconds} {h12} {lowPower} />{/if}
     {#if dateText}<div class="date">{dateText}</div>{/if}
   </div>
 </div>
@@ -102,11 +112,11 @@
     --meta: 0.36em;
     --date: 0.36em;
   }
-  .clock.analog { --meta: 0.42em; --date: 0.42em; }
+  .clock.analog, .clock.orbit { --meta: 0.42em; --date: 0.42em; }
   .clock.linear { --meta: 0.3em; --date: 0.3em; }
   .clock.word { --meta: 0.24em; --date: 0.24em; }
   .clock.binary { --meta: 0.2em; --date: 0.2em; }
-  .clock.edge.analog { font-size: 1em; --meta: 0.8em; --date: 0.8em; }
+  .clock.edge.analog, .clock.edge.orbit { font-size: 1em; --meta: 0.8em; --date: 0.8em; }
   .clock.edge.word { font-size: 2em; --meta: 0.4em; --date: 0.4em; }
   .clock.edge.binary { font-size: 1.6em; --meta: 0.45em; --date: 0.45em; }
   .clock.edge.linear { font-size: 1.2em; --meta: 0.7em; --date: 0.7em; }

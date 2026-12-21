@@ -8,6 +8,7 @@ import { daylightSpans, placeOf } from './days';
 import { moonPhase } from './moon';
 import { fmt, isoWeek, parts } from './time';
 import type { Zone } from './schema';
+import { marsTime, sidereal } from './space/times';
 
 /** In the order the editor's Insert menu lists them. */
 export const TOKENS: [string, string][] = [
@@ -24,11 +25,16 @@ export const TOKENS: [string, string][] = [
   ['sunset', 'Sunset'],
   ['daylight', 'Hours of daylight'],
   ['moon', 'Moon phase'],
+  ['sol', 'Sol on Mars'],
+  ['mars', 'Time on Mars'],
+  ['sidereal', 'Sidereal time'],
 ];
 
 export const hasTokens = (text: string) => /\{[a-z]+\}/.test(text);
 
 const SEASONS = ['Winter', 'Spring', 'Summer', 'Autumn'];
+/** Hours as a 24-hour "14:05", as Mars and star time are told. */
+const hhmm = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 
 export function fill(text: string, now: number, zone: Zone, tz: string | undefined, locale?: string): string {
   const date = new Date(now);
@@ -65,6 +71,9 @@ export function fill(text: string, now: number, zone: Zone, tz: string | undefin
       return `${Math.floor(m / 60)}\u00a0h ${m % 60}\u00a0min`;
     },
     moon: () => moonPhase(now).name,
+    sol: () => Math.floor(marsTime(now).msd).toLocaleString(locale),
+    mars: () => hhmm(marsTime(now).mtc),
+    sidereal: () => hhmm(sidereal(now, at?.lon ?? -date.getTimezoneOffset() / 4)),
   };
   return text.replace(/\{([a-z]+)\}/g, (all, k: string) => values[k]?.() ?? all);
 }

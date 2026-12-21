@@ -8,6 +8,9 @@ const LOADERS: Record<string, () => Promise<{ default: Component<any> }>> = {
   calendar: () => import('./Calendar.svelte'),
   timeline: () => import('./Timeline.svelte'),
   sky: () => import('./Sky.svelte'),
+  solar: () => import('./Solar.svelte'),
+  moon: () => import('./Moon.svelte'),
+  earth: () => import('./Earth.svelte'),
 };
 
 const loaded = new Map<string, Promise<Component<any>>>();
