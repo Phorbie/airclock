@@ -2,13 +2,17 @@
   The presets page's gallery: every preset running live in its card, with
   Open and Remix (open it in the editor). Designs saved in this browser come
   first. Rendered on the server too, so names and links work without script;
-  the previews start once the page runs.
+  the previews start once the page runs. Arrow keys move between the links
+  (lib/spatial); on a TV, where a remote has no Tab key, the first arrow
+  picks the first link in view.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { PRESETS } from '../lib/presets';
   import type { Saved } from '../lib/saved';
   import Thumb from './Thumb.svelte';
+  // Loaded with the page's script, so the clock's own bundle stays small.
+  const spatial = import('../lib/spatial');
 
   let saved = $state<(Saved & { href: string })[]>([]);
   let live = $state(false);
@@ -19,8 +23,21 @@
     return '/' + (q ? q + '&edit' : '?edit') + (h ? '#' + h : '');
   }
 
+  function remote(e: KeyboardEvent) {
+    if (!e.key.startsWith('Arrow') || document.activeElement !== document.body) return;
+    if (!document.documentElement.classList.contains('tv')) return;
+    const inView = [...document.querySelectorAll<HTMLElement>('a[href], button')].find((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.bottom > 0 && r.top < innerHeight;
+    });
+    if (!inView) return;
+    e.preventDefault();
+    void spatial.then((m) => m.go(inView));
+  }
+
   onMount(async () => {
     live = true;
+    void spatial.then((m) => m.installArrows());
     const [{ listSaved }, { toUrl }] = await Promise.all([import('../lib/saved'), import('../lib/link')]);
     const list = listSaved();
     saved = await Promise.all(list.map(async (s) => ({ ...s, href: await toUrl(s.design) })));
@@ -32,6 +49,8 @@
     saved = saved.filter((s) => s.id !== id);
   }
 </script>
+
+<svelte:window onkeydown={remote} />
 
 {#if saved.length}
   <h2>Your designs</h2>

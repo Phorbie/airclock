@@ -20,6 +20,8 @@
  *   inside @supports not (translate: 1px). They no longer animate there.
  * - A selector list with :focus-visible or :has() is dropped whole where those are
  *   unknown, so the other selectors get a rule of their own.
+ * - :focus-visible (Chrome 86, Safari 15.4): the same rule on :focus behind html.lgc,
+ *   so keys and TV remotes still show where focus is.
  * - Flex gap (Chrome 84, Safari 14.1): margins between the items, behind html.nogap.
  *
  * Changed stylesheets get a new hashed name. runtime.js, with the list filled in, is
@@ -233,6 +235,14 @@ export function transform(css, mix, names) {
 
     // :where() from Svelte's scoping.
     if (lgcSels.length) after.push(rule.clone({ selectors: lgcSels }));
+
+    // Focus rings where :focus-visible is unknown.
+    const focusSels = sels
+      .filter((s) => s.includes(':focus-visible') && !s.includes(':has('))
+      .map(unwhere)
+      .filter((s) => s && !s.includes('.lgc'))
+      .map((s) => behindLgc(s.replace(/:focus-visible/g, ':focus')));
+    if (focusSels.length) after.push(rule.clone({ selectors: focusSels }));
 
     // Flex gap.
     const decl = (p) => rule.nodes.filter((n) => n.type === 'decl' && n.prop === p).at(-1);

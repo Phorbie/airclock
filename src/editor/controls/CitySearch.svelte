@@ -126,7 +126,7 @@
   }
 
   function key(e: KeyboardEvent) {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && open && items.length) {
       e.preventDefault();
       const n = items.length;
       if (n) active = (active + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;

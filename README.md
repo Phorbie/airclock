@@ -162,8 +162,19 @@ v2 is a rewrite. Compared with v1:
 sleep sounds) · `←` `→` previous or next scene
 
 In the editor: `Ctrl/⌘ Z` undo · `Ctrl/⌘ Shift Z` redo · `Ctrl/⌘ D` duplicate ·
-`Delete` remove · arrows move to the next slot · `+` `−` resize ·
-`Esc` deselect, then close
+`Delete` remove · arrows move a widget picked on the clock to the next slot ·
+`+` `−` resize · `Esc` deselect, then close
+
+### TV remotes
+
+A remote needs only its arrows, OK and Back. On the clock, any arrow or OK calls
+up Customize and the bedside button; with scenes, Left and Right still change the
+scene. Everywhere else the arrows move focus to the nearest control that way,
+inside whatever panel is open, and OK presses it. Back works as `Esc`.
+
+TVs also get a larger launcher and editor and a thicker focus ring. A TV is known
+by its browser's name or by having no pointer; add `?tv` to a link to turn this
+on anywhere, or `?tv=0` to turn it off. The browser remembers either.
 
 ## Development
 
@@ -222,6 +233,7 @@ src/lib/fonts.json       the 25 self-hosted fonts (npm run fonts writes fonts.cs
 src/lib/docs.ts          one line of help per option, for the editor and /presets
 src/lib/ticker.svelte.ts the shared clock, and a once-a-minute one for previews
 src/lib/sizes.ts         one ResizeObserver for everything that measures itself
+src/lib/spatial.ts       arrow keys for TV remotes: focus moves to the nearest control
 src/lib/weather.svelte.ts Open-Meteo feeds, shared per place, cached offline
 src/lib/kiosk.ts         wake lock, cursor hiding, fullscreen gestures
 src/lib/edit.ts          editor operations, undo history, contrast

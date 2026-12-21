@@ -52,6 +52,8 @@
 .ed :where(*:not(.stage, .stage *))::after { box-sizing: border-box; }
 .ed button { font: inherit; color: inherit; }
 .ed :focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
+/* The sheets on TVs, larger like the panel. */
+html.tv dialog.ed { zoom: 1.4; }
 .ed input, .ed select, .ed textarea { user-select: text; -webkit-user-select: text; }
 
 .ed .ui-btn {

@@ -18,6 +18,8 @@
   let editing = $state(false);
   let editStart = $state<'design' | 'presets'>('design');
   let launcher = $state(false);
+  // Keys that called the launcher up (a remote has no pointer to move).
+  let summon = $state(0);
   let firstVisit = $state(false);
   // Alarms, sleep sounds and brightness: loaded on first touch, or at once when set.
   let bedside = $state(false);
@@ -86,6 +88,16 @@
   function onKey(e: KeyboardEvent) {
     if (editing || e.metaKey || e.ctrlKey || e.altKey) return;
     if ((e.target as Element).closest('input, textarea, select, [contenteditable]')) return;
+    // A remote's arrows or OK on the bare clock call up its buttons. With scenes,
+    // Left and Right still change the scene.
+    const bare = e.target === document.body || e.target === document.documentElement;
+    const scenes = !!design.scenes?.length;
+    if (bare && !night && ['ArrowUp', 'ArrowDown', 'Enter', ...(scenes ? [] : ['ArrowLeft', 'ArrowRight'])].includes(e.key)) {
+      launcher = true;
+      summon++;
+      e.preventDefault();
+      return;
+    }
     switch (e.key) {
       case 'e':
       case 'E':
@@ -151,6 +163,12 @@
     if (!ready) void load();
     // ?edit (the gallery's Remix links) opens the editor; it is not part of the design.
     const params = new URLSearchParams(location.search);
+    if (params.has('tv')) {
+      // Read by the head loader already.
+      params.delete('tv');
+      const rest = params.toString();
+      history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+    }
     if (params.has('edit')) {
       params.delete('edit');
       const rest = params.toString();
@@ -211,9 +229,9 @@
   {#await import('../editor/Editor.svelte') then { default: Editor }}
     <Editor {design} set={setDesign} close={() => (editing = false)} start={editStart} onscene={(i) => (editScene = i)} />
   {/await}
-{:else if launcher && ready && !design.display.kiosk}
+{:else if launcher && ready && (!design.display.kiosk || summon)}
   {#await import('./Launcher.svelte') then { default: Launcher }}
-    <Launcher onopen={() => edit()} onnight={() => (night = true)} first={firstVisit} />
+    <Launcher onopen={() => edit()} onnight={() => (night = true)} first={firstVisit} {summon} />
   {/await}
 {/if}
 

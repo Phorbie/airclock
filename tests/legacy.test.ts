@@ -74,5 +74,7 @@ describe('legacy stylesheet fallbacks', () => {
     const { css } = run('.r{display:flex;gap:4px}.a,.b:focus-visible{outline:0}');
     expect(css).toContain('.nogap .r>*+*{margin-left:4px}');
     expect(css).toContain('.a{outline:0}');
+    // Old browsers get the ring on :focus instead.
+    expect(css).toContain('.lgc .b:focus{outline:0}');
   });
 });

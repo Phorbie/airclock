@@ -66,6 +66,7 @@
     { id: 'default', name: 'Default', design: DEFAULT_DESIGN, saved: false },
     ...PRESETS.map((p) => ({ id: p.id, name: p.name, design: p.design, saved: false })),
   ]);
+  const current = $derived(starts.findIndex((s) => sameDesign(s.design, design)));
 
   const SAMPLES: Record<WidgetType, Design> = {
     clock: validate({ widgets: [{ type: 'clock', slot: 'c' }] }),
@@ -179,11 +180,18 @@
       <Icon name="shuffle" size={16} />Surprise me
     </button>
   </h3>
+  <!-- One Tab stop for the row (the design on show, or the first); the arrows move along it. -->
   <div class="starts" role="list">
-    {#each starts as s (s.id)}
+    {#each starts as s, i (s.id)}
       {const on = $derived(sameDesign(s.design, design))}
       <div class="start" role="listitem">
-        <button class={['card', { on }]} aria-pressed={on} onclick={() => apply(validate($state.snapshot(s.design)))} title={s.name}>
+        <button
+          class={['card', { on }]}
+          aria-pressed={on}
+          tabindex={i === Math.max(0, current) ? 0 : -1}
+          onclick={() => apply(validate($state.snapshot(s.design)))}
+          title={s.name}
+        >
           <Thumb design={s.design} label="Preview of {s.name}" />
         </button>
         <span class="start-name">{s.name}</span>
@@ -232,11 +240,14 @@
     <ul class="list">
       {#each design.widgets as w (w.id)}
         <li>
-          <button onclick={() => select(w.id)}>
-            <Icon name={ICON[w.type]} size={17} />
-            <span class="w-name">{WIDGETS[w.type].label}</span>
-            <span class="w-sum">{summary(w)}</span>
-            <span class="w-slot">{SLOT_SHORT[w.slot]}</span>
+          <button data-row={w.id} onclick={() => select(w.id)}>
+            <!-- The grid sits inside: old TV browsers cannot lay out a button as one. -->
+            <span class="row">
+              <Icon name={ICON[w.type]} size={17} />
+              <span class="w-name">{WIDGETS[w.type].label}</span>
+              <span class="w-sum">{summary(w)}</span>
+              <span class="w-slot">{SLOT_SHORT[w.slot]}</span>
+            </span>
           </button>
         </li>
       {/each}
@@ -456,10 +467,7 @@
 
   .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   .list button {
-    display: grid;
-    grid-template-columns: auto auto 1fr auto;
-    align-items: center;
-    gap: 9px;
+    display: block;
     width: 100%;
     padding: 8px 8px;
     border: 0;
@@ -470,6 +478,12 @@
     color: var(--ui-muted);
   }
   .list button:hover { background: var(--ui-hover); }
+  .row {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    align-items: center;
+    gap: 9px;
+  }
   .w-name { color: var(--ui-fg); font-weight: 550; }
   .w-sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
   .w-slot { font-size: 11.5px; color: var(--ui-faint); }

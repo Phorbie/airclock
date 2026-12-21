@@ -1,4 +1,6 @@
-<!-- One choice from several, each shown as a live miniature of the screen. -->
+<!-- One choice from several, each shown as a live miniature of the screen. The
+     arrows move between them without choosing (lib/spatial), so a slow TV does
+     not redraw the clock at every step; Enter or OK chooses. -->
 <script lang="ts">
   import type { Design } from '../../lib/schema';
   import Thumb from '../../components/Thumb.svelte';
@@ -24,26 +26,18 @@
     h?: number;
     columns?: number;
   } = $props();
+  // One Tab stop for the lot: the chosen one, or the first.
+  const chosen = $derived(options.some((o) => o.value === value));
 
-  function key(e: KeyboardEvent) {
-    const d = { ArrowRight: 1, ArrowDown: columns, ArrowLeft: -1, ArrowUp: -columns }[e.key];
-    if (!d) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const i = options.findIndex((o) => o.value === value);
-    const next = options[Math.min(options.length - 1, Math.max(0, i + d))];
-    onchange(next.value);
-    (e.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-v="${CSS.escape(next.value)}"]`)?.focus();
-  }
 </script>
 
 <div class="field">
   {#if showLabel}<div class="ui-label">{label}</div>{/if}
-  <div class="grid" role="radiogroup" aria-label={label} tabindex="-1" onkeydown={key} style:--cols={columns}>
-    {#each options as o (o.value)}
+  <div class="grid" role="radiogroup" aria-label={label} style:--cols={columns}>
+    {#each options as o, i (o.value)}
       {const on = $derived(o.value === value)}
-      <button role="radio" aria-checked={on} tabindex={on ? 0 : -1} data-v={o.value} class={['opt', { on }]} onclick={() => onchange(o.value)}>
-        <span class="shot"><Thumb design={o.design} {w} {h} /></span>
+      <button role="radio" aria-checked={on} tabindex={on || (i === 0 && !chosen) ? 0 : -1} data-v={o.value} class={['opt', { on }]} onclick={() => onchange(o.value)}>
+        <span class="shot" aria-hidden="true"><Thumb design={o.design} {w} {h} /></span>
         <span class="name">{o.label}</span>
       </button>
     {/each}

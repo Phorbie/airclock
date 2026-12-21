@@ -69,8 +69,13 @@
     previewing.preview(kind);
   }
 
+  // Focus goes back where it came from (the Bedside button, for a remote).
+  const opener = document.activeElement as HTMLElement | null;
   onMount(() => {
     panel.focus();
+    return () => {
+      if (opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true });
+    };
   });
   function key(e: KeyboardEvent) {
     if (e.key === 'Escape') {
@@ -215,6 +220,7 @@
     touch-action: pan-y;
     user-select: none;
   }
+  :global(html.tv) .sheet { zoom: 1.4; }
   @keyframes up { from { opacity: 0; translate: 0 16px; } }
   header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
   h2 { margin: 0; font-size: 19px; font-weight: 600; }

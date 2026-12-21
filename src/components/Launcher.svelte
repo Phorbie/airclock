@@ -2,14 +2,23 @@
   The ways in: a quiet "Customize" button, and beside it the bedside button
   (alarms and sleep sounds), which shows the next alarm when one is set. On a
   first visit they show for five seconds, then fade; after that they appear
-  while the pointer moves and fade when it rests. Loaded only once someone
-  moves or touches.
+  while the pointer moves and fade when it rests. A key on a remote or keyboard
+  calls them up with Customize focused (`summon` counts those presses); the
+  arrows move between them and Esc puts them away. Loaded only once someone
+  moves, touches or presses a key.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { CHANGED, load, nextOf } from '../lib/alarms';
+  import { installArrows } from '../lib/spatial';
 
-  let { onopen, onnight, first = false }: { onopen: () => void; onnight: () => void; first?: boolean } = $props();
+  let {
+    onopen,
+    onnight,
+    first = false,
+    summon = 0,
+  }: { onopen: () => void; onnight: () => void; first?: boolean; summon?: number } = $props();
+  let customize = $state<HTMLButtonElement>();
 
   let awake = $state(true);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -25,7 +34,21 @@
     alarm = next ? next.at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
   };
 
+  $effect(() => {
+    if (!summon || !customize) return;
+    wake(8000);
+    customize.focus();
+  });
+
+  function key(e: KeyboardEvent) {
+    if (e.key !== 'Escape') return;
+    e.stopPropagation();
+    (document.activeElement as HTMLElement | null)?.blur();
+    awake = false;
+  }
+
   onMount(() => {
+    installArrows();
     wake(first ? 5000 : 2800);
     readAlarm();
     const onMove = () => {
@@ -44,12 +67,12 @@
   });
 </script>
 
-<div class={['launch', { awake }]}>
+<div class={['launch', { awake }]} onkeydown={key} role="toolbar" aria-label="Clock options" tabindex="-1">
   <button class={{ icon: !alarm }} onclick={onnight} aria-label={alarm ? `Bedside: alarm at ${alarm}` : 'Bedside: alarms and sleep sounds'} title="Alarms and sleep sounds (A)">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7" /><path d="M12 9.5V13l2.2 1.6M5 4.5 3 6.5M19 4.5l2 2" /></svg>
     {#if alarm}<span>{alarm}</span>{/if}
   </button>
-  <button onclick={onopen} aria-label="Customize this clock" title="Customize (E)">
+  <button bind:this={customize} onclick={onopen} aria-label="Customize this clock" title="Customize (E)">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" /></svg>
     <span>Customize</span>
   </button>
@@ -90,6 +113,11 @@
     cursor: pointer;
   }
   button.icon { padding: 0 11px; }
+  /* Across a room: larger, and clear of the screen's edge. */
+  :global(html.tv) .launch { right: 3vw; bottom: 4vh; gap: 14px; }
+  :global(html.tv) .launch button { height: 60px; padding: 0 26px 0 20px; gap: 12px; font-size: 22px; }
+  :global(html.tv) .launch button.icon { padding: 0 17px; }
+  :global(html.tv) .launch svg { width: 26px; height: 26px; }
   svg {
     width: 17px;
     height: 17px;

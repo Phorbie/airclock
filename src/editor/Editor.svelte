@@ -2,6 +2,8 @@
   The editor. Loaded only when someone edits, so the clock itself stays
   small. The clock keeps running, live, in the space beside the panel (on a
   phone: above the sheet); every change shows at once and is one undo step.
+  With keys or a TV remote the arrows move between the panel's controls
+  (lib/spatial), and move a widget only when it was picked on the clock.
 -->
 <script lang="ts">
   import './editor.css';
@@ -30,6 +32,7 @@
   import WidgetPane from './WidgetPane.svelte';
   import Overlay from './Overlay.svelte';
   import Icon from './Icon.svelte';
+  import { first, go, installArrows } from '../lib/spatial';
 
   let {
     design,
@@ -66,6 +69,8 @@
 
   let selected = $state<string | null>(null);
   let focusZone = $state(false);
+  // Picked on the clock itself, so the arrows move it between slots.
+  let movable = $state(false);
   let view = $state<'none' | 'share' | 'devices'>('none');
   let saved = $state<Saved[]>(listSaved());
   let keyboard = $state(matchMedia('(hover: hover) and (pointer: fine)').matches);
@@ -107,9 +112,22 @@
     announce = 'Redone';
   }
 
-  function select(id: string | null, zone = false) {
+  function select(id: string | null, zone = false, pointer = false) {
+    const was = selected;
     selected = id;
     focusZone = zone;
+    movable = pointer;
+    // The control that had focus may be gone (the list turned into the widget's
+    // pane, or back): keep focus in the panel, for keys and remotes, on the
+    // widget's own row when coming back to the list.
+    if (!pointer)
+      void tick().then(() => {
+        const at = document.activeElement;
+        if (!body || (at && at !== document.body)) return;
+        const row = !id && was ? body.querySelector<HTMLElement>(`[data-row="${CSS.escape(was)}"]`) : null;
+        const f = row ?? first(body);
+        if (f) go(f);
+      });
   }
 
   function add(type: WidgetType) {
@@ -167,7 +185,6 @@
       if (e.key === 'Escape' && typing) (typing as HTMLElement).blur();
       return;
     }
-    const onRange = (e.target as Element | null)?.matches?.('input[type=range]');
     switch (e.key) {
       case 'Escape':
         if (selected) select(null);
@@ -193,15 +210,22 @@
         } else apply(setDisplay(look, 'fill', look.display.fill + (up ? 0.05 : -0.05)), 'fill');
         break;
       }
-      default:
-        if (ARROWS[e.key] && w && !onRange) {
+      default: {
+        // On a control, the arrows belong to lib/spatial.
+        const at = document.activeElement;
+        if (!ARROWS[e.key] || (at && at !== document.body)) return;
+        if (w && movable) {
           const [dx, dy] = ARROWS[e.key];
           const slot = neighbour(w.slot, dx, dy);
           if (slot === w.slot) return;
           apply(moveWidget(look, w.id, slot));
-          break;
+        } else {
+          const f = body && first(body);
+          if (!f) return;
+          go(f);
         }
-        return;
+        break;
+      }
     }
     e.preventDefault();
   }
@@ -210,7 +234,9 @@
   $effect(() => {
     const root = document.documentElement.style;
     if (wide) {
-      root.setProperty('--edit-right', '360px');
+      // TVs draw the panel half as large again (editor.css), for reading across a room.
+      const tv = document.documentElement.classList.contains('tv');
+      root.setProperty('--edit-right', tv ? '540px' : '360px');
       root.removeProperty('--edit-bottom');
     } else {
       root.setProperty('--edit-bottom', '50dvh');
@@ -232,6 +258,7 @@
     const mq = matchMedia('(min-width: 760px)');
     const onWide = () => (wide = mq.matches);
     mq.addEventListener('change', onWide);
+    installArrows();
     void tick().then(() => panel?.focus({ preventScroll: true }));
     return () => mq.removeEventListener('change', onWide);
   });
@@ -246,7 +273,7 @@
 <Overlay
   design={look}
   {selected}
-  onselect={(id) => select(id)}
+  onselect={(id) => select(id, false, true)}
   onmove={(id, slot, index) => apply(moveWidget(look, id, slot, index))}
   onresize={(id, v, key) => apply(resize(look, id, v), key)}
   sizeValue={(id) => sizeOf(look, id)}
@@ -255,6 +282,7 @@
 <aside
   class={['panel', 'ed', { wide, full }]}
   aria-label="Editor"
+  data-nav-scope
   tabindex="-1"
   bind:this={panel}
   transition:fly={wide ? { x: 360, duration: 260, easing: cubicOut, opacity: 1 } : { y: 400, duration: 260, easing: cubicOut, opacity: 1 }}
@@ -341,6 +369,8 @@
     border-left: 1px solid var(--ui-line);
     box-shadow: none;
   }
+  /* TVs: half as large again, for reading across a room (--edit-right follows). */
+  :global(html.tv) .panel.wide { zoom: 1.5; }
   .bar {
     flex: none;
     border-bottom: 1px solid var(--ui-line);

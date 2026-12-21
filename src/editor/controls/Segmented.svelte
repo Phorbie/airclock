@@ -1,4 +1,5 @@
-<!-- One choice from a few, as a row of buttons. -->
+<!-- One choice from a few, as a row of buttons. Left and Right change it; Up and
+     Down leave it for the controls above and below (lib/spatial). -->
 <script lang="ts">
   interface Option {
     value: string;
@@ -16,7 +17,7 @@
 
   function key(e: KeyboardEvent) {
     const i = options.findIndex((o) => o.value === value);
-    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!d) return;
     e.preventDefault();
     e.stopPropagation();

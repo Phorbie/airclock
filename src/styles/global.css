@@ -68,3 +68,8 @@ noscript {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* Focus from keys or a remote: a ring in the text's own color, which reads on
+   any background, and thicker on TVs. The editor and sheets draw their own. */
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+html.tv :focus-visible { outline-width: 4px; outline-offset: 4px; }
