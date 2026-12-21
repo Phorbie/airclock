@@ -1,7 +1,8 @@
 /**
  * Drives the built site like a person would and checks the results:
  * keyboard shortcuts rewrite the link, the editor switches presets, #d= links
- * load, the clock ticks, the service worker installs, /presets renders.
+ * load, the clock ticks, the service worker installs, /presets renders. A
+ * first visit to the plain address gets the start screen, once.
  *
  *   node scripts/smoke.mjs
  */
@@ -30,7 +31,13 @@ const check = (name, ok, detail = '') => {
 const search = () => page.evaluate(() => location.search + location.hash);
 
 await page.goto(base, { waitUntil: 'networkidle' });
-check('default page shows a clock', await page.locator('span.digital').count() === 1);
+const start = page.getByRole('dialog', { name: 'Air Clock' });
+check('a first visit shows the start screen', (await start.count()) === 1 && (await start.locator('.look').count()) === 8);
+await page.getByRole('button', { name: 'Just the time' }).click();
+await page.waitForTimeout(300);
+check('Just the time closes it for good', (await start.count()) === 0 && (await page.evaluate(() => localStorage.getItem('ac:seen'))) === '1');
+await page.reload({ waitUntil: 'networkidle' });
+check('default page shows a clock', (await page.locator('span.digital').count()) === 1 && (await start.count()) === 0);
 
 await page.keyboard.press('s');
 await page.waitForTimeout(300);
@@ -94,11 +101,18 @@ const sw = await page.evaluate(async () => {
 check('service worker installs', sw === 'ready', sw);
 
 await page.goto(base + 'presets', { waitUntil: 'networkidle' });
-check('/presets lists presets and options', (await page.locator('.presets li').count()) >= 12 && (await page.locator('table').count()) > 3);
+check('/presets lists the presets in groups', (await page.locator('.presets li').count()) >= 54 && (await page.locator('.jump a').count()) === 6);
 await page.mouse.move(400, 400);
 await page.mouse.wheel(0, 1200);
 await page.waitForFunction(() => scrollY > 600, null, { timeout: 3000 }).catch(() => {});
 check('/presets scrolls', await page.evaluate(() => scrollY > 600), String(await page.evaluate(() => scrollY)));
+
+await page.goto(base + 'reference', { waitUntil: 'networkidle' });
+check('/reference lists the options', (await page.locator('table').count()) > 3);
+await page.goto(base + '?p=desk', { waitUntil: 'networkidle' });
+await page.keyboard.press('?');
+await page.waitForTimeout(500);
+check('? opens help', (await page.locator('dialog[open][aria-labelledby=help-title]').count()) === 1);
 
 check('no console errors', errors.length === 0, errors.join(' | '));
 await browser.close();

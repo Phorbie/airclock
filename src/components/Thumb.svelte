@@ -71,7 +71,7 @@
   });
 </script>
 
-<div class="thumb" bind:this={box} style:aspect-ratio="{w} / {h}" style:height={cw ? `${(cw * h) / w}px` : null} role="img" aria-label={label}>
+<div class="thumb" bind:this={box} style:aspect-ratio="{w} / {h}" style:height={cw ? `${(cw * h) / w}px` : null} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}>
   {#if built && cw}
     <div class="vp" style:width="{w}px" style:height="{h}px" style:transform="scale({cw / w})">
       <Stage {design} preview scale={cw / w} />

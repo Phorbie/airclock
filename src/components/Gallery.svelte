@@ -1,14 +1,14 @@
 <!--
   The presets page's gallery: every preset running live in its card, with
-  Open and Remix (open it in the editor). Designs saved in this browser come
-  first. Rendered on the server too, so names and links work without script;
+  Open and Remix (open it in the editor), in sections by kind. Designs saved
+  in this browser come first. Rendered on the server too, so names and links work without script;
   the previews start once the page runs. Arrow keys move between the links
   (lib/spatial); on a TV, where a remote has no Tab key, the first arrow
   picks the first link in view.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { PRESETS } from '../lib/presets';
+  import { GROUPS, presetById } from '../lib/presets';
   import type { Saved } from '../lib/saved';
   import Thumb from './Thumb.svelte';
   // Loaded with the page's script, so the clock's own bundle stays small.
@@ -58,14 +58,14 @@
   <ul class="gallery">
     {#each saved as s (s.id)}
       <li>
-        <a class="shot" href={'/' + s.href} aria-label="Open {s.name}"><Thumb design={s.design} label="Preview of {s.name}" /></a>
+        <a class="shot" href={'/' + s.href} tabindex="-1" aria-hidden="true"><Thumb design={s.design} /></a>
         <div class="meta">
           <strong>{s.name}</strong>
           <span>Saved {new Date(s.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
         </div>
         <div class="actions">
-          <a class="btn" href={'/' + s.href}>Open</a>
-          <a class="btn" href={withEdit(s.href)}>Remix</a>
+          <a class="btn" href={'/' + s.href} aria-label="Open {s.name}">Open</a>
+          <a class="btn" href={withEdit(s.href)} aria-label="Remix {s.name}">Remix</a>
           <button class="btn quiet" onclick={() => forget(s.id)} aria-label="Delete {s.name}">Delete</button>
         </div>
       </li>
@@ -73,29 +73,46 @@
   </ul>
 {/if}
 
-<h2>Presets</h2>
-<p class="sub">Each one is live. Open it as it is, or Remix it in the editor.</p>
-<ul class="gallery presets">
-  {#each PRESETS as p (p.id)}
-    <li>
-      <a class="shot" href="/?p={p.id}" aria-label="Open {p.name}">
-        {#if live}<Thumb design={p.design} label="Preview of {p.name}" />{:else}<span class="blank"></span>{/if}
-      </a>
-      <div class="meta">
-        <strong>{p.name}</strong>
-        <span>{p.blurb}</span>
-      </div>
-      <div class="actions">
-        <a class="btn" href="/?p={p.id}">Open</a>
-        <a class="btn" href="/?p={p.id}&edit">Remix</a>
-        <code>?p={p.id}</code>
-      </div>
-    </li>
-  {/each}
-</ul>
+<nav class="jump" aria-label="Kinds of look">
+  {#each GROUPS as g (g.id)}<a href="#{g.id}">{g.name}</a>{/each}
+</nav>
+
+{#each GROUPS as g (g.id)}
+  <h2 id={g.id}>{g.name}</h2>
+  <p class="sub">{g.blurb}</p>
+  <ul class="gallery presets">
+    {#each g.ids.map((id) => presetById(id)!) as p (p.id)}
+      <li>
+        <!-- The picture repeats Open, for a pointer; keys and screen readers use Open itself. -->
+        <a class="shot" href="/?p={p.id}" tabindex="-1" aria-hidden="true">
+          {#if live}<Thumb design={p.design} />{:else}<span class="blank"></span>{/if}
+        </a>
+        <div class="meta">
+          <strong>{p.name}</strong>
+          <span>{p.blurb}</span>
+        </div>
+        <div class="actions">
+          <a class="btn" href="/?p={p.id}" aria-label="Open {p.name}">Open</a>
+          <a class="btn" href="/?p={p.id}&edit" aria-label="Remix {p.name}">Remix</a>
+          <code>?p={p.id}</code>
+        </div>
+      </li>
+    {/each}
+  </ul>
+{/each}
 
 <style>
-  h2 { font-size: 22px; font-weight: 500; margin: 48px 0 4px; }
+  h2 { font-size: 22px; font-weight: 500; margin: 48px 0 4px; scroll-margin-top: 16px; }
+  .jump { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+  .jump a {
+    padding: 6px 14px;
+    border: 1px solid var(--faint);
+    border-radius: 999px;
+    color: inherit;
+    font-size: 14px;
+    text-decoration: none;
+  }
+  .jump a:hover { border-color: var(--muted); }
   .sub { margin: 0 0 16px; color: var(--muted); }
   .gallery {
     list-style: none;

@@ -13,8 +13,9 @@ https://airclock.net/?bk=lava&wx=snow                quick params work for ambie
 https://airclock.net/#d=…                            any design at all
 ```
 
-Press `E` (or tap **Customize**) to edit any of them on the screen itself.
-Every option, preset and city is listed at [/presets](https://airclock.net/presets),
+Press `E` (or tap **Customize**) to edit any of them on the screen itself, and
+`?` for help. The looks are in the [gallery](https://airclock.net/presets); every
+option, quick param and city is listed at [/reference](https://airclock.net/reference),
 which is generated from the same schema the app runs on.
 
 ## This is v2
@@ -133,6 +134,14 @@ v2 is a rewrite. Compared with v1:
     at sunrise.
   - 54 presets, each checked at six screen sizes.
 
+- **Easy to start.** A first visit to the plain address opens a start screen:
+  eight live looks, Make your own, Just the time, and Keep this screen on (a wake
+  lock held on this device, separate from kiosk mode). A shared link skips it.
+  `?` opens help: how designs and links work, every key, and short guides for a
+  TV, an iPad by the bed and a kiosk screen. The gallery is grouped by kind, a
+  wrong address gets a page that leads back, and shared links show a card image
+  (`npm run card` draws it).
+
 - **Old screens too.** The page is compiled for Chrome 69, Safari 12 and Firefox
   68, so an old iPad or a smart TV can be the clock. A few lines in the page's
   head test the browser; one without `color-mix()` or `OffscreenCanvas` also
@@ -159,7 +168,7 @@ v2 is a rewrite. Compared with v1:
 
 `E` edit · `F` fullscreen · `T` theme · `H` 12/24 hours · `S` seconds ·
 `D` date · `K` kiosk · `+` `−` size · `P` presets · `A` bedside (alarms and
-sleep sounds) · `←` `→` previous or next scene
+sleep sounds) · `←` `→` previous or next scene · `?` help
 
 In the editor: `Ctrl/⌘ Z` undo · `Ctrl/⌘ Shift Z` redo · `Ctrl/⌘ D` duplicate ·
 `Delete` remove · arrows move a widget picked on the clock to the next slot ·
@@ -190,10 +199,11 @@ npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, s
 | --- | --- |
 | `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks |
 | `npm run size` | Fails when the JS the clock page loads exceeds 44 KB gzipped; lists the lazy chunks and the old-browser runtime |
-| `npm run smoke` | Keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline |
+| `npm run smoke` | The start screen, keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline, the gallery, the reference and help |
 | `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save. `SHOTS=1` also writes `screens/editor/*.png` |
 | `npm run screens` | Every preset at six viewports (phone, phone landscape, tablet, Pi 800×480, TV, ultrawide) with a fixed time and mocked weather; checks for console errors, widgets off screen or overlapping, and a center that fills too little. Writes `screens/*.png`, contact sheets and `report.json` |
 | `npm run icons` | Renders the app icons |
+| `npm run card` | Draws the social card (`public/card.png`) from a preset on the built site |
 | `npm run cities` | Regenerates the bundled city list (`src/editor/world-cities.ts`) from Natural Earth data |
 | `node scripts/space-data.mjs` | Regenerates the packed stars, constellations, coastlines and city lights (`src/lib/space/*-data.ts`) from d3-celestial and Natural Earth |
 
@@ -230,23 +240,27 @@ src/lib/chime.ts         the bell, synthesized with Web Audio
 src/lib/quotes.ts        the bundled quotes
 src/lib/glyphs.ts        7-segment, dot-matrix, word-clock and binary shapes
 src/lib/fonts.json       the 25 self-hosted fonts (npm run fonts writes fonts.css)
-src/lib/docs.ts          one line of help per option, for the editor and /presets
+src/lib/docs.ts          one line of help per option, for the editor and /reference
 src/lib/ticker.svelte.ts the shared clock, and a once-a-minute one for previews
 src/lib/sizes.ts         one ResizeObserver for everything that measures itself
 src/lib/spatial.ts       arrow keys for TV remotes: focus moves to the nearest control
 src/lib/weather.svelte.ts Open-Meteo feeds, shared per place, cached offline
-src/lib/kiosk.ts         wake lock, cursor hiding, fullscreen gestures
+src/lib/awake.ts         Keep this screen on: the wake lock, also held by kiosk mode
+src/lib/kiosk.ts         kiosk mode: cursor hiding, fullscreen gestures
+src/lib/keys.ts          the one-letter shortcuts that change the design (lazy)
 src/lib/edit.ts          editor operations, undo history, contrast
 src/lib/saved.ts         designs saved in this browser
 src/components/          App, Stage (nine slots), Fit (auto-sizing), widgets,
                          Backdrop, Thumb (a live preview at any size), Gallery,
-                         Launcher, SceneSwitch, Care (dimming, sleep, shift,
-                         chime); every face but plain digits loads on demand
+                         Launcher, Start (the first visit), Help, SceneSwitch,
+                         Care (dimming, sleep, shift, chime); every face but
+                         plain digits loads on demand
 src/components/ambient/  weather, generative backgrounds (WebGL) and the photo frame
 src/components/night/    the bedside mode: alarms, sunrise, sleep sounds, its sheet
 src/editor/              the editor (lazy): panel, overlay, controls, place search,
                          Surprise me
-src/pages/presets.astro  the gallery and reference page, generated at build time
+src/pages/               the clock, the gallery (presets), every option (reference)
+                         and the not-found page; src/layouts/Doc.astro frames the last three
 src/legacy/              old browsers: the loader in the page's head, the runtime it
                          loads, and the build step that adds stylesheet fallbacks
 ```

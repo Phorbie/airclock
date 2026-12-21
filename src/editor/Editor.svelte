@@ -22,8 +22,8 @@
     setDisplay,
     sizeOf,
   } from '../lib/edit';
-  import { listSaved, type Saved } from '../lib/saved';
-  import type { Design, WidgetType } from '../lib/schema';
+  import { freshName, listSaved, saveDesign, type Saved } from '../lib/saved';
+  import { sameDesign, type Design, type WidgetType } from '../lib/schema';
   // Every widget type, whatever the design on screen uses, and scenes.
   import '../lib/schema-more';
   import { sceneView, withScene } from '../lib/scenes';
@@ -39,12 +39,15 @@
     set,
     close,
     start = 'design',
+    pick,
     onscene,
   }: {
     design: Design;
     set: (next: Design) => void;
     close: () => void;
     start?: 'design' | 'presets';
+    /** A widget to open with its place field focused (the weather's "Set one"). */
+    pick?: string;
     /** Which scene is being edited (-1: the design itself), so the page shows it. */
     onscene?: (i: number) => void;
   } = $props();
@@ -71,8 +74,16 @@
   let focusZone = $state(false);
   // Picked on the clock itself, so the arrows move it between slots.
   let movable = $state(false);
-  let view = $state<'none' | 'share' | 'devices'>('none');
+  let view = $state<'none' | 'share' | 'devices' | 'help'>('none');
   let saved = $state<Saved[]>(listSaved());
+  // Save beside Share: one tap keeps the design under Your designs (a name can be set in Share).
+  const isSaved = $derived(saved.some((s) => sameDesign(s.design, design)));
+  function save() {
+    if (isSaved) return;
+    const s = saveDesign(freshName(), $state.snapshot(design) as Design);
+    saved = listSaved();
+    announce = `Saved as ${s.name}. It is first under Start from.`;
+  }
   let keyboard = $state(matchMedia('(hover: hover) and (pointer: fine)').matches);
   let wide = $state(matchMedia('(min-width: 760px)').matches);
   let full = $state(false);
@@ -194,6 +205,9 @@
       case 'E':
         close();
         break;
+      case '?':
+        view = 'help';
+        break;
       case 'Delete':
       case 'Backspace':
         if (!w) return;
@@ -259,7 +273,8 @@
     const onWide = () => (wide = mq.matches);
     mq.addEventListener('change', onWide);
     installArrows();
-    void tick().then(() => panel?.focus({ preventScroll: true }));
+    if (pick && find(design, pick)) select(pick, true);
+    else void tick().then(() => panel?.focus({ preventScroll: true }));
     return () => mq.removeEventListener('change', onWide);
   });
 
@@ -297,8 +312,12 @@
       <button class="ui-icon" onclick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)"><Icon name="undo" /></button>
       <button class="ui-icon" onclick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><Icon name="redo" /></button>
       <span class="spacer"></span>
+      <button class="ui-icon" onclick={() => (view = 'help')} aria-label="Help" title="Help (?)"><Icon name="help" /></button>
       <button class="ui-icon" onclick={() => (view = 'devices')} aria-label="Preview on devices" title="Preview on devices">
         <Icon name="devices" />
+      </button>
+      <button class="ui-btn" onclick={save} aria-pressed={isSaved} title={isSaved ? 'Saved under Your designs' : 'Save to Your designs, in this browser'}>
+        <Icon name={isSaved ? 'check' : 'save'} size={16} />{isSaved ? 'Saved' : 'Save'}
       </button>
       <button class="ui-btn" onclick={() => (view = 'share')}><Icon name="share" size={16} />Share</button>
       <button class="ui-btn primary" onclick={close}>Done</button>
@@ -316,8 +335,12 @@
         onduplicate={duplicate}
       />
     {:else}
-      <ScenesBar {design} view={look} {scene} onpick={pickScene} apply={commit} />
+      <!-- A design with scenes needs its tabs on top (they say what the rest edits);
+           without, Scenes is an advanced extra and sits lower down. -->
+      {#snippet scenesBar()}<ScenesBar {design} view={look} {scene} onpick={pickScene} apply={commit} />{/snippet}
+      {#if design.scenes?.length}{@render scenesBar()}{/if}
       <DesignPane
+        scenes={design.scenes?.length ? undefined : scenesBar}
         design={look}
         inScene={scene >= 0}
         {apply}
@@ -336,6 +359,10 @@
 {#if view === 'share'}
   {#await ShareSheet() then { default: Sheet }}
     <Sheet {design} onclose={() => (view = 'none')} onsaved={() => (saved = listSaved())} />
+  {/await}
+{:else if view === 'help'}
+  {#await import('../components/Help.svelte') then { default: Help }}
+    <Help onclose={() => (view = 'none')} />
   {/await}
 {:else if view === 'devices'}
   {#await Devices() then { default: Strip }}

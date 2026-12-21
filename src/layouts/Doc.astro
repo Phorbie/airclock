@@ -1,0 +1,74 @@
+---
+/**
+ * The site's document pages (gallery, reference, not found): a plain column
+ * with links between them. The clock's own stylesheet is shared, for the
+ * theme and the live previews.
+ */
+import { LOADER } from '../legacy/loader';
+import '../styles/fonts.css';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  here?: 'gallery' | 'reference' | '';
+}
+const { title, description, here = '' } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-theme="auto" class="doc">
+  <head>
+    <meta charset="utf-8" />
+    <script is:inline set:html={LOADER} />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content="https://airclock.net/card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <main>
+      <nav class="top" aria-label="Air Clock">
+        <a class="brand" href="/">Air<span>:</span>Clock</a>
+        <a href="/presets" aria-current={here === 'gallery' ? 'page' : undefined}>Gallery</a>
+        <a href="/reference" aria-current={here === 'reference' ? 'page' : undefined}>Every option</a>
+      </nav>
+      <slot />
+      <footer>
+        <p>Weather from <a href="https://open-meteo.com">Open-Meteo</a>. Stars, their colors and the constellation
+          figures from <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a> (BSD 3-Clause, © 2015 Olaf
+          Frohn). Coastlines and city locations from <a href="https://www.naturalearthdata.com">Natural Earth</a>. The
+          sun, moon and planets, Mars time and star time are worked out on your device.{' '}
+          <a href="/third-party.txt">Notices</a>.</p>
+      </footer>
+    </main>
+  </body>
+</html>
+
+<style is:global>
+  /* The clock's own stylesheet locks html and body in place, and the live previews
+     can load it after this one, so these rules carry a class to win either way. */
+  html.doc, html.doc body { overflow: visible; height: auto; overscroll-behavior: auto; }
+  /* Secondary text on these pages at 4.5:1 or more (the clock's own is quieter). */
+  html.doc { --muted: color-mix(in srgb, var(--ink) 66%, var(--paper)); --faint: color-mix(in srgb, var(--ink) 24%, var(--paper)); }
+  html.doc body { font-family: var(--ui-font); }
+  html.doc main { max-width: 980px; margin: 0 auto; padding: 32px 24px 64px; line-height: 1.55; font-size: 16px; }
+  html.doc main a { color: inherit; }
+  html.doc h1 { font-size: clamp(28px, 5vw, 44px); font-weight: 300; letter-spacing: -0.02em; margin: 26px 0 8px; }
+  html.doc .lead { color: var(--muted); max-width: 60ch; }
+  html.doc code { font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-size: 0.88em; white-space: nowrap; }
+  html.doc kbd { display: inline-block; min-width: 24px; padding: 1px 7px; border: 1px solid var(--faint); border-radius: 5px; font: 13px/1.5 var(--ui-font); text-align: center; }
+</style>
+<style>
+  .top { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; font-size: 15px; }
+  .top a { text-underline-offset: 4px; text-decoration-color: transparent; }
+  .top a:hover, .top a[aria-current] { text-decoration-color: currentColor; }
+  .brand { margin-right: auto; font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; text-decoration: none; }
+  .brand span { color: var(--accent); padding: 0 0.06em; }
+  footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--faint); color: var(--muted); font-size: 14px; }
+</style>

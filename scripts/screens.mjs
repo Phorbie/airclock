@@ -109,6 +109,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
     permissions: ['geolocation'],
     serviceWorkers: 'block',
   });
+  await context.addInitScript(() => localStorage.setItem('ac:seen', '1'));
   await context.route('https://api.open-meteo.com/**', (route) =>
     route.fulfill({ contentType: 'application/json', body: JSON.stringify(WEATHER) }),
   );

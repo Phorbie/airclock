@@ -16,6 +16,8 @@
   --ui-accent: #4f8cff;
   --ui-accent-soft: color-mix(in srgb, #4f8cff 18%, transparent);
   --ui-accent-fg: #fff;
+  /* Under white text: a deeper blue than the accent used as text, for 4.5:1. */
+  --ui-accent-fill: #2f6fec;
   --ui-warn: #ffb44d;
   --ui-danger: #ff6b6b;
   --ui-shadow: 0 10px 40px rgb(0 0 0 / 0.45);
@@ -37,9 +39,10 @@
     --ui-line: #e2e2df;
     --ui-fg: #1a1a1c;
     --ui-muted: #64646c;
-    --ui-faint: #9a9aa0;
-    --ui-accent: #2f6fec;
-    --ui-accent-soft: color-mix(in srgb, #2f6fec 12%, transparent);
+    --ui-faint: #8a8a90;
+    --ui-accent: #2563d9;
+    --ui-accent-soft: color-mix(in srgb, #2563d9 12%, transparent);
+    --ui-accent-fill: #2563d9;
     --ui-warn: #b86e00;
     --ui-danger: #d63a3a;
     --ui-shadow: 0 10px 40px rgb(0 0 0 / 0.16);
@@ -72,8 +75,8 @@ html.tv dialog.ed { zoom: 1.4; }
   transition: background-color 120ms ease;
 }
 .ed .ui-btn:hover { background: var(--ui-hover); }
-.ed .ui-btn.primary { background: var(--ui-accent); border-color: transparent; color: var(--ui-accent-fg); font-weight: 550; }
-.ed .ui-btn.primary:hover { background: color-mix(in srgb, var(--ui-accent) 88%, white); }
+.ed .ui-btn.primary { background: var(--ui-accent-fill); border-color: transparent; color: var(--ui-accent-fg); font-weight: 550; }
+.ed .ui-btn.primary:hover { background: color-mix(in srgb, var(--ui-accent-fill) 90%, black); }
 .ed .ui-btn.ghost { background: transparent; border-color: transparent; }
 .ed .ui-btn.ghost:hover { background: var(--ui-hover); }
 .ed .ui-btn.danger { color: var(--ui-danger); }

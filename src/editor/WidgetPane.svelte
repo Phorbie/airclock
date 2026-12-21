@@ -137,7 +137,7 @@
           value={w.props[k]}
           {tz}
           allowClock={w.type === 'date'}
-          autofocus={focusZone && def.kind === 'zone'}
+          autofocus={focusZone && (def.kind === 'zone' || def.kind === 'location')}
           placeholder={k === 'label' ? labelPlaceholder : ''}
           tokens={k === 'text' ? tokens : undefined}
           swatches={SWATCHES.fg}

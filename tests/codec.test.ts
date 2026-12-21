@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeDesign, fromUrl, readQuick } from '../src/lib/codec';
 import { applyQuick, fromQuery } from '../src/lib/quick';
 import { encodeDesign, toQuick, toUrl } from '../src/lib/link';
-import { DEFAULT_DESIGN, PRESETS, presetById } from '../src/lib/presets';
+import { DEFAULT_DESIGN, GROUPS, PRESETS, presetById } from '../src/lib/presets';
 import { makeWidget, sameDesign, validate, type Design } from '../src/lib/schema';
 
 const roundTrip = async (d: Design) => {
@@ -136,5 +136,13 @@ describe('applyQuick', () => {
     const before = JSON.stringify(DEFAULT_DESIGN);
     applyQuick(DEFAULT_DESIGN, readQuick('?z=tokyo&t=dark&w=paris&d=0&lg=0'));
     expect(JSON.stringify(DEFAULT_DESIGN)).toBe(before);
+  });
+});
+
+describe('gallery groups', () => {
+  it('put every preset in exactly one group', () => {
+    const ids = GROUPS.flatMap((g) => g.ids);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect([...ids].sort()).toEqual(PRESETS.map((p) => p.id).sort());
   });
 });

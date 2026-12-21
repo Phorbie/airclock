@@ -150,6 +150,12 @@ export class Feed {
     this.#timer = setTimeout(() => this.refresh(), ms);
   }
 
+  /** Ask for the location again (after a tap on the note); false if there still is none. */
+  async retry(): Promise<boolean> {
+    await this.refresh();
+    return this.status !== 'denied';
+  }
+
   async refresh() {
     if (!this.#place) {
       if (this.#location === 'auto') {

@@ -24,6 +24,8 @@ const check = (name, ok, detail = '') => {
 
 async function open(options) {
   const context = await browser.newContext({ locale: 'en-US', timezoneId: 'America/New_York', serviceWorkers: 'block', ...options });
+  // Past the start screen (smoke.mjs checks it).
+  await context.addInitScript(() => localStorage.setItem('ac:seen', '1'));
   // No network in tests: the place search answers from the bundled cities.
   await context.route('https://geocoding-api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: '{}' }));
   await context.route('https://api.open-meteo.com/**', (r) =>
@@ -127,10 +129,11 @@ async function pickCity(page, name, tap) {
   await shot(page, 'laptop-share');
   check('share shows a QR code', (await page.getByRole('img', { name: 'QR code of the link' }).count()) === 1);
   await page.getByLabel('Save to my designs').fill('Office wall');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
   check('saving confirms', (await page.getByText('Saved as “Office wall”').count()) === 1);
   await page.keyboard.press('Escape');
   check('the saved design leads Start from', (await page.locator('.start-name').first().textContent()) === 'Office wall');
+  check('Save beside Share shows it is saved', (await page.locator('.bar button[aria-pressed="true"]', { hasText: 'Saved' }).count()) === 1);
   await page.getByRole('button', { name: 'Done' }).click();
   check('Done closes the editor', (await page.locator('aside.panel').count()) === 0);
   check('laptop: no console errors', errors.length === 0, errors.join(' | '));

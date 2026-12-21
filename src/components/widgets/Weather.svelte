@@ -27,6 +27,16 @@
   const old = $derived(!preview && feed.status !== 'ok' && !!r && Date.now() - r.fetched > 20 * 60000);
   const extras = $derived(p.feels || p.rain || p.uv || p.air || p.hourly || p.days > 0 || p.arc || p.moon);
   const more = $derived(extras ? import('./WeatherMore.svelte') : null);
+
+  // No location: ask the browser again, else open this widget's city field in the editor.
+  let asking = $state(false);
+  async function ask(e: MouseEvent) {
+    const id = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-wid]')?.dataset.wid;
+    asking = true;
+    const found = await feed.retry();
+    asking = false;
+    if (!found) dispatchEvent(new CustomEvent('ac:place', { detail: id }));
+  }
 </script>
 
 <div class={['weather', { edge, stale: !preview && feed.status === 'stale' }]} title={r ? `Updated ${updated}` : undefined}>
@@ -51,7 +61,7 @@
     {/if}
     {#if old}<div class="line note">{navigator.onLine ? 'as of' : 'Offline · as of'} {updated}</div>{/if}
   {:else if feed.status === 'denied'}
-    <div class="line note">Weather needs your location or a city</div>
+    <button class="line note ask" onclick={ask} disabled={asking}>Weather needs your location or a city. Set one</button>
   {:else if feed.status === 'error'}
     <div class="line note">{navigator.onLine ? 'Weather unavailable' : 'Offline'}</div>
   {:else}
@@ -72,6 +82,15 @@
   .weather.edge { font-size: 1em; }
   .weather.edge .main { font-size: 1.3em; }
   .stale { opacity: 0.55; }
+  .ask {
+    padding: 0.2em 0;
+    border: 0;
+    border-bottom: 1px solid currentColor;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
   .main {
     display: flex;
     align-items: center;

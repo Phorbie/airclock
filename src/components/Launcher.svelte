@@ -1,6 +1,8 @@
 <!--
   The ways in: a quiet "Customize" button, and beside it the bedside button
-  (alarms and sleep sounds), which shows the next alarm when one is set. On a
+  (alarms and sleep sounds), which shows the next alarm when one is set, and a
+  switch that keeps this screen on (not shown in kiosk mode, which always
+  does, or where the browser cannot). On a
   first visit they show for five seconds, then fade; after that they appear
   while the pointer moves and fade when it rests. A key on a remote or keyboard
   calls them up with Customize focused (`summon` counts those presses); the
@@ -11,21 +13,32 @@
   import { onMount } from 'svelte';
   import { CHANGED, load, nextOf } from '../lib/alarms';
   import { installArrows } from '../lib/spatial';
+  import { canKeepAwake } from '../lib/awake';
 
   let {
     onopen,
     onnight,
     first = false,
     summon = 0,
-  }: { onopen: () => void; onnight: () => void; first?: boolean; summon?: number } = $props();
+    awake = false,
+    onawake,
+  }: {
+    onopen: () => void;
+    onnight: () => void;
+    first?: boolean;
+    summon?: number;
+    awake?: boolean;
+    onawake?: (on: boolean) => void;
+  } = $props();
+  const lockable = canKeepAwake();
   let customize = $state<HTMLButtonElement>();
 
-  let awake = $state(true);
+  let shown = $state(true);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const wake = (ms = 2800) => {
-    awake = true;
+    shown = true;
     clearTimeout(timer);
-    timer = setTimeout(() => (awake = false), ms);
+    timer = setTimeout(() => (shown = false), ms);
   };
 
   let alarm = $state('');
@@ -44,7 +57,7 @@
     if (e.key !== 'Escape') return;
     e.stopPropagation();
     (document.activeElement as HTMLElement | null)?.blur();
-    awake = false;
+    shown = false;
   }
 
   onMount(() => {
@@ -52,7 +65,7 @@
     wake(first ? 5000 : 2800);
     readAlarm();
     const onMove = () => {
-      if (!awake) readAlarm();
+      if (!shown) readAlarm();
       wake();
     };
     addEventListener('pointermove', onMove);
@@ -67,7 +80,18 @@
   });
 </script>
 
-<div class={['launch', { awake }]} onkeydown={key} role="toolbar" aria-label="Clock options" tabindex="-1">
+<div class={['launch', { awake: shown }]} onkeydown={key} role="toolbar" aria-label="Clock options" tabindex="-1">
+  {#if onawake && lockable}
+    <button
+      class={['icon', { on: awake }]}
+      aria-pressed={awake}
+      onclick={() => onawake(!awake)}
+      aria-label="Keep this screen on"
+      title={awake ? 'This screen stays on' : 'Keep this screen on'}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>
+    </button>
+  {/if}
   <button class={{ icon: !alarm }} onclick={onnight} aria-label={alarm ? `Bedside: alarm at ${alarm}` : 'Bedside: alarms and sleep sounds'} title="Alarms and sleep sounds (A)">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7" /><path d="M12 9.5V13l2.2 1.6M5 4.5 3 6.5M19 4.5l2 2" /></svg>
     {#if alarm}<span>{alarm}</span>{/if}
@@ -113,6 +137,7 @@
     cursor: pointer;
   }
   button.icon { padding: 0 11px; }
+  button.on { background: var(--ink); color: var(--paper); border-color: transparent; }
   /* Across a room: larger, and clear of the screen's edge. */
   :global(html.tv) .launch { right: 3vw; bottom: 4vh; gap: 14px; }
   :global(html.tv) .launch button { height: 60px; padding: 0 26px 0 20px; gap: 12px; font-size: 22px; }

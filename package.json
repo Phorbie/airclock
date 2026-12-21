@@ -20,7 +20,8 @@
     "smoke": "node scripts/smoke.mjs",
     "cities": "node scripts/world-cities.mjs",
     "editor": "node scripts/editor.mjs",
-    "fonts": "node scripts/fonts.mjs"
+    "fonts": "node scripts/fonts.mjs",
+    "card": "node scripts/card.mjs"
   },
   "dependencies": {
     "@astrojs/svelte": "^9.1.7",

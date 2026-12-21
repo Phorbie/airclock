@@ -3,6 +3,11 @@
   schedule. Picking one makes the rest of the inspector, and the stage, edit
   that scene.
 -->
+<script module lang="ts">
+  // A scene just added waits for its name (see add).
+  let naming = false;
+</script>
+
 <script lang="ts">
   import { tick } from 'svelte';
   import type { Design } from '../lib/schema';
@@ -42,11 +47,24 @@
   async function add(copyOf: Design = view, name?: string) {
     const d = $state.snapshot(design) as Design;
     const next = setScenes(d, [...(d.scenes ?? []), newScene(d, copyOf, name)]);
+    naming = true;
     apply(next);
     onpick((next.scenes?.length ?? 1) - 1);
     await tick();
-    nameInput?.select();
+    if (naming && nameInput) {
+      naming = false;
+      nameInput.select();
+    }
   }
+  // The first scene moves the bar to the top of the panel, where it is drawn anew.
+  $effect(() => {
+    if (naming && nameInput) {
+      naming = false;
+      nameInput.focus({ preventScroll: true });
+      nameInput.select();
+      nameInput.scrollIntoView({ block: 'nearest' });
+    }
+  });
 
   function remove() {
     const d = $state.snapshot(design) as Design;
@@ -71,13 +89,17 @@
 
 <section class="ui-section scenes">
   <h3 class="ui-title">Scenes</h3>
-  <div class="chips" role="tablist" aria-label="Scenes">
-    <button role="tab" class="chip" aria-selected={scene < 0} onclick={() => onpick(-1)}>Main</button>
-    {#each scenes as sc, i (i)}
-      <button role="tab" class="chip" aria-selected={scene === i} onclick={() => onpick(i)}>
-        <Icon name="scene" size={14} />{sc.name}
-      </button>
-    {/each}
+  <div class="chips">
+    {#if scenes.length}
+      <div class="chips" role="tablist" aria-label="Scenes">
+        <button role="tab" class="chip" aria-selected={scene < 0} onclick={() => onpick(-1)}>Main</button>
+        {#each scenes as sc, i (i)}
+          <button role="tab" class="chip" aria-selected={scene === i} onclick={() => onpick(i)}>
+            <Icon name="scene" size={14} />{sc.name}
+          </button>
+        {/each}
+      </div>
+    {/if}
     {#if scenes.length < MAX_SCENES}
       <button class="chip add" onclick={() => add()} aria-label="Add a scene" title="Add a scene: a copy of this look with its own schedule">
         <Icon name="plus" size={14} />{scenes.length ? '' : 'Add a scene'}
@@ -205,7 +227,7 @@
     font-weight: 600;
     color: var(--ui-muted);
   }
-  .day[aria-pressed='true'] { background: var(--ui-accent); border-color: transparent; color: var(--ui-accent-fg); }
+  .day[aria-pressed='true'] { background: var(--ui-accent-fill); border-color: transparent; color: var(--ui-accent-fg); }
   .presets { display: inline-flex; flex-wrap: wrap; margin-left: 4px; }
   .small { height: 28px; padding: 0 8px; font-size: 12px; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

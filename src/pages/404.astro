@@ -1,0 +1,17 @@
+---
+/** Not found: Cloudflare serves this for any address that is not a page or file. */
+import Doc from '../layouts/Doc.astro';
+---
+
+<Doc title="Not found · Air Clock" description="There is no page at this address.">
+  <h1>Nothing here</h1>
+  <p class="lead">There is no page at this address. A clock’s design lives after the <code>?</code> or <code>#</code>
+    in its link, so every clock opens from <code>airclock.net/</code> itself.</p>
+  <p class="go"><a class="btn" href="/">Open the clock</a> <a class="btn" href="/presets">See the gallery</a></p>
+</Doc>
+
+<style>
+  .go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+  .btn { padding: 10px 18px; border: 1px solid var(--faint); border-radius: 999px; text-decoration: none; }
+  .btn:hover { border-color: var(--muted); }
+</style>

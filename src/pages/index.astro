@@ -28,6 +28,10 @@ const hints = Object.fromEntries(
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta property="og:title" content="Air Clock" />
     <meta property="og:description" content="The most customizable clock for any screen." />
+    <meta property="og:image" content="https://airclock.net/card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <script is:inline define:vars={{ hints }}>
       // Set theme and colors before first paint; the app takes over when it loads.
       (function () {
@@ -49,6 +53,7 @@ const hints = Object.fromEntries(
     </script>
   </head>
   <body>
+    <h1 class="sr-only">Air Clock</h1>
     <App client:only="svelte" />
     <noscript>Air Clock needs JavaScript to tell the time.</noscript>
   </body>

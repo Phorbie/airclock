@@ -370,6 +370,46 @@ export const PRESETS: Preset[] = [
   }),
 ];
 
+/** The gallery's sections. Every preset is in exactly one (a test checks). */
+export const GROUPS: { id: string; name: string; blurb: string; ids: string[] }[] = [
+  {
+    id: 'everyday',
+    name: 'Everyday',
+    blurb: 'Time, date and weather for a desk, a kitchen or a hallway, with timers, countdowns and calendars.',
+    ids: ['minimal', 'desk', 'world', 'analog-world', 'weather', 'forecast', 'calendar', 'month', 'planner', 'kitchen', 'pomodoro', 'newyear', 'quotes', 'hello', 'year'],
+  },
+  {
+    id: 'bedside',
+    name: 'Bedside and night',
+    blurb: 'Dim, warm and kind to a dark room. Set alarms with the clock button beside Customize.',
+    ids: ['nightstand', 'bedside', 'daynight', 'moonlight'],
+  },
+  {
+    id: 'space',
+    name: 'Space',
+    blurb: 'The real sky, the planets where they are today, and the time told by stars, orbits and eclipses.',
+    ids: ['observatory', 'starchart', 'orbit', 'totality', 'stardust', 'solar', 'mars', 'mission', 'stargazer'],
+  },
+  {
+    id: 'dials',
+    name: 'Dials',
+    blurb: 'Analog faces, from a station clock to a chronograph.',
+    ids: ['analog', 'watch', 'railway', 'chrono', 'roman', 'bauhaus'],
+  },
+  {
+    id: 'type',
+    name: 'Type and digits',
+    blurb: 'Flip cards, LEDs, dot matrix, words and bits.',
+    ids: ['flip', 'departures', 'led', 'matrix', 'pixel', 'roll', 'words', 'sentence', 'binary', 'linear', 'poster', 'serif', 'colors'],
+  },
+  {
+    id: 'ambience',
+    name: 'Color and weather',
+    blurb: 'Slow color, the sky outside, and rain or snow on the glass.',
+    ids: ['sky', 'aurora', 'sunset', 'neon', 'rainy', 'snowday', 'lava'],
+  },
+];
+
 export function presetById(id: string): Preset | undefined {
   const k = id.toLowerCase();
   return PRESETS.find((p) => p.id === k);

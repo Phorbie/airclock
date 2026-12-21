@@ -1,8 +1,9 @@
 <!--
   The inspector when no widget is selected: starting points, the widgets,
-  colors, font, layout and screen settings.
+  colors, font, layout, scenes (until a design has some) and screen settings.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { docFor } from '../lib/docs';
   import { DISPLAY, THEME, WIDGETS, WIDGET_TYPES, sameDesign, validate, type Design, type PropDef, type WidgetType, type Zone } from '../lib/schema';
   import { AA, BUILT_IN, contrast, fixContrast, setDisplay, setTheme, shownColors } from '../lib/edit';
@@ -32,6 +33,7 @@
     keyboard,
     startOpen = false,
     inScene = false,
+    scenes,
   }: {
     design: Design;
     apply: (next: Design, key?: string) => void;
@@ -43,6 +45,8 @@
     startOpen?: boolean;
     /** Editing a scene: screen settings belong to the whole design, so they are not shown. */
     inScene?: boolean;
+    /** The Scenes section, when the design has none yet: shown after Layout. */
+    scenes?: Snippet;
   } = $props();
 
   // Display care, for screens that stay on, and how scenes change by hand.
@@ -166,6 +170,7 @@
     ['Ctrl ⇧ Z', 'Redo'],
     ['Esc', 'Back, then close'],
     ['E', 'Close the editor'],
+    ['?', 'Help'],
   ];
 </script>
 
@@ -209,7 +214,7 @@
       </div>
     {/each}
   </div>
-  <a class="all" href="/presets">The gallery and every option</a>
+  <a class="all" href="/presets">All looks, in the gallery</a>
 </section>
 
 <section class="ui-section">
@@ -367,6 +372,8 @@
   />
 </section>
 
+{#if scenes}{@render scenes()}{/if}
+
 {#if !inScene}
   <section class="ui-section">
     <h3 class="ui-title">Screen</h3>
@@ -486,7 +493,7 @@
   }
   .w-name { color: var(--ui-fg); font-weight: 550; }
   .w-sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
-  .w-slot { font-size: 11.5px; color: var(--ui-faint); }
+  .w-slot { font-size: 11.5px; color: var(--ui-muted); }
 
   .palettes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
   .pal {

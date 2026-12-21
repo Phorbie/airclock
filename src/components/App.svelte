@@ -5,8 +5,7 @@
   import { DEFAULT_DESIGN } from '../lib/default';
   import { ticker } from '../lib/ticker.svelte';
   import { toggleFullscreen } from '../lib/fullscreen';
-  import { uses12h } from '../lib/time';
-  import { makeWidget, validate, DISPLAY, type Design } from '../lib/schema';
+  import { validate, type Design } from '../lib/schema';
 
   let design = $state<Design>(validate(DEFAULT_DESIGN));
   let ready = $state(readsNow(location.search, location.hash));
@@ -17,18 +16,38 @@
   // The editor and its button load on demand; until then the page is just the clock.
   let editing = $state(false);
   let editStart = $state<'design' | 'presets'>('design');
+  let editPick = $state<string | undefined>();
   let launcher = $state(false);
   // Keys that called the launcher up (a remote has no pointer to move).
   let summon = $state(0);
   let firstVisit = $state(false);
+  // The start screen: a first visit to the plain address, until a choice is made.
+  let start = $state(false);
+  let help = $state(false);
+  // Keep this screen on: a setting of this device (lib/awake), not of the design.
+  let awake = $state(false);
   // Alarms, sleep sounds and brightness: loaded on first touch, or at once when set.
   let bedside = $state(false);
   let night = $state(false);
   const wantLauncher = () => (launcher = true);
 
-  function edit(start: 'design' | 'presets' = 'design') {
-    editStart = start;
+  function edit(from: 'design' | 'presets' = 'design', pick?: string) {
+    editStart = from;
+    editPick = pick;
     editing = true;
+  }
+
+  /** Close the start screen for good, then do what was picked. */
+  function started(then: () => void) {
+    start = false;
+    try {
+      localStorage.setItem('ac:seen', '1');
+    } catch {}
+    then();
+  }
+  async function keepAwake(on: boolean) {
+    awake = on;
+    (await import('../lib/awake')).setAwake(on);
   }
 
   async function load() {
@@ -75,18 +94,21 @@
   });
 
   $effect(() => {
+    if (!awake) return;
+    let stop: (() => void) | undefined, gone = false;
+    void import('../lib/awake').then((a) => gone || (stop = a.holdAwake()));
+    return () => ((gone = true), stop?.());
+  });
+
+  $effect(() => {
     if (!design.display.kiosk || editing) return;
     let stop: (() => void) | undefined, gone = false;
     void import('../lib/kiosk').then((k) => gone || (stop = k.startKiosk(document.documentElement)));
     return () => ((gone = true), stop?.());
   });
 
-  const clocks = (d: Design) => d.widgets.filter((w) => w.type === 'clock');
-  const step = (v: number, by: number, def: { min: number; max: number }) =>
-    Math.min(def.max, Math.max(def.min, Math.round((v + by) * 100) / 100));
-
   function onKey(e: KeyboardEvent) {
-    if (editing || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (editing || start || help || e.metaKey || e.ctrlKey || e.altKey) return;
     if ((e.target as Element).closest('input, textarea, select, [contenteditable]')) return;
     // A remote's arrows or OK on the bare clock call up its buttons. With scenes,
     // Left and Right still change the scene.
@@ -95,6 +117,13 @@
     if (bare && !night && ['ArrowUp', 'ArrowDown', 'Enter', ...(scenes ? [] : ['ArrowLeft', 'ArrowRight'])].includes(e.key)) {
       launcher = true;
       summon++;
+      e.preventDefault();
+      return;
+    }
+    // T, H, S, D, K, + and − change the design (lib/keys, loaded on first use).
+    if ('thsdk+=-_'.includes(e.key)) {
+      const key = e.key;
+      void import('../lib/keys').then((k) => update((d) => k.changeFor(key, d)));
       e.preventDefault();
       return;
     }
@@ -107,51 +136,15 @@
       case 'F':
         void toggleFullscreen();
         break;
-      case 't':
-        update((d) => {
-          const modes = ['auto', 'dark', 'light', 'sun'] as const;
-          d.theme.mode = modes[(modes.indexOf(d.theme.mode) + 1) % modes.length];
-        });
-        break;
-      case 'h':
-        update((d) => {
-          const next = uses12h(String(clocks(d)[0]?.props.hours ?? 'auto')) ? '24' : '12';
-          for (const c of clocks(d)) c.props.hours = next;
-        });
-        break;
-      case 's':
-        update((d) => {
-          const next = !clocks(d)[0]?.props.seconds;
-          for (const c of clocks(d)) c.props.seconds = next;
-        });
-        break;
-      case 'd':
-        update((d) => {
-          const has = d.widgets.some((w) => w.type === 'date') || clocks(d).some((c) => c.props.date !== 'none');
-          if (has) {
-            d.widgets = d.widgets.filter((w) => w.type !== 'date');
-            for (const c of clocks(d)) c.props.date = 'none';
-          } else d.widgets.push(makeWidget('date', 'tr'));
-        });
-        break;
-      case 'k':
-        update((d) => (d.display.kiosk = !d.display.kiosk));
-        break;
-      case '+':
-      case '=':
-        update((d) => (d.display.fill = step(d.display.fill, 0.05, DISPLAY.fill)));
-        break;
-      case '-':
-      case '_':
-        update((d) => (d.display.fill = step(d.display.fill, -0.05, DISPLAY.fill)));
-        break;
       case 'a':
         night = true;
         break;
       case 'p':
       case 'P':
-      case '?':
         edit('presets');
+        break;
+      case '?':
+        help = true;
         break;
       default:
         return;
@@ -163,6 +156,7 @@
     if (!ready) void load();
     // ?edit (the gallery's Remix links) opens the editor; it is not part of the design.
     const params = new URLSearchParams(location.search);
+    const plain = !location.hash && [...params.keys()].every((k) => k === 'tv');
     if (params.has('tv')) {
       // Read by the head loader already.
       params.delete('tv');
@@ -177,13 +171,18 @@
     }
     try {
       bedside = !!localStorage.getItem('ac:night');
+      awake = localStorage.getItem('ac:awake') === '1';
       firstVisit = !localStorage.getItem('ac:seen');
-      if (firstVisit) {
+      // A shared link opens straight to its design; the start screen waits for a plain visit.
+      if (firstVisit && plain) start = true;
+      else if (firstVisit) {
         localStorage.setItem('ac:seen', '1');
         launcher = true;
       }
     } catch {}
     const onNav = () => void load();
+    const onPlace = (e: Event) => edit('design', (e as CustomEvent<string | undefined>).detail);
+    addEventListener('ac:place', onPlace);
     addEventListener('popstate', onNav);
     addEventListener('hashchange', onNav);
 
@@ -200,6 +199,7 @@
       }, 30 * 60_000);
     }
     return () => {
+      removeEventListener('ac:place', onPlace);
       removeEventListener('popstate', onNav);
       removeEventListener('hashchange', onNav);
       clearInterval(poll);
@@ -225,13 +225,26 @@
 {#if ready && (bedside || launcher || night)}
   {#await import('./night/Bedside.svelte') then { default: Bedside }}<Bedside design={shown} {editing} bind:open={night} />{/await}
 {/if}
-{#if editing}
+{#if help}
+  {#await import('./Help.svelte') then { default: Help }}<Help onclose={() => (help = false)} />{/await}
+{/if}
+{#if start && ready}
+  {#await import('./Start.svelte') then { default: Start }}
+    <Start
+      {awake}
+      onawake={keepAwake}
+      onpick={(d) => started(() => ((launcher = true), setDesign(validate(JSON.parse(JSON.stringify(d))))))}
+      onmake={() => started(() => edit())}
+      onplain={() => started(() => (launcher = true))}
+    />
+  {/await}
+{:else if editing}
   {#await import('../editor/Editor.svelte') then { default: Editor }}
-    <Editor {design} set={setDesign} close={() => (editing = false)} start={editStart} onscene={(i) => (editScene = i)} />
+    <Editor {design} set={setDesign} close={() => (editing = false)} start={editStart} pick={editPick} onscene={(i) => (editScene = i)} />
   {/await}
 {:else if launcher && ready && (!design.display.kiosk || summon)}
   {#await import('./Launcher.svelte') then { default: Launcher }}
-    <Launcher onopen={() => edit()} onnight={() => (night = true)} first={firstVisit} {summon} />
+    <Launcher onopen={() => edit()} onnight={() => (night = true)} first={firstVisit} {summon} {awake} onawake={design.display.kiosk ? undefined : keepAwake} />
   {/await}
 {/if}
 
