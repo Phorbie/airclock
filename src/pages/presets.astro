@@ -44,7 +44,7 @@ const keys = [
 ---
 
 <!doctype html>
-<html lang="en" data-theme="auto">
+<html lang="en" data-theme="auto" class="doc">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -127,7 +127,9 @@ const keys = [
 </html>
 
 <style is:global>
-  html, body { overflow: auto; height: auto; }
+  /* The clock's own stylesheet locks html and body in place, and the live previews
+     can load it after this one, so these rules carry a class to win either way. */
+  html.doc, html.doc body { overflow: visible; height: auto; overscroll-behavior: auto; }
   body { font-family: var(--ui-font); }
 </style>
 <style>

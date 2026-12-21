@@ -95,6 +95,10 @@ check('service worker installs', sw === 'ready', sw);
 
 await page.goto(base + 'presets', { waitUntil: 'networkidle' });
 check('/presets lists presets and options', (await page.locator('.presets li').count()) >= 12 && (await page.locator('table').count()) > 3);
+await page.mouse.move(400, 400);
+await page.mouse.wheel(0, 1200);
+await page.waitForFunction(() => scrollY > 600, null, { timeout: 3000 }).catch(() => {});
+check('/presets scrolls', await page.evaluate(() => scrollY > 600), String(await page.evaluate(() => scrollY)));
 
 check('no console errors', errors.length === 0, errors.join(' | '));
 await browser.close();
