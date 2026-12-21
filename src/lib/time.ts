@@ -46,8 +46,13 @@ export function parts(date: Date, tz?: string): Parts {
     weekday: 'short',
   });
   const out = { y: 0, mo: 0, d: 0, h: 0, mi: 0, s: 0, wd: 0 };
+  // Browsers before hourCycle (Chrome 73, Safari 13) ignore it and answer in 12-hour time,
+  // and some of them call the AM/PM part 'dayperiod'.
+  let half = '';
   for (const p of f.formatToParts(date)) {
-    switch (p.type) {
+    switch (p.type as string) {
+      case 'dayPeriod':
+      case 'dayperiod': half = p.value; break;
       case 'year': out.y = +p.value; break;
       case 'month': out.mo = +p.value; break;
       case 'day': out.d = +p.value; break;
@@ -57,6 +62,7 @@ export function parts(date: Date, tz?: string): Parts {
       case 'weekday': out.wd = WEEKDAYS.indexOf(p.value); break;
     }
   }
+  if (half) out.h = (out.h % 12) + (/p/i.test(half) ? 12 : 0);
   return out;
 }
 
@@ -86,8 +92,9 @@ export function dayDiff(date: Date, tz: string | undefined): number {
 export function uses12h(hours: string, locale?: string): boolean {
   if (hours === '12') return true;
   if (hours === '24') return false;
-  const hc = fmt(locale, { hour: 'numeric' }).resolvedOptions().hourCycle;
-  return hc === 'h12' || hc === 'h11';
+  const o = fmt(locale, { hour: 'numeric' }).resolvedOptions();
+  // Older browsers report only hour12.
+  return o.hourCycle ? o.hourCycle === 'h12' || o.hourCycle === 'h11' : !!o.hour12;
 }
 
 const meridiems = new Map<string, [string, string]>();
@@ -98,7 +105,7 @@ export function meridiemNames(locale?: string): [string, string] {
   if (!m) {
     const f = fmt(locale, { hour: 'numeric', hourCycle: 'h12', timeZone: 'UTC' });
     const pick = (h: number) =>
-      f.formatToParts(new Date(Date.UTC(2000, 0, 1, h))).find((p) => p.type === 'dayPeriod')?.value ??
+      f.formatToParts(new Date(Date.UTC(2000, 0, 1, h))).find((p) => /^dayperiod$/i.test(p.type))?.value ??
       (h < 12 ? 'AM' : 'PM');
     m = [pick(9), pick(21)];
     meridiems.set(key, m);
@@ -284,7 +291,8 @@ export function dayWord(diff: number, locale?: string): string {
     const w = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(diff, 'day');
     return w.charAt(0).toLocaleUpperCase(locale) + w.slice(1);
   } catch {
-    return diff > 0 ? `+${diff} day` : `${diff} day`;
+    // Browsers before Intl.RelativeTimeFormat (Safari 14).
+    return diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : diff > 0 ? `+${diff} days` : `${diff} days`;
   }
 }
 

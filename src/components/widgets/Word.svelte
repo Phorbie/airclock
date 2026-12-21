@@ -58,6 +58,7 @@
     line-height: 1.06;
     font-weight: 300;
     letter-spacing: -0.01em;
+    white-space: normal; /* the fit cell's nowrap; text-wrap alone undoes it only in newer browsers */
     text-wrap: balance;
     display: flex;
     align-items: center;

@@ -45,7 +45,7 @@
 </script>
 
 <div class={['launch', { awake }]}>
-  <button onclick={onnight} aria-label={alarm ? `Bedside: alarm at ${alarm}` : 'Bedside: alarms and sleep sounds'} title="Alarms and sleep sounds (A)">
+  <button class={{ icon: !alarm }} onclick={onnight} aria-label={alarm ? `Bedside: alarm at ${alarm}` : 'Bedside: alarms and sleep sounds'} title="Alarms and sleep sounds (A)">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7" /><path d="M12 9.5V13l2.2 1.6M5 4.5 3 6.5M19 4.5l2 2" /></svg>
     {#if alarm}<span>{alarm}</span>{/if}
   </button>
@@ -89,7 +89,7 @@
     font: 500 14px/1 var(--ui-font);
     cursor: pointer;
   }
-  button:first-child:not(:has(span)) { padding: 0 11px; }
+  button.icon { padding: 0 11px; }
   svg {
     width: 17px;
     height: 17px;

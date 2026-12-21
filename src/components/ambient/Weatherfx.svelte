@@ -251,7 +251,8 @@
     position: absolute;
     left: 0;
     width: calc(34% * var(--s));
-    aspect-ratio: 3.2;
+    height: 0;
+    padding-bottom: calc(34% / 3.2 * var(--s)); /* a 3.2:1 box: padding follows the width */
     background:
       radial-gradient(closest-side, var(--haze), transparent) 10% 70% / 46% 70% no-repeat,
       radial-gradient(closest-side, var(--haze), transparent) 42% 30% / 50% 95% no-repeat,

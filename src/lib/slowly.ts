@@ -6,6 +6,8 @@
  * page is hidden or the screen is asleep. Returns a function that stops it.
  */
 export function slowly(root: Element, fps = 8): () => void {
+  // Before Chrome 84 and Safari 13.1 the animations simply run at the display's rate.
+  if (!root.getAnimations) return () => {};
   const step = 1000 / fps;
   const id = setInterval(() => {
     if (document.hidden || document.documentElement.dataset.sleep) return;

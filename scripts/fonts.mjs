@@ -33,11 +33,15 @@ for (const f of fonts) {
         .replace(/\/\*[^*]*\*\/\s*/, '')
         .replace(/url\(\.\/files\//g, `url(../../${dir}files/`)
         .replace(/,\s*url\([^)]*\.woff\)\s*format\('woff'\)/g, '')
+        // Safari before 17 skips the woff2-variations hint, so the same file again as plain woff2.
+        .replace(/(url\([^)]*\))\s*format\('woff2-variations'\)/g, "$1 format('woff2-variations'), $1 format('woff2')")
         .trim();
       if (face.startsWith('@font-face')) out.push(face, '');
     }
   }
 }
+// The default, ahead of the [data-font] rules so that any of them wins.
+out.push(`:root, .scope { --font: 'Inter Variable', ${FALLBACK.sans}; }`);
 for (const f of fonts) {
   out.push(`[data-font='${f.id}'] { --font: '${f.family}', ${FALLBACK[f.kind]}; }`);
 }

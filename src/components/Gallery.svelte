@@ -95,7 +95,7 @@
     transition: border-color 150ms ease, translate 150ms ease;
   }
   .shot:hover { border-color: var(--muted); translate: 0 -2px; }
-  .blank { display: block; aspect-ratio: 16 / 9; background: var(--faint); opacity: 0.4; }
+  .blank { display: block; height: 0; padding-bottom: 56.25%; background: var(--faint); opacity: 0.4; }
   .meta { display: grid; gap: 2px; }
   .meta span { color: var(--muted); font-size: 14px; }
   .actions { display: flex; align-items: center; gap: 8px; }

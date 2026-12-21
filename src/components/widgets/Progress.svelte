@@ -51,7 +51,7 @@
       </div>
     {/if}
   {:else}
-    <div class="bars" aria-hidden="true">
+    <div class={['bars', { unnamed: !p.labels, bare: !p.percent }]} aria-hidden="true">
       {#each rows as r (r.s)}
         <div class="row" style:--shade="{r.shade}%">
           {#if p.labels}<span class="name">{r.name}</span>{/if}
@@ -101,6 +101,6 @@
     overflow: hidden;
   }
   .fill { display: block; height: 100%; border-radius: inherit; background: var(--tone); }
-  .bars:not(:has(.name)) .row { grid-template-columns: 3em auto; }
-  .bars:not(:has(.pct)) .row { grid-template-columns: auto 3em; }
+  .unnamed .row { grid-template-columns: 3em auto; }
+  .bare .row { grid-template-columns: auto 3em; }
 </style>

@@ -50,6 +50,6 @@
 </div>
 
 <style>
-  .earth { position: relative; width: 3.6em; aspect-ratio: 2; border-radius: 0.05em; overflow: hidden; }
+  .earth { position: relative; width: 3.6em; height: 1.8em; border-radius: 0.05em; overflow: hidden; }
   .earth.edge { width: 17em; border-radius: 0.5em; }
 </style>

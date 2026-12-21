@@ -164,14 +164,14 @@
     {/if}
   {/if}
 
-  <g class={['hand', { eased: motion !== 'sweep' }]} style:rotate="{hour}deg">
+  <g class={['hand', { eased: motion !== 'sweep' }]} style:transform="rotate({hour}deg)">
     {#if hands === 'line'}
       <line class="rod" y1="12" y2="-50" stroke={hourColor} stroke-width={hourW} />
     {:else}
       <path d={hourPath} fill={hourColor} stroke={hourColor} />
     {/if}
   </g>
-  <g class={['hand', { eased: motion !== 'sweep' }]} style:rotate="{minute}deg">
+  <g class={['hand', { eased: motion !== 'sweep' }]} style:transform="rotate({minute}deg)">
     {#if hands === 'line'}
       <line class="rod" y1="14" y2="-80" stroke={minuteColor} stroke-width={minuteW} />
     {:else}
@@ -179,7 +179,7 @@
     {/if}
   </g>
   {#if seconds && dial !== 'chrono'}
-    <g class={['hand', 'second', { eased: motion === 'tick' }]} style:rotate="{second}deg" style:--sc={secondColor}>
+    <g class={['hand', 'second', { eased: motion === 'tick' }]} style:transform="rotate({second}deg)" style:--sc={secondColor}>
       {#if dial === 'railway'}
         <line y1="28" y2="-58" />
         <circle cy="-60" r="8.5" />
@@ -230,7 +230,7 @@
   text.roman { font-size: 15px; letter-spacing: -0.04em; }
   .hand path { stroke-width: 0.6; stroke-linejoin: round; }
   .rod { stroke-linecap: round; }
-  .hand.eased { transition: rotate 220ms cubic-bezier(0.3, 1.7, 0.5, 1); }
+  .hand.eased { transition: transform 220ms cubic-bezier(0.3, 1.7, 0.5, 1); }
   .second line { stroke: var(--sc); stroke-width: 1.6; stroke-linecap: round; }
   .second .weight { stroke-width: 4.5; }
   .second circle { fill: var(--sc); }

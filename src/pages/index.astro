@@ -1,4 +1,5 @@
 ---
+import { LOADER } from '../legacy/loader';
 import App from '../components/App.svelte';
 import { PRESETS } from '../lib/presets';
 import '../styles/fonts.css';
@@ -14,6 +15,7 @@ const hints = Object.fromEntries(
 <html lang="en" data-theme="auto">
   <head>
     <meta charset="utf-8" />
+    <script is:inline set:html={LOADER} />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Air Clock</title>
     <meta name="description" content="The most customizable clock for any screen: world clocks, analog and linear faces, weather, kiosk mode. Every design is a link." />

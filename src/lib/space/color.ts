@@ -19,6 +19,9 @@ export const isLight = (css: string) => {
 
 /** A CSS color expression (variables, color-mix) as the browser computes it, read through a probe element. */
 export function resolveColor(probe: HTMLElement, css: string): string {
+  // Browsers without color-mix() load src/legacy/runtime.js, which works it out.
+  const mix = (window as { __acMix?: (value: string, el: Element) => string }).__acMix;
+  if (mix) return mix(css, probe);
   probe.style.color = '';
   probe.style.color = css;
   return getComputedStyle(probe).color;

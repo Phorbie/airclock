@@ -80,27 +80,27 @@
   {/if}
 
   <!-- The hour planet, ringed. The ring keeps level while the planet goes round. -->
-  <g style:rotate="{hourDeg}deg">
+  <g style:transform="rotate({hourDeg}deg)">
     <g transform="translate(0 {-HOUR_R})">
-      <g style:rotate="{-hourDeg}deg">
+      <g style:transform="rotate({-hourDeg}deg)">
         <path class="ring" d="M-15.5,0A15.5,4.4 0 0 1 15.5,0" stroke={hourColor} />
       </g>
       <circle r="8.6" fill={hourColor} />
       <circle r="8.6" fill="url(#{id}-night)" />
-      <g style:rotate="{-hourDeg}deg">
+      <g style:transform="rotate({-hourDeg}deg)">
         <path class="ring front" d="M-15.5,0A15.5,4.4 0 0 0 15.5,0" stroke={hourColor} />
       </g>
     </g>
   </g>
 
   <!-- The minute planet, and the seconds as its moon. -->
-  <g style:rotate="{minDeg}deg">
+  <g style:transform="rotate({minDeg}deg)">
     <g transform="translate(0 {-MIN_R})">
       {#if seconds}<circle class="moonpath" r={MOON_R} />{/if}
       <circle r="6.4" fill={minuteColor} />
       <circle r="6.4" fill="url(#{id}-night)" />
       {#if seconds}
-        <g style:rotate="{secDeg - minDeg}deg">
+        <g style:transform="rotate({secDeg - minDeg}deg)">
           <circle class="moon" cy={-MOON_R} r="2.5" fill={secondColor} />
         </g>
       {/if}

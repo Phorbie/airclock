@@ -125,6 +125,6 @@
   path { fill: var(--accent-c, var(--ink)); }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.45em 1.1em; margin: 0; }
   dt { color: var(--muted); }
-  dd { margin: 0; text-wrap: pretty; }
+  dd { margin: 0; white-space: normal; text-wrap: pretty; }
   .none { margin: 0; color: var(--muted); }
 </style>

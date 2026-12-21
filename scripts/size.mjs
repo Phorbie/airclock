@@ -9,14 +9,18 @@ import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
-// 40 KB through Phase 5; Phase 6 added the space faces, backgrounds and Mars time to the schema.
-const BUDGET = 41 * 1024;
+// 40 KB through Phase 5; Phase 6 added the space faces, backgrounds and Mars time to the schema;
+// Phase 7 compiles for Chrome 69 and Safari 12, which lowers newer syntax into longer code.
+const BUDGET = 44 * 1024;
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const html = await readFile(dist + 'index.html', 'utf8');
 
 const entries = new Set();
 for (const m of html.matchAll(/(?:src|component-url|renderer-url)="(\/_astro\/[^"]+\.js)"/g)) entries.add(m[1]);
 for (const m of html.matchAll(/import\(["'](\/_astro\/[^"']+\.js)["']\)/g)) entries.add(m[1]);
+// The legacy runtime loads only in browsers that lack color-mix() or OffscreenCanvas.
+const legacy = [...entries].filter((e) => e.includes('/legacy.'));
+for (const e of legacy) entries.delete(e);
 
 const seen = new Map();
 const lazy = new Set();
@@ -54,6 +58,10 @@ for (let grew = true; grew; ) {
 }
 for (const [p, gz] of [...later].filter(([p]) => !seen.has(p)).sort((a, b) => b[1] - a[1])) {
   console.log(`${(gz / 1024).toFixed(1).padStart(6)} KB  ${p}  (lazy, not counted)`);
+}
+for (const p of legacy) {
+  const gz = gzipSync(await readFile(dist + p.slice(1)), { level: 9 }).length;
+  console.log(`${(gz / 1024).toFixed(1).padStart(6)} KB  ${p}  (old browsers only, not counted)`);
 }
 const ok = total <= BUDGET;
 console.log(`\n${ok ? '✓' : '✗'} ${(total / 1024).toFixed(1)} KB of ${BUDGET / 1024} KB budget (gzip -9)`);

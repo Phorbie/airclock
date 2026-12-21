@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import svelte from '@astrojs/svelte';
 import { writeFile } from 'node:fs/promises';
+import legacy from './src/legacy/build.mjs';
 
 // One id per build. The display polls /version.json and reloads itself when a
 // new deploy is live, so a kiosk left running for weeks still picks up fixes.
@@ -18,11 +19,16 @@ const versionFile = {
 export default defineConfig({
   site: 'https://airclock.net',
   output: 'static',
-  integrations: [svelte(), versionFile],
+  integrations: [svelte(), versionFile, legacy()],
   vite: {
     define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
     build: {
       sourcemap: !!process.env.SOURCEMAP,
+      // Old screens matter here: wall-mounted iPads stuck on iOS 12 and 15, and smart TVs
+      // whose browsers run Chromium 69 to 108. Syntax is lowered to what they parse
+      // (private fields, ?., ??=) and Lightning CSS lowers what it can; the rest is
+      // in src/legacy, loaded only by browsers that need it.
+      target: ['chrome69', 'safari12', 'firefox68'],
       rollupOptions: {
         // Svelte's runtime declares no "sideEffects", so every runtime module looks
         // like a dependency of its index, and parts only the editor uses (inputs,

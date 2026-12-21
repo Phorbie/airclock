@@ -55,8 +55,8 @@
     const screen = document.querySelector<HTMLElement>('main.screen');
     if (!screen) return;
     const [x, y] = d.shift ? ORBIT[Math.floor(minute / 3) % ORBIT.length] : [0, 0];
-    screen.style.translate = x || y ? `${x}px ${y}px` : '';
-    return () => (screen.style.translate = '');
+    screen.style.transform = x || y ? `translate(${x}px, ${y}px)` : '';
+    return () => (screen.style.transform = '');
   });
 
   // Chime on the hour (and quarters): sound needs a first tap, and never sounds while the screen is off.

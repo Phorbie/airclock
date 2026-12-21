@@ -31,10 +31,7 @@
   --faint: color-mix(in srgb, var(--ink) 18%, var(--paper));
   --accent: var(--accent-c, var(--muted));
 }
-/* The default font, with no specificity so any [data-font] (fonts.css) or inline --font wins. */
-:where(:root, .scope) {
-  --font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-}
+/* The default font is set in fonts.css, ahead of the [data-font] rules. */
 :root {
   --ui-font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }

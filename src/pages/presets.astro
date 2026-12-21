@@ -1,4 +1,5 @@
 ---
+import { LOADER } from '../legacy/loader';
 /**
  * The gallery and the full reference. The reference is generated from the
  * schema, the presets and the city table at build time; only the gallery's
@@ -47,6 +48,7 @@ const keys = [
 <html lang="en" data-theme="auto" class="doc">
   <head>
     <meta charset="utf-8" />
+    <script is:inline set:html={LOADER} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Gallery and options · Air Clock</title>
     <meta name="description" content="Every Air Clock preset and option. Any design is a link." />

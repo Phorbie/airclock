@@ -50,7 +50,7 @@ v2 is a rewrite. Compared with v1:
   - Color palettes, swatches and a contrast check with a one-tap fix.
   - Live thumbnails of every preset and widget, a preview on six device
     sizes, a share sheet with a QR code, and designs saved in this browser.
-  - The editor loads only when opened: the clock page stays under 41 KB of JS.
+  - The editor loads only when opened: the clock page stays under 44 KB of JS.
 
 - **A look for every screen.** Twelve faces (the four space faces below, and digits, split-flap cards, 7-segment
   LED, dot matrix, a word clock or the time as a sentence, binary, a dial, tracks)
@@ -131,6 +131,26 @@ v2 is a rewrite. Compared with v1:
     at sunrise.
   - 54 presets, each checked at six screen sizes.
 
+- **Old screens too.** The page is compiled for Chrome 69, Safari 12 and Firefox
+  68, so an old iPad or a smart TV can be the clock. A few lines in the page's
+  head test the browser; one without `color-mix()` or `OffscreenCanvas` also
+  loads a small runtime (`src/legacy/runtime.js`, about 5 KB gzipped, never sent to an
+  up-to-date browser) with:
+  - polyfills for what the app calls: `globalThis`, `structuredClone`, `.at()`,
+    `replaceAll`, `ResizeObserver`, `IntersectionObserver`, pointer events from
+    touches, `<dialog>`, and a few more;
+  - `color-mix()` worked out per element, for stylesheets and inline styles,
+    and again when the theme changes;
+  - a check for variable fonts laid out at a fraction of their width (Chromium
+    69 on Linux, the base of some TVs), which hands those to the screen's fonts.
+
+  At build time (`src/legacy/build.mjs`) every stylesheet gets fallbacks that
+  change nothing in a new browser: copies of Svelte's scoped rules without
+  `:where()`, margins for flex `gap`, `vh` for `dvh`, `vw` for container units,
+  plain sizes for `min()`/`max()`/`clamp()`, longhands for `inset`, and
+  `transform` for `translate`, `rotate` and `scale`. The presets are checked in
+  Chromium 69, 79 and 87.
+
 [docs/parity.md](docs/parity.md) maps every v1 option onto v2.
 
 ## Keyboard
@@ -155,8 +175,8 @@ npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, s
 
 | Script | What it does |
 | --- | --- |
-| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me |
-| `npm run size` | Fails when the JS the clock page loads exceeds 41 KB gzipped; lists the lazy chunks |
+| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks |
+| `npm run size` | Fails when the JS the clock page loads exceeds 44 KB gzipped; lists the lazy chunks and the old-browser runtime |
 | `npm run smoke` | Keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline |
 | `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save. `SHOTS=1` also writes `screens/editor/*.png` |
 | `npm run screens` | Every preset at six viewports (phone, phone landscape, tablet, Pi 800×480, TV, ultrawide) with a fixed time and mocked weather; checks for console errors, widgets off screen or overlapping, and a center that fills too little. Writes `screens/*.png`, contact sheets and `report.json` |
@@ -212,6 +232,8 @@ src/components/night/    the bedside mode: alarms, sunrise, sleep sounds, its sh
 src/editor/              the editor (lazy): panel, overlay, controls, place search,
                          Surprise me
 src/pages/presets.astro  the gallery and reference page, generated at build time
+src/legacy/              old browsers: the loader in the page's head, the runtime it
+                         loads, and the build step that adds stylesheet fallbacks
 ```
 
 Weather comes from [Open-Meteo](https://open-meteo.com) and needs no key.

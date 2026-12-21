@@ -80,9 +80,9 @@ check('weather loads on demand', (await page.locator('.weather .temp').count()) 
 
 await page.goto(base + '?p=watch', { waitUntil: 'networkidle' });
 // Hands turn with the CSS rotate property.
-const a1 = await page.locator('.analog .second').evaluate((g) => g.style.rotate);
+const a1 = await page.locator('.analog .second').evaluate((g) => g.style.transform);
 await page.waitForTimeout(120);
-const a2 = await page.locator('.analog .second').evaluate((g) => g.style.rotate);
+const a2 = await page.locator('.analog .second').evaluate((g) => g.style.transform);
 check('sweep moves the second hand between seconds', !!a1 && a1 !== a2, `${a1} → ${a2}`);
 
 const sw = await page.evaluate(async () => {

@@ -5,7 +5,8 @@
   Content changes (9:59 → 10:00) shrink at once but only grow past 3%, so the
   time does not breathe every minute. Measuring at one size and setting another
   can disagree by a rounding step; a size that flips back and forth from frame
-  to frame settles on the smaller of the two, which always fits.
+  to frame settles on the smaller of the two, which always fits, and a long run
+  of changes in quick succession stops.
 -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
@@ -27,6 +28,9 @@
   let measured = $state(false);
   let last = { w: 0, h: 0, n: 0, fill: 0, arrange: '' };
   let flips = 0; // size reversals in a row, each within a few frames of the last
+  let burst = 0; // changes in a row, each within a few frames of the last
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let retries = 0;
   let dir = 0;
   let changedAt = 0;
 
@@ -81,7 +85,16 @@
       const now = performance.now();
       const d = Math.sign(best - size);
       flips = d && d === -dir && now - changedAt < 100 ? flips + 1 : 0;
-      if (flips < 6 || best < size) {
+      // Two arrangements can also swap at one size (the 6px floor, a cell that sizes by
+      // its container): every change re-runs this, so a long run of them stops here.
+      burst = now - changedAt < 100 ? burst + 1 : 0;
+      if (W !== last.w || H !== last.h) retries = 0;
+      if (burst >= 24 && retries < 3) {
+        // Measure again once things settle (fonts arriving can cause a run like this).
+        clearTimeout(retry);
+        retry = setTimeout(() => (retries++, measure()), 300);
+      }
+      if ((flips < 6 || best < size) && burst < 24) {
         size = best;
         cols = bestCols;
         dir = d;
@@ -103,7 +116,10 @@
     ro.observe(box);
     for (const c of box.querySelectorAll('.fit-cell')) ro.observe(c);
     document.fonts?.ready.then(measure);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      clearTimeout(retry);
+    };
   });
 </script>
 
@@ -143,6 +159,8 @@
     justify-content: center;
     align-items: center;
   }
+  /* Flex gap arrived in Chrome 84 and Safari 14.1; the loader marks older ones .nogap. */
+  :global(.nogap) .fit-row > :global(* + *) { margin-left: 0.42em; }
   .fit-cell {
     flex: none;
     display: flex;

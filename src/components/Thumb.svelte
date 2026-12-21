@@ -20,9 +20,9 @@
   });
 </script>
 
-<div class="thumb" bind:this={box} bind:clientWidth={cw} style:aspect-ratio="{w} / {h}" role="img" aria-label={label}>
+<div class="thumb" bind:this={box} bind:clientWidth={cw} style:aspect-ratio="{w} / {h}" style:height={cw ? `${(cw * h) / w}px` : null} role="img" aria-label={label}>
   {#if visible && cw}
-    <div class="vp" style:width="{w}px" style:height="{h}px" style:scale={cw / w}>
+    <div class="vp" style:width="{w}px" style:height="{h}px" style:transform="scale({cw / w})">
       <Stage {design} preview />
     </div>
   {/if}
