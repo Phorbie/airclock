@@ -1,0 +1,9 @@
+// airclock.net is a static site: Cloudflare serves the files Astro builds into ./dist.
+// With this file present, `wrangler deploy` uploads them as is instead of guessing a setup.
+{
+  "name": "airclock",
+  "compatibility_date": "2026-12-16",
+  "assets": {
+    "directory": "./dist"
+  }
+}
