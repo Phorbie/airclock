@@ -72,7 +72,7 @@ gl_FragColor=vec4(col,1.);}`;
 // A layer of stars on a grid: p scaled by d cells per screen height, seed s, size sz, threshold th (higher, fewer).
 const STAR = `float star(vec2 p,float s,float d,float sz,float th){
 vec2 c=floor(p),f=fract(p);float k=h(c+s),b=(k-th)/(1.-th);
-vec2 o=vec2(h(c+s+3.1),h(c+s+7.7))*.8+.1;
+vec2 o=vec2(h(c+s+31.),h(c+s+77.))*.8+.1;
 float tw=b>.6?.6+.4*sin(u_t*(1.+2.*b)+k*90.):1.;
 float r=sz*d/u_r.y*(.7+.6*b);
 return step(th,k)*smoothstep(r,r*.2,length(f-o))*tw*(.35+.65*b);}
@@ -87,10 +87,10 @@ col=mix(col,u_d,clamp(s,0.,1.)*.85);
 gl_FragColor=vec4(col,1.);}`;
 
 const BOKEH = `vec4 disc(vec2 p,float s,float e){
-vec2 c=floor(p),f=fract(p);float k=h(c+s),r=.16+.2*h(c+s+4.3);
-vec2 o=r+(1.-2.*r)*vec2(h(c+s+1.7),h(c+s+8.9));float d=length(f-o);
+vec2 c=floor(p),f=fract(p);float k=h(c+s),r=.16+.2*h(c+s+43.);
+vec2 o=r+(1.-2.*r)*vec2(h(c+s+17.),h(c+s+89.));float d=length(f-o);
 float a=smoothstep(r,r-e,d)*step(.6,k)*(.62+.38*smoothstep(r*.5,r,d));
-return vec4(mix(u_b,u_c,h(c+s+2.2)),a*(.25+.4*k));}
+return vec4(mix(u_b,u_c,h(c+s+22.)),a*(.25+.4*k));}
 void main(){
 vec2 p=gl_FragCoord.xy/u_r.y;float t=u_t*.02;
 vec3 col=mix(u_a,u_b,.06+.08*p.y);
