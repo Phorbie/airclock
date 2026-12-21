@@ -246,7 +246,7 @@
   {/await}
 {:else if launcher && ready && (!design.display.kiosk || summon)}
   {#await import('./Launcher.svelte') then { default: Launcher }}
-    <Launcher onopen={() => edit()} onnight={() => (night = true)} first={firstVisit} {summon} {awake} onawake={design.display.kiosk ? undefined : keepAwake} paired={!!pair} onpair={remote ? undefined : openPair} />
+    <Launcher onopen={() => edit()} onnight={() => (night = true)} first={firstVisit} {summon} {awake} onawake={design.display.kiosk ? undefined : keepAwake} paired={!!pair} onpair={remote ? undefined : openPair} kiosk={design.display.kiosk} />
   {/await}
 {/if}
 

@@ -3,7 +3,10 @@
   (alarms and sleep sounds), which shows the next alarm when one is set, a
   button that pairs a phone to edit this screen (lit while paired), and a
   switch that keeps this screen on (not shown in kiosk mode, which always
-  does, or where the browser cannot). On a
+  does, or where the browser cannot), and a fullscreen button (not shown
+  where the page cannot go fullscreen, as on an iPhone). While they are
+  loaded a double click or double tap on the clock toggles fullscreen too
+  (kiosk mode has its own). On a
   first visit they show for five seconds, then fade; after that they appear
   while the pointer moves and fade when it rests. A key on a remote or keyboard
   calls them up with Customize focused (`summon` counts those presses); the
@@ -15,6 +18,7 @@
   import { CHANGED, load, nextOf } from '../lib/alarms';
   import { installArrows } from '../lib/spatial';
   import { canKeepAwake } from '../lib/awake';
+  import { canFullscreen, doubleTapFullscreen, isFullscreen, onFullscreenChange, toggleFullscreen } from '../lib/fullscreen';
 
   let {
     onopen,
@@ -25,6 +29,7 @@
     onawake,
     paired = false,
     onpair,
+    kiosk = false,
   }: {
     onopen: () => void;
     onnight: () => void;
@@ -34,9 +39,12 @@
     onawake?: (on: boolean) => void;
     paired?: boolean;
     onpair?: () => void;
+    kiosk?: boolean;
   } = $props();
   const lockable = canKeepAwake();
   let customize = $state<HTMLButtonElement>();
+  let full = $state(isFullscreen());
+  let fullable = $state(canFullscreen());
 
   let shown = $state(true);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -76,7 +84,11 @@
     addEventListener('pointermove', onMove);
     addEventListener('pointerdown', onMove);
     addEventListener(CHANGED, readAlarm);
+    const stopChange = onFullscreenChange(() => ((full = isFullscreen()), (fullable = canFullscreen())));
+    const stopTaps = kiosk ? undefined : doubleTapFullscreen();
     return () => {
+      stopChange();
+      stopTaps?.();
       clearTimeout(timer);
       removeEventListener('pointermove', onMove);
       removeEventListener('pointerdown', onMove);
@@ -106,6 +118,11 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7" /><path d="M12 9.5V13l2.2 1.6M5 4.5 3 6.5M19 4.5l2 2" /></svg>
     {#if alarm}<span>{alarm}</span>{/if}
   </button>
+  {#if fullable}
+    <button class="icon" aria-pressed={full} onclick={toggleFullscreen} aria-label="Fullscreen" title={full ? 'Leave fullscreen (F, or double-click)' : 'Fullscreen (F, or double-click the clock)'}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={full ? 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5' : 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'} /></svg>
+    </button>
+  {/if}
   <button bind:this={customize} onclick={onopen} aria-label="Customize this clock" title="Customize (E)">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" /></svg>
     <span>Customize</span>

@@ -1,7 +1,8 @@
 /**
  * Drives the built site like a person would and checks the results:
  * keyboard shortcuts rewrite the link, the editor switches presets, #d= links
- * load, the clock ticks, the service worker installs, /presets renders. A
+ * load, the clock ticks, fullscreen comes and goes by its button and by a
+ * double-click, the service worker installs, /presets renders. A
  * first visit to the plain address gets the start screen, once.
  *
  *   node scripts/smoke.mjs
@@ -111,6 +112,34 @@ check('/presets scrolls', await page.evaluate(() => scrollY > 600), String(await
 await page.goto(base + 'reference', { waitUntil: 'networkidle' });
 check('/reference lists the options', (await page.locator('table').count()) > 3);
 await page.goto(base + '?p=desk', { waitUntil: 'networkidle' });
+
+// Fullscreen: the button beside Customize, and a double-click on the clock.
+const full = () => page.evaluate(() => !!document.fullscreenElement);
+const until = async (fn, ms = 3000) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await fn();
+    if (v || Date.now() > end) return v;
+    await page.waitForTimeout(100);
+  }
+};
+await page.mouse.move(600, 300);
+await page.mouse.move(640, 320);
+const fullButton = page.getByRole('button', { name: 'Fullscreen' });
+await fullButton.waitFor({ timeout: 5000 }).catch(() => {});
+await fullButton.click();
+check('the Fullscreen button fills the screen', await until(full));
+check('and shows as pressed', (await fullButton.getAttribute('aria-pressed')) === 'true');
+await fullButton.click();
+check('and leaves again', await until(async () => !(await full())));
+await page.mouse.dblclick(300, 200);
+check('a double-click on the clock goes fullscreen', await until(full));
+await page.mouse.dblclick(300, 200);
+check('and another leaves', await until(async () => !(await full())));
+await page.mouse.click(300, 200);
+await page.waitForTimeout(500);
+check('a single click does not', !(await full()));
+
 await page.keyboard.press('?');
 await page.waitForTimeout(500);
 check('? opens help', (await page.locator('dialog[open][aria-labelledby=help-title]').count()) === 1);

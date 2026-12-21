@@ -24,7 +24,7 @@
     ['E', 'Customize'],
     ['P', 'Customize, at the starting looks'],
     ['A', 'Bedside: alarms and sleep sounds'],
-    ['F', 'Fullscreen'],
+    ['F', 'Fullscreen; or double-click the clock'],
     ['T', 'Theme: auto, dark, light, by the sun'],
     ['H', '12 or 24 hours'],
     ['S', 'Seconds on or off'],
@@ -91,6 +91,8 @@
           <dd>Press <strong>Customize</strong> (or <kbd>E</kbd>). Start from a look, then click anything on the clock to change it, or drag it to another spot. Undo is always there.</dd>
           <dt>Your design is the link</dt>
           <dd>Every change is written into the page’s address. Bookmark it, or use <strong>Share</strong> for a link and a QR code that open the same clock on another screen. <strong>Save</strong> keeps it under Your designs in this browser.</dd>
+          <dt>Fill the screen</dt>
+          <dd>Press the fullscreen button beside Customize, double-click (or double-tap) the clock, or press <kbd>F</kbd>. Do the same to leave. An iPhone can’t put a page fullscreen: tap Share, then <strong>Add to Home Screen</strong>, and open Air Clock from there.</dd>
           <dt>Edit a screen from your phone</dt>
           <dd>The phone button beside Customize shows a QR code. Scan it, or type its code at <strong>airclock.net/pair</strong>, and every change you make on the phone shows on the screen at once. The screen stays paired until you stop it.</dd>
           <dt>Your calendar</dt>
@@ -125,7 +127,7 @@
               <ol>
                 <li>Open the TV’s web browser and go to <strong>airclock.net</strong>.</li>
                 <li>Press an arrow or OK to bring up the clock’s buttons, then choose the phone button, <strong>Edit from your phone</strong>, and scan its code: your phone is now the TV’s editor. Or use <strong>Customize</strong> on the TV itself: the arrows move between controls, OK presses, and Back goes back.</li>
-                <li>Pick a look, then turn on <strong>Kiosk mode</strong> under Screen, so the page keeps the screen on.</li>
+                <li>Pick a look and choose the fullscreen button beside Customize to hide the browser’s bars. Then turn on <strong>Kiosk mode</strong> under Screen, so the page keeps the screen on.</li>
                 <li>In the TV’s own settings, turn off the screen saver, auto power off and any sleep or eco timer. They can switch the screen off whatever the page asks.</li>
                 <li>If the controls look small, add <code>?tv</code> to the address; <code>?tv=0</code> turns that off.</li>
               </ol>

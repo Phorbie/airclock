@@ -188,7 +188,8 @@ v2 is a rewrite. Compared with v1:
 
 ## Keyboard
 
-`E` edit · `F` fullscreen · `T` theme · `H` 12/24 hours · `S` seconds ·
+`E` edit · `F` fullscreen (or double-click the clock, or the button beside
+Customize) · `T` theme · `H` 12/24 hours · `S` seconds ·
 `D` date · `K` kiosk · `+` `−` size · `P` presets · `A` bedside (alarms and
 sleep sounds) · `←` `→` previous or next scene · `?` help
 

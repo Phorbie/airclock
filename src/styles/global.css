@@ -51,6 +51,8 @@ html, body {
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
+  /* A double tap toggles fullscreen, so it must not zoom. Pinching still does. */
+  touch-action: manipulation;
 }
 
 body { transition: background-color 300ms ease, color 300ms ease; }
