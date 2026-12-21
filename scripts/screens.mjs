@@ -123,6 +123,17 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
     await page.goto(base + query, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(250);
+    // Widgets that load on demand move the layout a few times as they arrive (more slowly on a busy CI
+    // runner): measure once it has held still for two looks in a row, so a shot is never mid-change.
+    const layout = () =>
+      page.evaluate(() => [...document.querySelectorAll('.center, .fit-inner, .slot > .widget')]
+        .map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(','); }).join(';'));
+    for (let i = 0, prev = await layout(); i < 15; i++) {
+      await page.waitForTimeout(200);
+      const now = await layout();
+      if (now === prev) break;
+      prev = now;
+    }
     const file = `${name}--${vpName}.png`;
     await page.screenshot({ path: out + file });
 
