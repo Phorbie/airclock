@@ -79,9 +79,8 @@
       const base = whole ? (canvas.parentElement as HTMLElement).getBoundingClientRect() : box.getBoundingClientRect();
       const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
       const range = document.createRange();
-      mc.fillStyle = mc.strokeStyle = '#fff';
+      mc.fillStyle = '#fff';
       mc.textBaseline = 'middle';
-      mc.lineJoin = 'round';
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {
         const text = n.textContent ?? '';
         const cs = getComputedStyle(n.parentElement!);
@@ -91,14 +90,13 @@
           range.setEnd(n, i + 1);
           const r = range.getBoundingClientRect();
           const px = parseFloat(cs.fontSize) / cell;
-          // Sand wants sturdy strokes: the digits are drawn bold, fitted to the plain glyph's box.
-          mc.font = `800 ${px}px ${cs.fontFamily}`;
-          mc.lineWidth = px * 0.05;
+          // Sand wants sturdy strokes: the digits are drawn bold (not so bold that a 5's notch
+          // closes), fitted to the plain glyph's box.
+          mc.font = `700 ${px}px ${cs.fontFamily}`;
           const natural = mc.measureText(text[i]).width || 1;
           const x = (r.left - base.left) / cell + ox, y = (r.top - base.top + r.height / 2) / cell + oy;
           mc.setTransform(r.width / cell / natural, 0, 0, 1, x, y);
           mc.fillText(text[i], 0, 0);
-          mc.strokeText(text[i], 0, 0);
           mc.setTransform(1, 0, 0, 1, 0, 0);
         }
       }
