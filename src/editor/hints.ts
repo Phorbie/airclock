@@ -28,6 +28,7 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
   shape: { straight: 'Straight', rings: 'Rings' },
   wash: { face: 'On the face', screen: 'Whole screen' },
   code: { digits: 'Each digit', true: 'Whole numbers' },
+  unit: { percent: 'Percent', decimal: '10 hours', beats: 'Beats', unix: 'Unix' },
   planets: { all: 'All eight', inner: 'Mercury to Mars' },
   speed: { real: 'Now', fast: 'A day a second' },
   face: {
@@ -35,6 +36,7 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
     word: 'Words', binary: 'Binary', analog: 'Analog', linear: 'Linear',
     orbit: 'Orbit', constellation: 'Constellation', eclipse: 'Eclipse', stardust: 'Stardust',
     skyband: 'Sky band', chroma: 'Chroma', hex: 'Hex color', tally: 'Tally', minutes: '1,440',
+    equation: 'Equation', fibonacci: 'Fibonacci', numerals: 'Numerals', decimal: 'Decimal',
   },
   dial: { classic: 'Classic', minimal: 'Minimal', railway: 'Railway', chrono: 'Chronograph', roman: 'Roman', bauhaus: 'Bauhaus' },
   background: {
@@ -78,6 +80,7 @@ export const FACE_GROUPS: { name: string; values: string[] }[] = [
   { name: 'Starlight', values: ['constellation', 'eclipse', 'stardust'] },
   { name: 'Bars and colors', values: ['linear', 'skyband', 'chroma', 'hex'] },
   { name: 'Words, bits and counts', values: ['word', 'binary', 'tally', 'minutes'] },
+  { name: 'Mathematics', values: ['equation', 'fibonacci', 'numerals', 'decimal'] },
 ];
 
 /**
@@ -85,7 +88,10 @@ export const FACE_GROUPS: { name: string; values: string[] }[] = [
  * be read: shown under the face picker. Honest about precision, so nobody
  * reads Chroma to the minute.
  */
-export const FACE_GUIDES: Record<string, [guide: string, precision: string]> = {
+type Guide = [guide: string, precision: string];
+const toSecond = (p: Record<string, unknown>, otherwise: string) => (p.seconds ? 'To the second' : otherwise);
+
+export const FACE_GUIDES: Record<string, Guide | ((p: Record<string, unknown>) => Guide)> = {
   linear: ['Each track fills as its hand would go round: hours on top, then minutes, then seconds. Read how far each has filled against its numbers.', 'To the minute'],
   skyband: ['Today from midnight to midnight, colored as the sky is where the clock is, from the real sunrise and sunset. The marker is now.', 'To about a quarter hour'],
   chroma: ['The hour is the color, twelve hues round the wheel from red at 12; the minutes are the shade, deep on the hour and paler every five minutes.', 'To five minutes'],
@@ -93,7 +99,27 @@ export const FACE_GUIDES: Record<string, [guide: string, precision: string]> = {
   binary: ['Each digit as bits, 8 4 2 1 from the top; or, with whole numbers, the hours, minutes and seconds each in a row of bits. Add the place values of the lit ones.', 'To the second'],
   tally: ['The hours, then the minutes, counted in strokes, every fifth struck through the four before it.', 'To the minute'],
   minutes: ['Every minute of the day as a square, 24 rows of 60. The minutes gone are lit; the current one blinks.', 'To the minute'],
+  equation: ['Each minute brings a sum that comes to the hour and one that comes to the minutes. Work them out; with Marks the answers appear small halfway through the minute.', 'To the minute'],
+  fibonacci: ['Squares of 1, 1, 2, 3 and 5. Add the warm ones for the hour and the cool ones for the minutes in fives; a split square counts for both. Each dot is one more minute. A 12-hour clock.', 'To the minute'],
+  numerals: (p) => [
+    {
+      babylonian: 'Base 60, as Babylon counted, which is why an hour has 60 minutes: the hours, minutes and seconds are a digit each, a corner wedge for every ten and an upright wedge for every one. Slanted wedges mark an empty place.',
+      maya: 'Base 20, as the Maya counted: a dot is one and a bar is five, and the upper level counts twenty times as much. The shell is zero.',
+    }[String(p.system)] ?? 'Roman numerals: I is 1, V 5, X 10 and L 50, and a smaller one before a larger is taken away, so XL is 40. N, for nulla, is zero.',
+    toSecond(p, 'To the minute'),
+  ],
+  decimal: (p) => ({
+    decimal: ['French decimal time, decreed in 1793: 10 hours a day, 100 minutes an hour and 100 seconds a minute, so 5:00 is noon and a decimal minute is 86.4 of ours.', toSecond(p, 'To about a minute and a half')],
+    beats: ['The day in 1,000 beats, the same moment everywhere: @000 is midnight in Central Europe (UTC+1), and a beat is 86.4 seconds.', toSecond(p, 'To about a minute and a half')],
+    unix: ['The seconds since the start of 1970, UTC, as computers count time, the same moment everywhere.', 'To the second'],
+  } as Record<string, Guide>)[String(p.unit)] ?? ['How much of the day has gone, in percent: 50% is noon, and each hundredth of a percent is under 9 seconds.', toSecond(p, 'To about 9 seconds')],
 };
+
+/** How to read a clock's face, for its options, if it is one drawn as a picture. */
+export function faceGuide(p: Record<string, unknown>): Guide | undefined {
+  const g = FACE_GUIDES[String(p.face)];
+  return typeof g === 'function' ? g(p) : g;
+}
 
 export const optionLabel = (prop: string, v: string) =>
   OPTION_LABELS[prop]?.[v] ?? v.charAt(0).toUpperCase() + v.slice(1);

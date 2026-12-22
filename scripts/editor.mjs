@@ -273,7 +273,7 @@ async function pickCity(page, name, tap) {
   const faces = page.locator('[role=radiogroup][aria-label="Face"]');
   await faces.waitFor();
   const families = await faces.locator('.family').allTextContents();
-  check('tell: the face picker shows the faces in families', families.includes('Bars and colors') && families.length === 5, families.join(', '));
+  check('tell: the face picker shows the faces in families', families.includes('Mathematics') && families.length === 6, families.join(', '));
   await faces.locator('[data-v=linear]').click();
   await settle(page);
   check('tell: a picture face explains how to read it', /Reads to the minute/.test((await page.locator('.guide').textContent()) ?? ''));
@@ -287,6 +287,17 @@ async function pickCity(page, name, tap) {
   await settle(page);
   check('tell: Chroma offers the whole screen, and no seconds', (await labels()).includes('Color') && !(await page.getByText('Seconds', { exact: true }).count()));
   check('tell: the link keeps the face', /fc=chroma|d=/.test(await link(page)), await link(page));
+  await faces.locator('[data-v=decimal]').click();
+  await settle(page);
+  check('math: Decimal offers what to count', (await labels()).includes('Count'), (await labels()).join(', '));
+  await page.locator('[role=radiogroup][aria-label="Count"] [data-v=decimal]').click();
+  await settle(page);
+  check('math: the guide follows the option', /French decimal time/.test((await page.locator('.guide').textContent()) ?? ''));
+  check('math: the face counts in decimal hours', /^\d:\d\d/.test(((await page.locator('.screen .decimal .value').first().textContent()) ?? '').trim()));
+  await faces.locator('[data-v=equation]').click();
+  await settle(page);
+  check('math: Equation offers how hard, and no seconds', (await labels()).includes('Sums') && !(await page.getByText('Seconds', { exact: true }).count()));
+  check('math: the face writes two sums', (await page.locator('.screen .equation .sum').count()) === 2);
   check('tell: no console errors', errors.length === 0, errors.join(' | '));
   await context.close();
 }

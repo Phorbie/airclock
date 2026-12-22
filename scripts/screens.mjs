@@ -32,6 +32,7 @@ const PRESETS = [
   'observatory', 'starchart', 'orbit', 'totality', 'stardust', 'solar', 'mars', 'mission', 'moonlight',
   'dashboard', 'cover', 'two-places', 'window',
   'rings', 'liquid', 'skyband', 'chroma', 'hex', 'bits', 'tally', 'minutes',
+  'equation', 'fibonacci', 'numerals', 'cuneiform', 'maya', 'percent', 'revolution', 'unix',
 ];
 const CASES = [
   ['default', ''],

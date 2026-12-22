@@ -40,6 +40,10 @@ export const FACE_PROPS = {
   wash: { kind: 'enum', options: ['face', 'screen'], default: 'face', label: 'Color', when: isFace('chroma', 'hex') },
   // Binary
   code: { kind: 'enum', options: ['digits', 'true'], default: 'digits', label: 'Bits', when: isFace('binary') },
+  // Mathematics
+  level: { kind: 'enum', options: ['easy', 'medium', 'hard'], default: 'easy', label: 'Sums', when: isFace('equation') },
+  system: { kind: 'enum', options: ['roman', 'babylonian', 'maya'], default: 'roman', label: 'Numbers', when: isFace('numerals') },
+  unit: { kind: 'enum', options: ['percent', 'decimal', 'beats', 'unix'], default: 'percent', label: 'Count', when: isFace('decimal') },
 } as const satisfies PropMap;
 
 // Join the clock's options right after `face`, where the inspector shows them.

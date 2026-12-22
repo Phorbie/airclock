@@ -67,7 +67,7 @@ export const isFontId = (v: string) => FONT_IDS.includes(v);
  * each with reading help. Their options are declared in schema-faces.ts, which
  * joins the clock's options when a design uses one of them (see withWidgets).
  */
-export const TELL = ['linear', 'skyband', 'chroma', 'hex', 'binary', 'tally', 'minutes'] as const;
+export const TELL = ['linear', 'skyband', 'chroma', 'hex', 'binary', 'tally', 'minutes', 'equation', 'fibonacci', 'numerals', 'decimal'] as const;
 export const FACES = ['digital', 'flip', 'segment', 'matrix', 'word', 'analog', 'orbit', 'constellation', 'eclipse', 'stardust', ...TELL] as const;
 export const DIALS = ['classic', 'minimal', 'railway', 'chrono', 'roman', 'bauhaus'] as const;
 

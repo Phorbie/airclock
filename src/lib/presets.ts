@@ -453,6 +453,39 @@ export const PRESETS: Preset[] = [
     theme: { mode: 'dark', accent: '#ffb000' },
     widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'minutes' } }],
   }),
+  // Mathematics (Phase 10)
+  preset('equation', 'Equation', 'Each minute, a sum for the hour and one for the minutes. The answers appear halfway through.', {
+    theme: { mode: 'light', fg: '#0b1f4d', bg: '#f4f1ea', accent: '#c8102e', font: 'fraunces' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'equation', level: 'medium' } }],
+  }),
+  preset('fibonacci', 'Fibonacci', 'Squares of 1, 1, 2, 3 and 5: the warm ones add up to the hour, the cool ones to the minutes.', {
+    theme: { mode: 'light', fg: '#1a1a1c', bg: '#f5f5f3', accent: '#1a1a1c' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'fibonacci' } }],
+  }),
+  preset('numerals', 'Roman numerals', 'The hours, minutes and seconds in Roman numerals. N, for nulla, is zero.', {
+    theme: { mode: 'dark', fg: '#ecdcb8', bg: '#1a1410', accent: '#b08d57', font: 'bodoni' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'numerals', seconds: true } }],
+  }),
+  preset('cuneiform', 'Cuneiform', 'Base 60 in wedges, as Babylon counted: a digit each for the hours, minutes and seconds.', {
+    theme: { mode: 'light', fg: '#3a2617', bg: '#c9a57e', accent: '#7a4a2a' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'numerals', system: 'babylonian', seconds: true } }],
+  }),
+  preset('maya', 'Maya', 'Base 20 in dots and bars, as the Maya counted, with a shell for zero.', {
+    theme: { mode: 'dark', fg: '#d7ead9', bg: '#10201a', accent: '#5fb38a' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'numerals', system: 'maya' } }],
+  }),
+  preset('percent', 'Day gone', 'How much of the day has gone, in percent, on a scale from midnight to midnight.', {
+    theme: { mode: 'dark', accent: '#ffb000', font: 'sora' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'decimal' } }],
+  }),
+  preset('revolution', 'Decimal time', '10 hours a day and 100 minutes an hour, as France decreed in 1793.', {
+    theme: { mode: 'light', fg: '#3b2f2a', bg: '#fff8e7', accent: '#c0582f', font: 'playfair' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'decimal', unit: 'decimal', seconds: true } }],
+  }),
+  preset('unix', 'Unix time', 'The seconds since 1970, as computers count, with the time under it.', {
+    theme: { mode: 'dark', fg: '#ffb000', bg: '#000000', accent: '#7a5500', font: 'mono' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'decimal', unit: 'unix', reading: 'time' } }],
+  }),
 ];
 
 /** The gallery's sections. Every preset is in exactly one (a test checks). */
@@ -480,6 +513,12 @@ export const GROUPS: { id: string; name: string; blurb: string; ids: string[] }[
     name: 'Ways to tell time',
     blurb: 'The time as a picture to read: tracks, the day’s sky, a color, bits, strokes or squares. Each has marks to read it by; tap it to see the digits.',
     ids: ['linear', 'rings', 'liquid', 'skyband', 'chroma', 'hex', 'binary', 'bits', 'tally', 'minutes'],
+  },
+  {
+    id: 'math',
+    name: 'Mathematics',
+    blurb: 'Sums to work out, Fibonacci squares, Roman, Babylonian and Maya numerals, and the day counted in percent, decimal hours or Unix seconds.',
+    ids: ['equation', 'fibonacci', 'numerals', 'cuneiform', 'maya', 'percent', 'revolution', 'unix'],
   },
   {
     id: 'dials',

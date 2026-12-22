@@ -33,10 +33,10 @@ export const UI: Record<string, Record<string, UI>> = {
     label: 'Label',
     labelStyle: 'Label style',
     face: 'Face',
-    hours: ['Hours', isFace(...DIGITS, 'binary', 'linear', 'tally', 'skyband', 'minutes')],
+    hours: ['Hours', isFace(...DIGITS, 'binary', 'linear', 'tally', 'skyband', 'minutes', 'equation', 'numerals')],
     pad: ['Zero-pad 12-hour time', isFace(...DIGITS)],
     // Faces that tell the time to the minute or coarser have no seconds to show.
-    seconds: ['Seconds', (p) => !['word', 'skyband', 'chroma', 'tally', 'minutes'].includes(String(p.face))],
+    seconds: ['Seconds', (p) => !['word', 'skyband', 'chroma', 'tally', 'minutes', 'equation', 'fibonacci'].includes(String(p.face)) && !(p.face === 'decimal' && p.unit === 'unix')],
     meridiem: ['AM/PM', isFace(...DIGITS)],
     blink: ['Blink colon', isFace('digital', 'segment', 'matrix')],
     change: ['Digit change', isFace('digital')],

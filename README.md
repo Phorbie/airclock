@@ -65,7 +65,7 @@ v2 is a rewrite. Compared with v1:
     and every page shows the time within 2 s with the processor slowed six
     times, as on a cheap TV.
 
-- **A look for every screen.** Seventeen faces (the four space faces below, the
+- **A look for every screen.** Twenty-one faces (the four space faces below, the
   ways to tell time after this, and digits, split-flap cards, 7-segment LED, dot
   matrix, a word clock or the time as a sentence, a dial) and six dials (classic, minimal, railway with the red second hand that waits at
   12, chronograph, Roman, Bauhaus), with hand shapes, hand colors and eased,
@@ -93,6 +93,17 @@ v2 is a rewrite. Compared with v1:
     minutes and seconds.
   - **Tally**: hours and minutes in strokes, struck through in fives.
   - **1,440**: every minute of the day as a square, 24 rows of 60.
+  - **Equation**: each minute, a sum for the hour and one for the minutes, easy
+    (6 × 7), medium ((2 + 5) × 6) or hard (√49 × 6, 4! + 18). The same sums on
+    every screen at the same minute; the answers appear halfway through it.
+  - **Fibonacci**: squares of 1, 1, 2, 3 and 5. The warm ones add up to the
+    hour, the cool ones to the minutes in fives, and a split one counts for
+    both; dots count the minutes between.
+  - **Numerals**: Roman (N, nulla, for zero); Babylonian base 60 in wedges, a
+    digit each for hours, minutes and seconds; or Maya base 20 in dots, bars
+    and shells.
+  - **Decimal**: the day counted another way: percent gone, French decimal
+    time (10 hours of 100 minutes), 1,000 beats, or Unix seconds.
   - Reading help on each: the picture alone, marks and numbers to read it by,
     or those and the plain time. A tap (or OK on a remote) shows the time in
     digits for four seconds, or it can do so every minute. A screen reader
@@ -100,7 +111,9 @@ v2 is a rewrite. Compared with v1:
     how closely: Chroma to five minutes, Hex to the second.
   - Each face is its own chunk, and its options join the clock's only when a
     design uses one. Every one of them reads back right for all 1,440 minutes
-    of a day (tests/tell.test.ts). SVG and CSS only, so old TVs draw them.
+    of a day (tests/tell.test.ts, tests/tell-math.test.ts; Equation's sums
+    are read back from their written text). SVG and CSS only, so old TVs draw
+    them.
 
 - **Clocks that do things.**
   - Countdowns and count-ups to any moment in any zone (the next New Year
@@ -304,6 +317,7 @@ src/lib/chime.ts         the bell, synthesized with Web Audio
 src/lib/quotes.ts        the bundled quotes
 src/lib/glyphs.ts        7-segment, dot-matrix, word-clock and binary shapes
 src/lib/tell.ts          the arithmetic of the picture faces, each with a reader
+src/lib/tell-math.ts     the same for the mathematics faces: sums, Fibonacci, numerals, decimal time
 src/lib/schema-faces.ts  their options, joined to the clock's when needed (lazy)
 src/lib/fonts.json       the 25 self-hosted fonts (npm run fonts writes fonts.css)
 src/lib/docs.ts          one line of help per option, for the editor and /reference
