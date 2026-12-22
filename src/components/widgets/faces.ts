@@ -49,10 +49,14 @@ const LOADERS: Record<string, Loader> = {
   ouroboros: () => import('./tell/Ouroboros.svelte'),
   glyphs: () => import('./tell/Glyphs.svelte'),
   oldhours: () => import('./tell/OldHours.svelte'),
+  balls: () => import('./tell/BallClock.svelte'),
+  movement: () => import('./tell/Movement.svelte'),
+  wall: () => import('./tell/Wall.svelte'),
   orbit: () => import('./Orbit.svelte'),
   constellation: () => import('./Constellation.svelte'),
   eclipse: () => import('./Eclipse.svelte'),
   stardust: () => import('./Stardust.svelte'),
+  sand: () => import('./Sand.svelte'),
 };
 
 /** Which face to draw: plain digits animate their changes only when asked and allowed. */

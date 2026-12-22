@@ -10,12 +10,12 @@ import { CORE_TYPES, DISPLAY, LOOK, THEME, TELL, WIDGETS, WIDGET_BASE, type Prop
 
 const isFace = (...faces: string[]): When => (p) => faces.includes(String(p.face));
 /** Faces that show the time as digits. */
-const DIGITS = ['digital', 'flip', 'segment', 'matrix', 'constellation', 'eclipse', 'stardust'];
+const DIGITS = ['digital', 'flip', 'segment', 'matrix', 'constellation', 'eclipse', 'stardust', 'sand'];
 const NUMERAL_DIALS: string[] = ['classic', 'minimal', 'bauhaus'];
 /** Faces drawn as shapes rather than text: gradient text does not apply to them. */
 /** Faces drawn too coarsely for seconds to show (they still move smoothly). */
-const NO_SECONDS = ['polygon', 'rose', 'sundial', 'candle', 'hourglass', 'incense', 'ouroboros', 'oldhours'];
-const SHAPES: string[] = ['flip', 'segment', 'matrix', 'analog', 'orbit', 'constellation', 'eclipse', 'stardust', ...TELL];
+const NO_SECONDS = ['polygon', 'rose', 'sundial', 'candle', 'hourglass', 'incense', 'ouroboros', 'oldhours', 'balls', 'movement', 'wall', 'sand'];
+const SHAPES: string[] = ['flip', 'segment', 'matrix', 'analog', 'orbit', 'constellation', 'eclipse', 'stardust', 'sand', ...TELL];
 
 type UI = string | [string, When];
 export const UI: Record<string, Record<string, UI>> = {
@@ -35,7 +35,7 @@ export const UI: Record<string, Record<string, UI>> = {
     label: 'Label',
     labelStyle: 'Label style',
     face: 'Face',
-    hours: ['Hours', isFace(...DIGITS, 'binary', 'linear', 'tally', 'skyband', 'minutes', 'equation', 'numerals', 'sundial', 'glyphs')],
+    hours: ['Hours', isFace(...DIGITS, 'binary', 'linear', 'tally', 'skyband', 'minutes', 'equation', 'numerals', 'sundial', 'glyphs', 'wall')],
     pad: ['Zero-pad 12-hour time', isFace(...DIGITS)],
     // Faces that tell the time to the minute or coarser have no seconds to show.
     seconds: ['Seconds', (p) => !['word', 'skyband', 'chroma', 'tally', 'minutes', 'equation', 'fibonacci', ...NO_SECONDS].includes(String(p.face)) && !(p.face === 'decimal' && p.unit === 'unix')],

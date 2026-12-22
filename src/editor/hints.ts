@@ -39,9 +39,11 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
     equation: 'Equation', fibonacci: 'Fibonacci', numerals: 'Numerals', decimal: 'Decimal',
     polygon: 'Polygon', rose: 'Rose', sundial: 'Sundial',
     candle: 'Candle', hourglass: 'Hourglass', incense: 'Incense', ouroboros: 'Ouroboros', glyphs: 'Glyphs', oldhours: 'Old hours',
+    balls: 'Ball clock', sand: 'Sand', movement: 'Movement', wall: 'Sunlit wall',
   },
   solar: { clock: 'Clock time', sun: 'Sun time' },
   old: { planets: 'Planets', temple: 'Temple bells', monastic: 'Monastery' },
+  pour: { digits: 'In the digits', screen: 'Whole screen' },
   dial: { classic: 'Classic', minimal: 'Minimal', railway: 'Railway', chrono: 'Chronograph', roman: 'Roman', bauhaus: 'Bauhaus' },
   background: {
     solid: 'Solid', gradient: 'Gradient', aurora: 'Aurora', sky: 'Sky', image: 'Picture',
@@ -87,6 +89,7 @@ export const FACE_GROUPS: { name: string; values: string[] }[] = [
   { name: 'Mathematics', values: ['equation', 'fibonacci', 'numerals', 'decimal'] },
   { name: 'Geometry', values: ['polygon', 'rose', 'sundial'] },
   { name: 'Fantasy', values: ['candle', 'hourglass', 'incense', 'ouroboros', 'glyphs', 'oldhours'] },
+  { name: 'Physics', values: ['balls', 'sand', 'movement', 'wall'] },
 ];
 
 /**
@@ -143,6 +146,9 @@ export const FACE_GUIDES: Record<string, Guide | ((p: Record<string, unknown>) =
       'The old unequal hours: day and night each in twelve, from the real sunrise and sunset, so summer days have long hours. Each is ruled by a planet: the day\'s own first, then down the old order Saturn, Jupiter, Mars, Sun, Venus, Mercury, Moon.',
     'The old hour, and how far through it',
   ],
+  balls: ['A rolling-ball clock. A ball rides the lift each minute and rolls onto the top rail, a ball for each minute past the five. When a rail fills it tips: its balls run back to the tray and one rolls on to the rail below, which counts the fives; the bottom rail counts the hours, the brass ball that never leaves included.', 'To the minute'],
+  movement: ['An open watch movement, every wheel turning at its true speed: the center wheel once an hour under the minute hand, the fourth wheel once a minute with the small seconds, and the balance beating five times a second. Read the hands as on any dial.', 'To the second, from the small seconds'],
+  wall: ['Sunlight from a window behind you falls on the wall where the real sun puts it, crossing from the west side in the morning to the east in the evening, lower the higher the sun. With Marks, the dotted line is today\'s path of the light, the hours along it.', 'To about half an hour, from the marks; at night the moon may light it'],
 };
 
 /** How to read a clock's face, for its options, if it is one drawn as a picture. */

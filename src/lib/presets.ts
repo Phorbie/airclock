@@ -536,6 +536,27 @@ export const PRESETS: Preset[] = [
     theme: { mode: 'dark', fg: '#eadfc8', bg: '#1b1611', accent: '#9c2f2f', font: 'bodoni' },
     widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'oldhours', old: 'monastic' } }],
   }),
+  // Physics
+  preset('balls', 'Ball clock', 'Steel balls ride a lift and roll onto rails that count minutes, fives and hours, tipping as they fill.', {
+    theme: { mode: 'dark', fg: '#e3e6ea', bg: '#111317', accent: '#c9a24a', font: 'sora' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'balls' } }],
+  }),
+  preset('sand', 'Sand', 'Digits of sand: when one changes, the sand that no longer fits falls out and fresh sand pours in.', {
+    theme: { mode: 'dark', fg: '#f1e3c8', bg: '#17110b', accent: '#e0b46a', font: 'sora' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'sand' } }],
+  }),
+  preset('dunes', 'Dunes', 'Sand over the whole screen with the time pressed into it, collapsing and refilling each minute.', {
+    theme: { mode: 'dark', fg: '#f1e3c8', bg: '#120d08', accent: '#d9ac68', font: 'sora' },
+    widgets: [logo, { type: 'date', slot: 'bc' }, { type: 'clock', slot: 'c', props: { face: 'sand', pour: 'screen' } }],
+  }),
+  preset('movement', 'Movement', 'An open watch movement, every wheel turning at its true speed and the balance beating five times a second.', {
+    theme: { mode: 'dark', fg: '#ece6da', bg: '#0f1114', accent: '#c9a25a', font: 'instrument' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'movement' } }],
+  }),
+  preset('wall', 'Sunlit wall', 'Light from a window behind you crosses the wall where the real sun puts it, with today’s path and its hours.', {
+    theme: { mode: 'dark', fg: '#efe6d8', bg: '#2a231d', accent: '#e8b46a', font: 'fraunces' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'wall', labelStyle: 'none' } }, { type: 'clock', slot: 'bc', props: { seconds: false, labelStyle: 'none' } }],
+  }),
 ];
 
 /** The gallery's sections. Every preset is in exactly one (a test checks). */
@@ -581,6 +602,12 @@ export const GROUPS: { id: string; name: string; blurb: string; ids: string[] }[
     name: 'Fantasy',
     blurb: 'A candle, an hourglass, an incense trail and a serpent; an invented script; and the old unequal hours of the planets, Japan’s temple bells and the monastery.',
     ids: ['candle', 'hourglass', 'incense', 'ouroboros', 'glyphs', 'planetary', 'temple', 'monastery'],
+  },
+  {
+    id: 'physics',
+    name: 'Physics',
+    blurb: 'A rolling-ball clock, sand that pours when the time changes, an open watch movement, and sunlight crossing the wall where the real sun puts it.',
+    ids: ['balls', 'sand', 'dunes', 'movement', 'wall'],
   },
   {
     id: 'dials',

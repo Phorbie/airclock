@@ -68,8 +68,8 @@ export const isFontId = (v: string) => FONT_IDS.includes(v);
  * joins the clock's options when a design uses one of them (see withWidgets).
  */
 export const TELL = ['linear', 'skyband', 'chroma', 'hex', 'binary', 'tally', 'minutes', 'equation', 'fibonacci', 'numerals', 'decimal',
-  'polygon', 'rose', 'sundial', 'candle', 'hourglass', 'incense', 'ouroboros', 'glyphs', 'oldhours'] as const;
-export const FACES = ['digital', 'flip', 'segment', 'matrix', 'word', 'analog', 'orbit', 'constellation', 'eclipse', 'stardust', ...TELL] as const;
+  'polygon', 'rose', 'sundial', 'candle', 'hourglass', 'incense', 'ouroboros', 'glyphs', 'oldhours', 'balls', 'movement', 'wall'] as const;
+export const FACES = ['digital', 'flip', 'segment', 'matrix', 'word', 'analog', 'orbit', 'constellation', 'eclipse', 'stardust', 'sand', ...TELL] as const;
 export const DIALS = ['classic', 'minimal', 'railway', 'chrono', 'roman', 'bauhaus'] as const;
 
 // ---------------------------------------------------------------------------
@@ -191,7 +191,7 @@ export async function withWidgets(src: unknown): Promise<void> {
   const json = JSON.stringify(src) ?? '';
   await Promise.all([
     MORE_TYPES.some((t) => !(t in WIDGETS) && json.includes(`"type":"${t}"`)) && import('./schema-more'),
-    !('reading' in WIDGETS.clock.props) && TELL.some((f) => json.includes(`"face":"${f}"`)) && import('./schema-faces'),
+    !('reading' in WIDGETS.clock.props) && [...TELL, 'sand'].some((f) => json.includes(`"face":"${f}"`)) && import('./schema-faces'),
     !EXTRA.validate && json.includes('"scenes"') && import('./scenes'),
   ]);
 }

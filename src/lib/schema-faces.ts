@@ -1,5 +1,5 @@
 /**
- * Options of the faces that tell time as pictures (TELL in schema.ts). This
+ * Options of the faces that tell time as pictures (TELL in schema.ts), and Sand's. This
  * module joins them to the clock's options when it loads: the clock page loads
  * it only for a design that uses one of those faces (withWidgets), the editor,
  * quick links and the gallery always. Declared here, not in schema.ts, so the
@@ -47,6 +47,8 @@ export const FACE_PROPS = {
   // Geometry and Fantasy
   solar: { kind: 'enum', options: ['clock', 'sun'], default: 'clock', label: 'Hour lines', when: isFace('sundial') },
   old: { kind: 'enum', options: ['planets', 'temple', 'monastic'], default: 'planets', label: 'Hours of', when: isFace('oldhours') },
+  // Physics. Sand is a face of digits, not a picture, but its one option lives here with the rest.
+  pour: { kind: 'enum', options: ['digits', 'screen'], default: 'digits', label: 'Sand', when: isFace('sand') },
 } as const satisfies PropMap;
 
 // Join the clock's options right after `face`, where the inspector shows them.

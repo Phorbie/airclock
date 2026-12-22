@@ -65,7 +65,7 @@ v2 is a rewrite. Compared with v1:
     and every page shows the time within 2 s with the processor slowed six
     times, as on a cheap TV.
 
-- **A look for every screen.** Thirty faces (the four space faces below, the
+- **A look for every screen.** Thirty-four faces (the four space faces below, the
   ways to tell time after this, and digits, split-flap cards, 7-segment LED, dot
   matrix, a word clock or the time as a sentence, a dial) and six dials (classic, minimal, railway with the red second hand that waits at
   12, chronograph, Roman, Bauhaus), with hand shapes, hand colors and eased,
@@ -121,6 +121,21 @@ v2 is a rewrite. Compared with v1:
   - **Old hours**: day and night each in twelve unequal hours from the real
     sunrise and sunset: the planetary hours, Japan's temple hours with their
     animals and bells, or the monastic hours.
+  - Physics, where the time decides how things stand and the physics only
+    moves them there, for the few seconds a change takes:
+    - **Ball clock**: steel balls ride a lift each minute and roll onto three
+      rails that count minutes, fives and hours; a full rail tips, its balls
+      run back to the tray and one rolls on to the rail below.
+    - **Sand**: digits of falling sand. When a digit changes, the sand that
+      no longer fits falls out and fresh sand pours in; or the whole screen
+      is sand with the time pressed into it, collapsing and refilling.
+    - **Movement**: an open watch movement whose wheels turn at their true
+      speeds, the balance beating five times a second.
+    - **Sunlit wall**: the whole screen is a wall, and light from a window
+      behind you falls on it where the real sun puts it, with today's path
+      and its hours; moonlight at night.
+    Previews, low power and reduced motion show them settled, and a still
+    screen costs nothing between changes.
   - Reading help on each: the picture alone, marks and numbers to read it by,
     or those and the plain time. A tap (or OK on a remote) shows the time in
     digits for four seconds, or it can do so every minute. A screen reader
@@ -132,7 +147,9 @@ v2 is a rewrite. Compared with v1:
     tests/tell-shape.test.ts; Equation's sums are read back from their
     written text, and the sundial and old hours are checked against real
     sunrises and the equation of time). SVG and CSS only, so old TVs draw
-    them.
+    them; Sand draws on a canvas, as Stardust does. The ball clock's rails,
+    the sand, the watch's gear train and where the light falls are checked
+    in tests/tell-physics.test.ts.
 
 - **Clocks that do things.**
   - Countdowns and count-ups to any moment in any zone (the next New Year
@@ -196,7 +213,7 @@ v2 is a rewrite. Compared with v1:
     where the sun is near the horizon), the **solar system** slowly circling,
     the **Earth** by day and night, a **nebula**, and the view **from orbit**
     at sunrise.
-  - 55 presets, each checked at six screen sizes.
+  - 92 presets in twelve gallery groups, each checked at six screen sizes.
 
 - **Easy to start.** A first visit to the plain address opens a start screen:
   eight live looks, Make your own, Just the time, and Keep this screen on (a wake
@@ -339,6 +356,7 @@ src/lib/tell.ts          the arithmetic of the picture faces, each with a reader
 src/lib/tell-math.ts     the same for the mathematics faces: sums, Fibonacci, numerals, decimal time
 src/lib/tell-shape.ts    and for the geometry and fantasy faces: shapes, sand, incense, serpent, glyphs
 src/lib/tell-sun.ts      and for those that follow the sun: the sundial and the old hours
+src/lib/tell-physics.ts  and for the physics faces: ball clock rails, sand, the gear train, sunlight on the wall
 src/lib/schema-faces.ts  their options, joined to the clock's when needed (lazy)
 src/lib/fonts.json       the 25 self-hosted fonts (npm run fonts writes fonts.css)
 src/lib/docs.ts          one line of help per option, for the editor and /reference

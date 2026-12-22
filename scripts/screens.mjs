@@ -34,6 +34,7 @@ const PRESETS = [
   'rings', 'liquid', 'skyband', 'chroma', 'hex', 'bits', 'tally', 'minutes',
   'equation', 'fibonacci', 'numerals', 'cuneiform', 'maya', 'percent', 'revolution', 'unix',
   'polygon', 'rose', 'sundial', 'suntime', 'candle', 'hourglass', 'incense', 'ouroboros', 'glyphs', 'planetary', 'temple', 'monastery',
+  'balls', 'sand', 'dunes', 'movement', 'wall',
 ];
 const CASES = [
   ['default', ''],

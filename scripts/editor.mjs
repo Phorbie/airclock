@@ -246,7 +246,12 @@ async function pickCity(page, name, tap) {
   const text = page.getByRole('button', { name: /^Text/ }).first();
   if (await text.count()) await text.click();
   await settle(page);
-  const d = await design();
+  // The link catches up after 250 ms, later on a busy machine.
+  let d = await design();
+  for (let t = 0; t < 30 && d.widgets.length === count; t++) {
+    await page.waitForTimeout(100);
+    d = await design();
+  }
   const added = d.widgets.length === count + 1 ? d.widgets.at(-1) : null;
   const overlap = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
   check('free: a new widget gets a box of its own', !!added?.box && !d.widgets.slice(0, -1).some((w) => overlap(w.box, added.box)), JSON.stringify(added));
@@ -273,7 +278,7 @@ async function pickCity(page, name, tap) {
   const faces = page.locator('[role=radiogroup][aria-label="Face"]');
   await faces.waitFor();
   const families = await faces.locator('.family').allTextContents();
-  check('tell: the face picker shows the faces in families', families.includes('Mathematics') && families.includes('Fantasy') && families.length === 8, families.join(', '));
+  check('tell: the face picker shows the faces in families', families.includes('Mathematics') && families.includes('Physics') && families.length === 9, families.join(', '));
   await faces.locator('[data-v=linear]').click();
   await settle(page);
   check('tell: a picture face explains how to read it', /Reads to the minute/.test((await page.locator('.guide').textContent()) ?? ''));
@@ -312,6 +317,17 @@ async function pickCity(page, name, tap) {
   await faces.locator('[data-v=glyphs]').click();
   await settle(page);
   check('fantasy: Glyphs keeps seconds', (await page.getByText('Seconds', { exact: true }).count()) > 0);
+  await faces.locator('[data-v=sand]').click();
+  await settle(page);
+  check('physics: Sand offers where the sand goes, and no seconds', (await labels()).includes('Sand') && !(await page.getByText('Seconds', { exact: true }).count()), (await labels()).join(', '));
+  check('physics: the sand is drawn in the digits', (await page.locator('.screen .sand canvas.near').count()) === 1);
+  await page.locator('[role=radiogroup][aria-label="Sand"] [data-v=screen]').click();
+  await settle(page);
+  check('physics: whole-screen sand covers the stage behind the widgets', (await page.locator('.screen .stage[data-bleed=sand] > .bleed canvas').count()) === 1);
+  await faces.locator('[data-v=movement]').click();
+  await settle(page);
+  check('physics: leaving Sand takes its layer away', (await page.locator('.screen .stage[data-bleed]').count()) === 0 && (await page.locator('.screen .bleed').count()) === 0);
+  check('physics: Movement draws the train', (await page.locator('.screen svg.movement .wheel').count()) >= 5);
   check('tell: no console errors', errors.length === 0, errors.join(' | '));
   await context.close();
 }
