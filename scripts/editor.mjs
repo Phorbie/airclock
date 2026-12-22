@@ -273,7 +273,7 @@ async function pickCity(page, name, tap) {
   const faces = page.locator('[role=radiogroup][aria-label="Face"]');
   await faces.waitFor();
   const families = await faces.locator('.family').allTextContents();
-  check('tell: the face picker shows the faces in families', families.includes('Mathematics') && families.length === 6, families.join(', '));
+  check('tell: the face picker shows the faces in families', families.includes('Mathematics') && families.includes('Fantasy') && families.length === 8, families.join(', '));
   await faces.locator('[data-v=linear]').click();
   await settle(page);
   check('tell: a picture face explains how to read it', /Reads to the minute/.test((await page.locator('.guide').textContent()) ?? ''));
@@ -298,6 +298,20 @@ async function pickCity(page, name, tap) {
   await settle(page);
   check('math: Equation offers how hard, and no seconds', (await labels()).includes('Sums') && !(await page.getByText('Seconds', { exact: true }).count()));
   check('math: the face writes two sums', (await page.locator('.screen .equation .sum').count()) === 2);
+  await faces.locator('[data-v=oldhours]').click();
+  await settle(page);
+  check('fantasy: Old hours offers whose hours', (await labels()).includes('Hours of'), (await labels()).join(', '));
+  await page.locator('[role=radiogroup][aria-label="Hours of"] [data-v=temple]').click();
+  await settle(page);
+  check('fantasy: the guide follows the option', /Edo/.test((await page.locator('.guide').textContent()) ?? ''));
+  check('fantasy: the face names the temple hour', /^[\u4e00-\u9fff]$/.test(((await page.locator('.screen .oldhours .kanji.big').first().textContent()) ?? '').trim()));
+  await faces.locator('[data-v=sundial]').click();
+  await settle(page);
+  check('geometry: Sundial offers its hour lines, and no seconds', (await labels()).includes('Hour lines') && !(await page.getByText('Seconds', { exact: true }).count()));
+  check('geometry: the face draws a dial', (await page.locator('.screen svg.sundial').count()) === 1);
+  await faces.locator('[data-v=glyphs]').click();
+  await settle(page);
+  check('fantasy: Glyphs keeps seconds', (await page.getByText('Seconds', { exact: true }).count()) > 0);
   check('tell: no console errors', errors.length === 0, errors.join(' | '));
   await context.close();
 }

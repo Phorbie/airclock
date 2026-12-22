@@ -34,7 +34,7 @@ describe('edit operations', () => {
 
   it('coerces values through the schema', () => {
     const clock = DEFAULT_DESIGN.widgets.find((w) => w.type === 'clock')!;
-    expect(setProp(DEFAULT_DESIGN, clock.id, 'face', 'sundial').widgets[2].props.face).toBe('digital');
+    expect(setProp(DEFAULT_DESIGN, clock.id, 'face', 'cuckoo').widgets[2].props.face).toBe('digital');
     expect(setProp(DEFAULT_DESIGN, clock.id, 'nope', 1)).toBe(DEFAULT_DESIGN);
     expect(setTheme(DEFAULT_DESIGN, 'fg', 'F00').theme.fg).toBe('#ff0000');
     expect(setDisplay(DEFAULT_DESIGN, 'fill', 4).display.fill).toBe(1);

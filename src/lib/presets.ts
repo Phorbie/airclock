@@ -486,6 +486,56 @@ export const PRESETS: Preset[] = [
     theme: { mode: 'dark', fg: '#ffb000', bg: '#000000', accent: '#7a5500', font: 'mono' },
     widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'decimal', unit: 'unix', reading: 'time' } }],
   }),
+  // Geometry (Phase 10)
+  preset('polygon', 'Polygon', 'A corner for each hour, from a triangle at 3 to twelve corners at 12, its outline drawn round by the minutes.', {
+    theme: { mode: 'dark', fg: '#e8eef5', bg: '#0c1220', accent: '#5ec8ff', font: 'sora' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'polygon' } }],
+  }),
+  preset('rose', 'Rose', 'A rose with a petal for each hour, drawn by a pen that goes once round in the hour.', {
+    theme: { mode: 'light', fg: '#3d1f2b', bg: '#fbf3f0', accent: '#d1495b', font: 'fraunces' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'rose' } }],
+  }),
+  preset('sundial', 'Sundial', 'The real sun’s shadow where you are, on hour lines set so it reads the clock.', {
+    theme: { mode: 'light', fg: '#2f2a24', bg: '#e9e4da', accent: '#b5832a', font: 'playfair' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'sundial' } }],
+  }),
+  preset('suntime', 'Sun time', 'A true sundial: the sun’s own time, ahead of or behind the clock by the place and the season.', {
+    theme: { mode: 'dark', fg: '#efe2c4', bg: '#1d1a14', accent: '#c9a14a', font: 'instrument' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'sundial', solar: 'sun' } }],
+  }),
+  // Fantasy (Phase 10)
+  preset('candle', 'Candle', 'A candle clock lit at 12 that burns down a ring an hour.', {
+    theme: { mode: 'dark', fg: '#f3e6cc', bg: '#140f0b', accent: '#b3261e', font: 'fraunces' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'candle' } }],
+  }),
+  preset('hourglass', 'Hourglass', 'The sand runs through once an hour and the glass turns over on the hour.', {
+    theme: { mode: 'light', fg: '#3a2e22', bg: '#efe6d2', accent: '#c8963e', font: 'playfair' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'hourglass' } }],
+  }),
+  preset('incense', 'Incense', 'A trail of incense in twelve rows, one burned each hour, as old Chinese seal clocks kept time.', {
+    theme: { mode: 'light', fg: '#3b2a1f', bg: '#e8dcc6', accent: '#b5562b', font: 'serif' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'incense' } }],
+  }),
+  preset('ouroboros', 'Ouroboros', 'A serpent whose head points to the hour, growing a scale a minute until it bites its tail.', {
+    theme: { mode: 'dark', fg: '#e7dfc6', bg: '#0e1512', accent: '#4fb477', font: 'bodoni' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'ouroboros' } }],
+  }),
+  preset('glyphs', 'Glyphs', 'The time in an invented script of staves and twigs, with its key.', {
+    theme: { mode: 'dark', fg: '#e9e6ff', bg: '#16122b', accent: '#8f7cff', font: 'sora' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'glyphs' } }],
+  }),
+  preset('planetary', 'Planetary hours', 'Day and night in twelve unequal hours from the real sunrise and sunset, each ruled by a planet.', {
+    theme: { mode: 'dark', fg: '#e8e4d8', bg: '#0d1324', accent: '#f0c75e', font: 'playfair' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'oldhours' } }],
+  }),
+  preset('temple', 'Temple bells', 'Japan’s old hours: six of day and six of night, named for animals and rung in bells.', {
+    theme: { mode: 'light', fg: '#2b2522', bg: '#f3ece0', accent: '#b7282e', font: 'instrument' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'oldhours', old: 'temple' } }],
+  }),
+  preset('monastery', 'Monastery', 'The hours of prayer, Prime to Vigils, kept by the sun as a monastery kept them.', {
+    theme: { mode: 'dark', fg: '#eadfc8', bg: '#1b1611', accent: '#9c2f2f', font: 'bodoni' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'oldhours', old: 'monastic' } }],
+  }),
 ];
 
 /** The gallery's sections. Every preset is in exactly one (a test checks). */
@@ -519,6 +569,18 @@ export const GROUPS: { id: string; name: string; blurb: string; ids: string[] }[
     name: 'Mathematics',
     blurb: 'Sums to work out, Fibonacci squares, Roman, Babylonian and Maya numerals, and the day counted in percent, decimal hours or Unix seconds.',
     ids: ['equation', 'fibonacci', 'numerals', 'cuneiform', 'maya', 'percent', 'revolution', 'unix'],
+  },
+  {
+    id: 'geometry',
+    name: 'Geometry',
+    blurb: 'A shape with a corner for each hour, a rose with a petal for each, and a sundial casting the real sun’s shadow where you are.',
+    ids: ['polygon', 'rose', 'sundial', 'suntime'],
+  },
+  {
+    id: 'fantasy',
+    name: 'Fantasy',
+    blurb: 'A candle, an hourglass, an incense trail and a serpent; an invented script; and the old unequal hours of the planets, Japan’s temple bells and the monastery.',
+    ids: ['candle', 'hourglass', 'incense', 'ouroboros', 'glyphs', 'planetary', 'temple', 'monastery'],
   },
   {
     id: 'dials',

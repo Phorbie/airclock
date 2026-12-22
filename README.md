@@ -65,7 +65,7 @@ v2 is a rewrite. Compared with v1:
     and every page shows the time within 2 s with the processor slowed six
     times, as on a cheap TV.
 
-- **A look for every screen.** Twenty-one faces (the four space faces below, the
+- **A look for every screen.** Thirty faces (the four space faces below, the
   ways to tell time after this, and digits, split-flap cards, 7-segment LED, dot
   matrix, a word clock or the time as a sentence, a dial) and six dials (classic, minimal, railway with the red second hand that waits at
   12, chronograph, Roman, Bauhaus), with hand shapes, hand colors and eased,
@@ -104,6 +104,23 @@ v2 is a rewrite. Compared with v1:
     and shells.
   - **Decimal**: the day counted another way: percent gone, French decimal
     time (10 hours of 100 minutes), 1,000 beats, or Unix seconds.
+  - **Polygon**: a corner for each hour, a triangle at 3 up to twelve corners
+    at 12 (a ring at 1, a lens at 2), its outline drawn round by the minutes.
+  - **Rose**: the curve r = |cos(hθ/2)| has a petal for each hour, drawn by a
+    pen that goes once round in the hour.
+  - **Sundial**: a garden dial where the clock is, the gnomon's shadow cast
+    by the real sun, on lines of sun time or lines set so the shadow reads
+    clock time; at night a dashed line for the sun and a moon shadow.
+  - **Candle**, **Hourglass** and **Incense**: a candle clock that burns a ring
+    an hour, sand that runs through each hour and a glass that turns over on
+    it, and an incense seal of twelve rows lit at 12.
+  - **Ouroboros**: a serpent whose head is the hour hand and whose body grows
+    a scale a minute until it bites its tail.
+  - **Glyphs**: an invented script, each digit a stave with twigs worth 1, 2,
+    4 and 8, with its key.
+  - **Old hours**: day and night each in twelve unequal hours from the real
+    sunrise and sunset: the planetary hours, Japan's temple hours with their
+    animals and bells, or the monastic hours.
   - Reading help on each: the picture alone, marks and numbers to read it by,
     or those and the plain time. A tap (or OK on a remote) shows the time in
     digits for four seconds, or it can do so every minute. A screen reader
@@ -111,8 +128,10 @@ v2 is a rewrite. Compared with v1:
     how closely: Chroma to five minutes, Hex to the second.
   - Each face is its own chunk, and its options join the clock's only when a
     design uses one. Every one of them reads back right for all 1,440 minutes
-    of a day (tests/tell.test.ts, tests/tell-math.test.ts; Equation's sums
-    are read back from their written text). SVG and CSS only, so old TVs draw
+    of a day (tests/tell.test.ts, tests/tell-math.test.ts,
+    tests/tell-shape.test.ts; Equation's sums are read back from their
+    written text, and the sundial and old hours are checked against real
+    sunrises and the equation of time). SVG and CSS only, so old TVs draw
     them.
 
 - **Clocks that do things.**
@@ -318,6 +337,8 @@ src/lib/quotes.ts        the bundled quotes
 src/lib/glyphs.ts        7-segment, dot-matrix, word-clock and binary shapes
 src/lib/tell.ts          the arithmetic of the picture faces, each with a reader
 src/lib/tell-math.ts     the same for the mathematics faces: sums, Fibonacci, numerals, decimal time
+src/lib/tell-shape.ts    and for the geometry and fantasy faces: shapes, sand, incense, serpent, glyphs
+src/lib/tell-sun.ts      and for those that follow the sun: the sundial and the old hours
 src/lib/schema-faces.ts  their options, joined to the clock's when needed (lazy)
 src/lib/fonts.json       the 25 self-hosted fonts (npm run fonts writes fonts.css)
 src/lib/docs.ts          one line of help per option, for the editor and /reference

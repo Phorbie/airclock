@@ -16,7 +16,7 @@ describe('validate', () => {
       display: { fill: 9, scale: 'big' },
       widgets: [
         { type: 'toaster', slot: 'c' },
-        { type: 'clock', slot: 'nowhere', props: { face: 'sundial', seconds: '1', zone: 'Mars/Olympus', label: 'x'.repeat(99) } },
+        { type: 'clock', slot: 'nowhere', props: { face: 'cuckoo', seconds: '1', zone: 'Mars/Olympus', label: 'x'.repeat(99) } },
       ],
     });
     expect(d.theme.mode).toBe('auto');

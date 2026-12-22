@@ -13,6 +13,8 @@ const isFace = (...faces: string[]): When => (p) => faces.includes(String(p.face
 const DIGITS = ['digital', 'flip', 'segment', 'matrix', 'constellation', 'eclipse', 'stardust'];
 const NUMERAL_DIALS: string[] = ['classic', 'minimal', 'bauhaus'];
 /** Faces drawn as shapes rather than text: gradient text does not apply to them. */
+/** Faces drawn too coarsely for seconds to show (they still move smoothly). */
+const NO_SECONDS = ['polygon', 'rose', 'sundial', 'candle', 'hourglass', 'incense', 'ouroboros', 'oldhours'];
 const SHAPES: string[] = ['flip', 'segment', 'matrix', 'analog', 'orbit', 'constellation', 'eclipse', 'stardust', ...TELL];
 
 type UI = string | [string, When];
@@ -33,10 +35,10 @@ export const UI: Record<string, Record<string, UI>> = {
     label: 'Label',
     labelStyle: 'Label style',
     face: 'Face',
-    hours: ['Hours', isFace(...DIGITS, 'binary', 'linear', 'tally', 'skyband', 'minutes', 'equation', 'numerals')],
+    hours: ['Hours', isFace(...DIGITS, 'binary', 'linear', 'tally', 'skyband', 'minutes', 'equation', 'numerals', 'sundial', 'glyphs')],
     pad: ['Zero-pad 12-hour time', isFace(...DIGITS)],
     // Faces that tell the time to the minute or coarser have no seconds to show.
-    seconds: ['Seconds', (p) => !['word', 'skyband', 'chroma', 'tally', 'minutes', 'equation', 'fibonacci'].includes(String(p.face)) && !(p.face === 'decimal' && p.unit === 'unix')],
+    seconds: ['Seconds', (p) => !['word', 'skyband', 'chroma', 'tally', 'minutes', 'equation', 'fibonacci', ...NO_SECONDS].includes(String(p.face)) && !(p.face === 'decimal' && p.unit === 'unix')],
     meridiem: ['AM/PM', isFace(...DIGITS)],
     blink: ['Blink colon', isFace('digital', 'segment', 'matrix')],
     change: ['Digit change', isFace('digital')],

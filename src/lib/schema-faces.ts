@@ -44,6 +44,9 @@ export const FACE_PROPS = {
   level: { kind: 'enum', options: ['easy', 'medium', 'hard'], default: 'easy', label: 'Sums', when: isFace('equation') },
   system: { kind: 'enum', options: ['roman', 'babylonian', 'maya'], default: 'roman', label: 'Numbers', when: isFace('numerals') },
   unit: { kind: 'enum', options: ['percent', 'decimal', 'beats', 'unix'], default: 'percent', label: 'Count', when: isFace('decimal') },
+  // Geometry and Fantasy
+  solar: { kind: 'enum', options: ['clock', 'sun'], default: 'clock', label: 'Hour lines', when: isFace('sundial') },
+  old: { kind: 'enum', options: ['planets', 'temple', 'monastic'], default: 'planets', label: 'Hours of', when: isFace('oldhours') },
 } as const satisfies PropMap;
 
 // Join the clock's options right after `face`, where the inspector shows them.

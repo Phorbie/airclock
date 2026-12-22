@@ -37,7 +37,11 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
     orbit: 'Orbit', constellation: 'Constellation', eclipse: 'Eclipse', stardust: 'Stardust',
     skyband: 'Sky band', chroma: 'Chroma', hex: 'Hex color', tally: 'Tally', minutes: '1,440',
     equation: 'Equation', fibonacci: 'Fibonacci', numerals: 'Numerals', decimal: 'Decimal',
+    polygon: 'Polygon', rose: 'Rose', sundial: 'Sundial',
+    candle: 'Candle', hourglass: 'Hourglass', incense: 'Incense', ouroboros: 'Ouroboros', glyphs: 'Glyphs', oldhours: 'Old hours',
   },
+  solar: { clock: 'Clock time', sun: 'Sun time' },
+  old: { planets: 'Planets', temple: 'Temple bells', monastic: 'Monastery' },
   dial: { classic: 'Classic', minimal: 'Minimal', railway: 'Railway', chrono: 'Chronograph', roman: 'Roman', bauhaus: 'Bauhaus' },
   background: {
     solid: 'Solid', gradient: 'Gradient', aurora: 'Aurora', sky: 'Sky', image: 'Picture',
@@ -81,6 +85,8 @@ export const FACE_GROUPS: { name: string; values: string[] }[] = [
   { name: 'Bars and colors', values: ['linear', 'skyband', 'chroma', 'hex'] },
   { name: 'Words, bits and counts', values: ['word', 'binary', 'tally', 'minutes'] },
   { name: 'Mathematics', values: ['equation', 'fibonacci', 'numerals', 'decimal'] },
+  { name: 'Geometry', values: ['polygon', 'rose', 'sundial'] },
+  { name: 'Fantasy', values: ['candle', 'hourglass', 'incense', 'ouroboros', 'glyphs', 'oldhours'] },
 ];
 
 /**
@@ -113,6 +119,30 @@ export const FACE_GUIDES: Record<string, Guide | ((p: Record<string, unknown>) =
     beats: ['The day in 1,000 beats, the same moment everywhere: @000 is midnight in Central Europe (UTC+1), and a beat is 86.4 seconds.', toSecond(p, 'To about a minute and a half')],
     unix: ['The seconds since the start of 1970, UTC, as computers count time, the same moment everywhere.', 'To the second'],
   } as Record<string, Guide>)[String(p.unit)] ?? ['How much of the day has gone, in percent: 50% is noon, and each hundredth of a percent is under 9 seconds.', toSecond(p, 'To about 9 seconds')],
+  polygon: ['A shape with a corner for each hour: a ring with one corner at 1, a lens at 2, a triangle at 3, up to twelve corners at 12. Its outline is drawn round as the minutes pass, and the ring of 60 ticks counts them.', 'To the minute'],
+  rose: ['A rose with a petal for each hour, drawn by a pen that goes once round in the hour, so the pen points to the minutes on the ring of 60 ticks.', 'To the minute'],
+  sundial: (p) => [
+    p.solar === 'sun'
+      ? 'A garden sundial where the clock is. The shadow falls where the real sun casts it, on lines of sun time, which runs ahead of or behind the clock with the longitude, the season and summer time.'
+      : 'A garden sundial where the clock is. The shadow falls where the real sun casts it, and the hour lines are set for this place and today, so the shadow reads clock time.',
+    'To about ten minutes; at night a dashed line shows where the sun would cast it',
+  ],
+  candle: ['A candle clock lit at 12 that burns down a ring an hour: the ring just below the flame is the coming hour, and notches between the rings mark ten minutes.', 'To ten minutes'],
+  hourglass: ['The sand runs through once an hour and the glass turns over on the hour. Lines on the lower glass mark the quarters, and a band lights below for each hour since 12.', 'To about five minutes'],
+  incense: ['An incense seal, as old Chinese clocks burned: a trail of powder in twelve rows, lit at 12, one row an hour. The ember\'s row is the hour, numbered at its turns, and beads mark the quarters.', 'To the quarter hour'],
+  ouroboros: ['A serpent circles the dial. Its head points to the hour, as an hour hand would, and its body grows a scale a minute, banded every five, so at :59 it almost bites its tail.', 'To the minute'],
+  glyphs: (p) => [
+    'The time in an invented script. Each digit is a stave with twigs: 1 and 2 on the right, 4 and 8 on the left, the upper one first, adding up to the digit. Zero is a lozenge.',
+    toSecond(p, 'To the minute'),
+  ],
+  oldhours: (p) => [
+    ({
+      temple: 'Japan\'s temple hours, as the Edo period kept them: day and night each in six, from sunrise and sunset, named for animals of the zodiac and rung with 9 down to 4 bells. The Horse begins at noon.',
+      monastic: 'The monastic hours, prayed at the old unequal hours: Prime at sunrise, Terce at the third hour, Sext at the sixth, None at the ninth, then Vespers, Compline at nightfall and Vigils in the night.',
+    } as Record<string, string>)[String(p.old)] ??
+      'The old unequal hours: day and night each in twelve, from the real sunrise and sunset, so summer days have long hours. Each is ruled by a planet: the day\'s own first, then down the old order Saturn, Jupiter, Mars, Sun, Venus, Mercury, Moon.',
+    'The old hour, and how far through it',
+  ],
 };
 
 /** How to read a clock's face, for its options, if it is one drawn as a picture. */

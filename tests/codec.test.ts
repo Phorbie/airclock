@@ -34,7 +34,7 @@ describe('quick params', () => {
   });
 
   it('ignores invalid values', () => {
-    const d = fromQuery('?fc=sundial&t=purple&fg=zzz&sz=huge&h=13');
+    const d = fromQuery('?fc=cuckoo&t=purple&fg=zzz&sz=huge&h=13');
     expect(sameDesign(d, DEFAULT_DESIGN)).toBe(true);
   });
 
