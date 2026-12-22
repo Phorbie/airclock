@@ -28,6 +28,8 @@
   const soundOn = $derived(n.sound !== 'off' && (!n.until || n.until > now));
 
   function change(next: Night) {
+    // Picking a sound is a tap: start sound inside it, as phones require.
+    if (next.sound !== 'off' && next.sound !== n.sound) unlock();
     n = next;
     save(next);
   }
@@ -57,14 +59,23 @@
     };
   });
 
-  // ---- Sound: unlocked by the first tap; sleep sounds follow the settings.
-  async function unlock() {
+  // ---- Sound: unlocked during a tap or key press (a browser starts sound in
+  // nothing else); sleep sounds follow the settings. The sound module loads
+  // ahead, while the sheet is open or something is set, so that the unlock
+  // itself can run inside the tap rather than after a wait.
+  function unlock() {
     if (audioOk) return;
     if (!alarmsOn && !soundOn && !ringing && !open) return;
-    await sound();
-    audioOk = noise!.unlock();
-    setTimeout(() => (audioOk = !!noise?.ready()), 300);
+    if (noise) audioOk = noise.unlock();
+    else void sound().then((m) => (audioOk = m.unlock()));
   }
+  $effect(() => {
+    if (!(alarmsOn || soundOn || open)) return;
+    void sound().then((m) => {
+      m.onState(() => (audioOk = m.ready()));
+      audioOk = m.ready();
+    });
+  });
 
   const weatherSound = $derived.by(() => {
     if (n.sound !== 'weather') return null;
@@ -177,7 +188,7 @@
     toastTimer = setTimeout(() => (toast = ''), 1200);
   }
   function onDown(e: PointerEvent) {
-    void unlock();
+    unlock();
     drag = away(e) || ringing || !e.isPrimary ? null : { x: e.clientX, y: e.clientY, t: e.timeStamp, b: n.bright, on: false };
   }
   function onMove(e: PointerEvent) {
@@ -190,6 +201,8 @@
     show(`Brightness ${Math.round(b * 100)}%`);
   }
   function onUp(e: PointerEvent) {
+    // A touch counts as a tap when the finger lifts, not when it lands.
+    unlock();
     if (!drag) return;
     if (drag.on) save(n);
     else if (n.speak && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10 && e.timeStamp - drag.t < 500) say();
@@ -203,7 +216,7 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    void unlock();
+    unlock();
     if (ringing) {
       if (e.key === ' ' || e.key.toLowerCase() === 's') snooze();
       else if (e.key === 'Enter' || e.key === 'Escape') stop();
@@ -244,7 +257,7 @@
   <div class="dawn" style:opacity={Math.min(1, dawn * 1.1)} aria-hidden="true"></div>
 {/if}
 {#if (alarmsOn || soundOn) && !audioOk && !ringing && !editing}
-  <button class="allow" onclick={() => unlock()}>Tap here once so the alarm can make a sound</button>
+  <button class="allow" onclick={() => unlock()}>Tap here once to let sound play</button>
 {/if}
 {#if toast}<div class="toast" role="status">{toast}</div>{/if}
 

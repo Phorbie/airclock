@@ -1,23 +1,65 @@
 /**
  * Sounds made on the device with Web Audio, nothing downloaded: sleep sounds
  * (rain, waves, wind, fire, brown noise) and the alarm's rising tones.
- * Browsers start sound only after a tap on the page, so `unlock` runs on the
- * first one; `ready` says whether that has happened.
+ * Browsers start sound only during a tap or key press on the page, so `unlock`
+ * runs inside one (phones accept nothing later); `ready` says whether sound can
+ * play, and `onState` hears when that changes.
+ *
+ * Everything plays through one bus: rumble below hearing is cut (it only uses
+ * up headroom), then a limiter keeps the loudest moments from clipping.
  */
 import type { AlarmSound, SleepSound } from './alarms';
 
 let ctx: AudioContext | undefined;
+let bus: AudioNode | undefined;
 const buffers: Record<string, AudioBuffer> = {};
+let listener: (() => void) | undefined;
+
+type Session = { audioSession?: { type: string } };
+/**
+ * On an iPhone, plays through the ringer's silent switch while something plays
+ * (Safari 16.4 and later), as an alarm must; other apps' audio may resume after.
+ */
+function session(on: boolean) {
+  try {
+    const s = (navigator as Session).audioSession;
+    if (s) s.type = on ? 'playback' : 'auto';
+  } catch {}
+}
 
 export function unlock(): boolean {
   try {
-    ctx ??= new AudioContext();
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (!ctx) {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const c = (ctx = new AC());
+      const cut = c.createBiquadFilter();
+      cut.type = 'highpass';
+      cut.frequency.value = 45;
+      const limit = c.createDynamicsCompressor();
+      limit.threshold.value = -3;
+      limit.knee.value = 0;
+      limit.ratio.value = 20;
+      limit.attack.value = 0.003;
+      limit.release.value = 0.25;
+      cut.connect(limit).connect(c.destination);
+      bus = cut;
+      c.onstatechange = () => listener?.();
+    }
+    if (ctx.state !== 'running') {
+      void ctx.resume();
+      // Older iPhones start only once something plays inside the tap.
+      const blip = ctx.createBufferSource();
+      blip.buffer = ctx.createBuffer(1, 1, 22050);
+      blip.connect(ctx.destination);
+      blip.start();
+    }
   } catch {}
   return ready();
 }
 
 export const ready = () => ctx?.state === 'running';
+/** Calls `f` when sound becomes able to play, or stops being able to (one listener). */
+export const onState = (f: () => void) => void (listener = f);
 
 /** Eight seconds of white, pink or brown noise, looped. */
 function noise(kind: 'white' | 'pink' | 'brown'): AudioBuffer {
@@ -103,13 +145,14 @@ function build(kind: SleepSound, out: GainNode): { nodes: AudioScheduledSourceNo
     nodes.push(lfo(swell.gain, 0.35, 0.15, 0.05));
     chain(source('white'), filter('bandpass', 3500, 0.8), swell);
   } else if (kind === 'waves') {
-    const lp = filter('lowpass', 700);
+    const lp = filter('lowpass', 800);
     const g = gain(0.6);
-    nodes.push(lfo(lp.frequency, 650, 450, 0.075), lfo(g.gain, 0.6, 0.45, 0.075));
+    nodes.push(lfo(lp.frequency, 800, 500, 0.075), lfo(g.gain, 0.6, 0.45, 0.075));
     chain(source('brown'), lp, g);
-    const hiss = gain(0.12);
-    nodes.push(lfo(hiss.gain, 0.12, 0.1, 0.075));
-    chain(source('pink'), filter('highpass', 1500), hiss);
+    // The surf: a hiss that rises with each wave.
+    const hiss = gain(0.22);
+    nodes.push(lfo(hiss.gain, 0.22, 0.18, 0.075));
+    chain(source('pink'), filter('highpass', 1200), hiss);
   } else if (kind === 'wind') {
     const bp = filter('bandpass', 500, 1.4);
     const g = gain(0.9);
@@ -117,7 +160,11 @@ function build(kind: SleepSound, out: GainNode): { nodes: AudioScheduledSourceNo
     chain(source('pink'), bp, g);
     chain(source('brown'), filter('lowpass', 200), gain(0.3));
   } else if (kind === 'fire') {
-    chain(source('brown'), filter('lowpass', 500), gain(0.8));
+    chain(source('brown'), filter('lowpass', 500), gain(0.5));
+    // The roar of the flames, flickering.
+    const roar = gain(0.3);
+    nodes.push(lfo(roar.gain, 0.3, 0.12, 0.3));
+    chain(source('pink'), filter('bandpass', 900, 0.6), roar);
     // Crackles: short clicks at random, planned a little ahead.
     const crack = filter('highpass', 1800);
     crack.connect(out);
@@ -125,13 +172,13 @@ function build(kind: SleepSound, out: GainNode): { nodes: AudioScheduledSourceNo
       if (!ctx) return;
       const t = ctx.currentTime;
       for (let i = 0; i < 4; i++) {
-        if (Math.random() > 0.55) continue;
+        if (Math.random() > 0.6) continue;
         const s = source('white');
         const g = ctx.createGain();
         const at = t + Math.random() * 0.4;
         const len = 0.006 + Math.random() * 0.03;
         g.gain.setValueAtTime(0, at);
-        g.gain.linearRampToValueAtTime(0.25 + Math.random() * 0.6, at + 0.002);
+        g.gain.linearRampToValueAtTime(0.35 + Math.random() * 0.65, at + 0.002);
         g.gain.exponentialRampToValueAtTime(0.001, at + len);
         s.connect(g).connect(crack);
         s.start(at);
@@ -145,23 +192,34 @@ function build(kind: SleepSound, out: GainNode): { nodes: AudioScheduledSourceNo
   return { nodes };
 }
 
+/**
+ * How much each sound is turned up or down, in dB, so that all of them are about
+ * as loud (K-weighted, as streaming services measure loudness): about −14 LUFS
+ * at full volume, as loud as music, and −23 half way. Measured in Chromium.
+ */
+const TRIM: Partial<Record<SleepSound, number>> = { rain: -3, waves: 2, wind: 4.5, fire: 4.5, brown: -1 };
+
 /** Plays a sleep sound, fading in; another one playing fades out first. Volume 0–1. */
 export function play(kind: SleepSound, volume: number) {
   if (!unlock() && !ctx) return;
   if (playing?.kind === kind) return setVolume(volume);
   stop(1.5);
   if (kind === 'off' || kind === 'weather') return;
+  session(true);
   const c = ctx!;
   const out = c.createGain();
   out.gain.setValueAtTime(0, c.currentTime);
   out.gain.linearRampToValueAtTime(level(volume), c.currentTime + 3);
-  out.connect(c.destination);
-  const { nodes, timer } = build(kind, out);
+  const trim = c.createGain();
+  trim.gain.value = 10 ** ((TRIM[kind] ?? 0) / 20);
+  trim.connect(out).connect(bus!);
+  const { nodes, timer } = build(kind, trim);
   for (const n of nodes) n.start();
   playing = { kind, out, nodes, timer };
 }
 
-const level = (v: number) => Math.max(0, Math.min(1, v)) ** 2 * 0.6;
+/** The volume slider: half way is about 9 dB below full. */
+const level = (v: number) => Math.max(0, Math.min(1, v)) ** 1.5;
 
 export function setVolume(volume: number, over = 0.3) {
   if (!playing || !ctx) return;
@@ -182,7 +240,10 @@ export function stop(seconds = 1.5) {
   p.out.gain.linearRampToValueAtTime(0, t + seconds);
   clearInterval(p.timer);
   for (const n of p.nodes) n.stop(t + seconds + 0.05);
-  setTimeout(() => p.out.disconnect(), (seconds + 0.2) * 1000);
+  setTimeout(() => {
+    p.out.disconnect();
+    if (!playing && !ring) session(false);
+  }, (seconds + 0.2) * 1000);
 }
 
 export const nowPlaying = () => playing?.kind ?? 'off';
@@ -235,12 +296,13 @@ function phrase(kind: AlarmSound, out: AudioNode, t: number): number {
 /** Starts the alarm sound: quiet at first, at full volume after a minute. */
 export function startAlarm(kind: AlarmSound) {
   stopAlarm();
-  if (kind === 'none' || !unlock() || !ctx) return;
+  if (kind === 'none' || (!unlock() && !ctx) || !ctx) return;
+  session(true);
   const c = ctx;
   const out = c.createGain();
   out.gain.setValueAtTime(0.12, c.currentTime);
   out.gain.linearRampToValueAtTime(1, c.currentTime + 60);
-  out.connect(c.destination);
+  out.connect(bus!);
   let next = c.currentTime + 0.1;
   const plan = () => {
     while (next < c.currentTime + 1.5) next += phrase(kind, out, next) + 0.6;
@@ -256,16 +318,23 @@ export function stopAlarm() {
   out.gain.cancelScheduledValues(ctx.currentTime);
   out.gain.setValueAtTime(out.gain.value, ctx.currentTime);
   out.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.4);
-  setTimeout(() => out.disconnect(), 600);
   ring = null;
+  setTimeout(() => {
+    out.disconnect();
+    if (!playing && !ring) session(false);
+  }, 600);
 }
 
 /** A few seconds of an alarm sound, to choose one. */
 export function preview(kind: AlarmSound) {
-  if (kind === 'none' || !unlock() || !ctx) return;
+  if (kind === 'none' || (!unlock() && !ctx) || !ctx) return;
+  session(true);
   const out = ctx.createGain();
   out.gain.value = 0.6;
-  out.connect(ctx.destination);
+  out.connect(bus!);
   phrase(kind, out, ctx.currentTime + 0.05);
-  setTimeout(() => out.disconnect(), 4000);
+  setTimeout(() => {
+    out.disconnect();
+    if (!playing && !ring) session(false);
+  }, 4000);
 }
