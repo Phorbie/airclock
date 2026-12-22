@@ -103,7 +103,7 @@ const sw = await page.evaluate(async () => {
 check('service worker installs', sw === 'ready', sw);
 
 await page.goto(base + 'presets', { waitUntil: 'networkidle' });
-check('/presets lists the presets in groups', (await page.locator('.presets li').count()) >= 54 && (await page.locator('.jump a').count()) === 6);
+check('/presets lists the presets in groups', (await page.locator('.presets li').count()) >= 59 && (await page.locator('.jump a').count()) === 7);
 await page.mouse.move(400, 400);
 await page.mouse.wheel(0, 1200);
 await page.waitForFunction(() => scrollY > 600, null, { timeout: 3000 }).catch(() => {});

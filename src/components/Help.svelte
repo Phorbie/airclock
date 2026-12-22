@@ -39,6 +39,7 @@
     ['Drag', 'Move it to another spot'],
     ['Scroll', 'Resize it'],
     ['← ↑ → ↓', 'Move a widget picked on the clock'],
+    ['⇧ ← ↑ → ↓', 'In a free layout: resize it a cell'],
     ['Del', 'Delete it'],
     ['Ctrl D', 'Duplicate it'],
     ['Ctrl Z', 'Undo'],

@@ -30,7 +30,7 @@ describe('scenes in a design', () => {
     expect(night).toMatchObject({ name: 'Night', when: { auto: true, from: '22:00', to: '07:00', days: 127, sun: 'any', orient: 'any' } });
     expect(night.theme).toMatchObject({ mode: 'dark', fg: '#ff3b30' });
     // A scene keeps only its layout; the screen settings are the design's.
-    expect(night.display).toEqual({ fill: 0.6, arrange: 'auto', scale: 1 });
+    expect(night.display).toEqual({ layout: 'auto', frame: 'stretch', shape: 1.78, fill: 0.6, arrange: 'auto', scale: 1 });
     expect(night.widgets[0].props).toMatchObject({ seconds: true });
     expect(weekend.widgets[0].type).toBe('calendar');
   });

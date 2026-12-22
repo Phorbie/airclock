@@ -240,6 +240,12 @@ export const THEME = {
 } as const satisfies PropMap;
 
 export const DISPLAY = {
+  /** Auto: the nine slots. Free: each widget in its own box on a GRID × GRID grid. */
+  layout: { kind: 'enum', options: ['auto', 'free'], default: 'auto' },
+  /** A free layout on a screen of another shape: stretched to fill it, or kept to `shape`. */
+  frame: { kind: 'enum', options: ['stretch', 'keep'], default: 'stretch' },
+  /** The width over the height of the screen a free layout was made on. */
+  shape: { kind: 'number', min: 0.3, max: 4, step: 0.01, default: 1.78 },
   fill: { kind: 'number', min: 0.3, max: 1, step: 0.01, default: 0.8 },
   arrange: { kind: 'enum', options: ['auto', 'row', 'column', 'grid'], default: 'auto' },
   scale: { kind: 'number', min: 0.5, max: 3, step: 0.05, default: 1 },
@@ -294,6 +300,22 @@ export interface Widget<T extends WidgetType = WidgetType> {
   slot: Slot;
   size: number;
   props: Record<string, unknown>;
+  /** In a free layout: left, top, width and height, in cells of the GRID × GRID grid. */
+  box?: Box;
+}
+
+export type Box = [x: number, y: number, w: number, h: number];
+/** Cells across and down a free layout. */
+export const GRID = 24;
+
+/** A box that fits the grid, or none. */
+function cleanBox(v: unknown): Box | undefined {
+  if (!Array.isArray(v) || v.length !== 4) return;
+  const [x, y, w, h] = v.map((n) => Math.round(Number(n)));
+  if (![x, y, w, h].every(Number.isFinite)) return;
+  const cx = Math.min(GRID - 1, Math.max(0, x));
+  const cy = Math.min(GRID - 1, Math.max(0, y));
+  return [cx, cy, Math.min(GRID - cx, Math.max(1, w)), Math.min(GRID - cy, Math.max(1, h))];
 }
 
 export interface Design {
@@ -322,7 +344,7 @@ export interface Scene {
   when: SceneWhen;
   theme: ThemeSettings;
   /** A scene has its own layout; the other screen settings are the design's. */
-  display: Pick<DisplaySettings, 'fill' | 'arrange' | 'scale'>;
+  display: Pick<DisplaySettings, 'layout' | 'frame' | 'shape' | 'fill' | 'arrange' | 'scale'>;
   widgets: Widget[];
 }
 
@@ -445,6 +467,8 @@ export function validate(input: unknown): Design {
       const made = makeWidget(o.type as WidgetType, slot, o.props as Record<string, unknown>, o.size as number);
       // Keep ids across edits so the page updates widgets in place instead of rebuilding them.
       if (typeof o.id === 'string' && /^w[0-9a-z]{1,8}$/.test(o.id) && !ids.has(o.id)) made.id = o.id;
+      const box = cleanBox(o.box);
+      if (box) made.box = box;
       while (ids.has(made.id)) made.id = newId();
       ids.add(made.id);
       widgets.push(made);
@@ -485,6 +509,7 @@ export function minify(d: Design): Record<string, unknown> {
   out.widgets = d.widgets.map((w) => {
     const m: Record<string, unknown> = { type: w.type, slot: w.slot };
     if (w.size !== WIDGET_BASE.size.default) m.size = w.size;
+    if (w.box && d.display.layout === 'free') m.box = w.box;
     const props = minProps(WIDGETS[w.type].props, w.props);
     if (props) m.props = props;
     return m;

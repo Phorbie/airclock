@@ -35,7 +35,7 @@ export const WHEN = {
 } as const satisfies PropMap;
 
 const NAME = { kind: 'text', max: 30, default: '', label: 'Name' } as const;
-const LAYOUT = ['fill', 'arrange', 'scale'] as const;
+const LAYOUT = ['layout', 'frame', 'shape', 'fill', 'arrange', 'scale'] as const;
 const layoutOf = (display: Record<string, unknown>) =>
   Object.fromEntries(LAYOUT.map((k) => [k, display[k]])) as Scene['display'];
 
@@ -70,7 +70,7 @@ EXTRA.minify = (d, out) => {
     const when = minProps(WHEN, s.when as unknown as Record<string, unknown>);
     if (when) m.when = when;
     // The scene's display holds only its layout.
-    const display = minProps({ fill: DISPLAY.fill, arrange: DISPLAY.arrange, scale: DISPLAY.scale }, s.display);
+    const display = minProps(Object.fromEntries(LAYOUT.map((k) => [k, DISPLAY[k]])), s.display);
     if (display) m.display = display;
     else delete m.display;
     return m;

@@ -1,9 +1,10 @@
 <!-- The inspector for one widget: where it sits, its size, and its own options. -->
 <script lang="ts">
   import { docFor } from '../lib/docs';
-  import { WIDGETS, validate, type Design, type PropDef, type Widget, type Zone } from '../lib/schema';
+  import { GRID, WIDGETS, validate, type Design, type PropDef, type Widget, type Zone } from '../lib/schema';
   import { typeLabel } from '../lib/schema-ui';
-  import { moveWidget, resize, setProp, sizeOf } from '../lib/edit';
+  import { align, isFree, moveWidget, resize, restack, setBox, setProp, sizeOf, type Align } from '../lib/edit';
+  import { boxOf } from '../lib/layout';
   import { zoneName, zoneTz } from '../lib/time';
   import { MORE, PICTURED, STYLE, SWATCHES, optionLabel } from './hints';
   import ThumbPicker from './controls/ThumbPicker.svelte';
@@ -62,6 +63,11 @@
     }));
   }
   const square = (k: string) => k !== 'face';
+  const box = $derived(boxOf(w));
+  const ALIGNS: [Align, string][] = [
+    ['left', 'Left'], ['center', 'Center'], ['right', 'Right'], ['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom'], ['wide', 'Full width'],
+  ];
+  const cells = (v: number) => v + (v === 1 ? ' cell' : ' cells');
   const size = $derived(sizeOf(design, w.id));
   const counts = $derived(
     design.widgets.reduce<Record<string, number>>((m, x) => ((m[x.slot] = (m[x.slot] ?? 0) + 1), m), {}),
@@ -90,6 +96,29 @@
   <button class="ui-icon" onclick={onremove} aria-label="Delete" title="Delete (Del)"><Icon name="trash" /></button>
 </header>
 
+{#if isFree(design)}
+<section class="ui-section free">
+  <div class="ui-label">Line it up</div>
+  <div class="aligns" role="group" aria-label="Line it up">
+    {#each ALIGNS as [a, label] (a)}
+      <button class="ui-btn" onclick={() => apply(align(design, w.id, a))}>{label}</button>
+    {/each}
+  </div>
+  {#if box[2] < GRID}<Slider label="From the left" value={box[0]} min={0} max={GRID - box[2]} step={1} format={cells} onchange={(v) => apply(setBox(design, w.id, [v, box[1], box[2], box[3]]), 'bx:' + w.id)} />{/if}
+  {#if box[3] < GRID}<Slider label="From the top" value={box[1]} min={0} max={GRID - box[3]} step={1} format={cells} onchange={(v) => apply(setBox(design, w.id, [box[0], v, box[2], box[3]]), 'by:' + w.id)} />{/if}
+  <Slider label="Width" value={box[2]} min={1} max={GRID} step={1} format={cells} onchange={(v) => apply(setBox(design, w.id, [box[0], box[1], v, box[3]]), 'bw:' + w.id)} />
+  <Slider label="Height" value={box[3]} min={1} max={GRID} step={1} format={cells} onchange={(v) => apply(setBox(design, w.id, [box[0], box[1], box[2], v]), 'bh:' + w.id)} />
+  <div class="aligns" role="group" aria-label="Layer">
+    <button class="ui-btn" onclick={() => apply(restack(design, w.id, 'front'))}>Bring to front</button>
+    <button class="ui-btn" onclick={() => apply(restack(design, w.id, 'back'))}>Send to back</button>
+  </div>
+  <p class="ui-hint">
+    {touch
+      ? 'Drag it on the clock, and its edges and corners to resize it.'
+      : 'Drag it on the clock, and its edges and corners to resize it. The arrow keys move it a cell; with Shift they resize it.'}
+  </p>
+</section>
+{:else}
 <section class="ui-section">
   <div class="place">
     <div class="map">
@@ -116,6 +145,7 @@
     </div>
   </div>
 </section>
+{/if}
 
 {#if main.length}
   <section class="ui-section fields">
@@ -212,6 +242,9 @@
   }
   h2 { flex: 1; margin: 0 0 0 4px; font-size: 15px; font-weight: 650; }
   .place { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+  .free { display: grid; gap: 8px; }
+  .aligns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .aligns .ui-btn { padding: 5px 10px; font-size: 12.5px; }
   .map { display: grid; gap: 6px; }
   .size .ui-hint { margin: 2px 0 0; }
   .fields { display: grid; gap: 6px; }

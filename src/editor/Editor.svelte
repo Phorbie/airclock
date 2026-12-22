@@ -16,6 +16,10 @@
     duplicateWidget,
     find,
     moveWidget,
+    isFree,
+    nudge,
+    grow,
+    setBox,
     neighbour,
     removeWidget,
     resize,
@@ -33,6 +37,7 @@
   import DesignPane from './DesignPane.svelte';
   import WidgetPane from './WidgetPane.svelte';
   import Overlay from './Overlay.svelte';
+  import FreeOverlay from './FreeOverlay.svelte';
   import Icon from './Icon.svelte';
   import { first, go, installArrows } from '../lib/spatial';
 
@@ -220,7 +225,8 @@
       case '-':
       case '_': {
         const up = e.key === '+' || e.key === '=';
-        if (w) {
+        if (w && isFree(look)) apply(grow(look, w.id, up ? 1 : -1));
+        else if (w) {
           const s = sizeOf(look, w.id);
           apply(resize(look, w.id, s.value * (up ? 1.08 : 1 / 1.08)), 'key-size:' + w.id);
         } else apply(setDisplay(look, 'fill', look.display.fill + (up ? 0.05 : -0.05)), 'fill');
@@ -230,7 +236,11 @@
         // On a control, the arrows belong to lib/spatial.
         const at = document.activeElement;
         if (!ARROWS[e.key] || (at && at !== document.body)) return;
-        if (w && movable) {
+        if (w && movable && isFree(look)) {
+          // A cell at a time; with Shift, the box grows or shrinks from its right and bottom edges.
+          const [dx, dy] = ARROWS[e.key];
+          apply(nudge(look, w.id, dx, dy, e.shiftKey), 'nudge:' + w.id);
+        } else if (w && movable) {
           const [dx, dy] = ARROWS[e.key];
           const slot = neighbour(w.slot, dx, dy);
           if (slot === w.slot) return;
@@ -287,14 +297,18 @@
 
 <svelte:window onkeydown={onKey} />
 
-<Overlay
-  design={look}
-  {selected}
-  onselect={(id) => select(id, false, true)}
-  onmove={(id, slot, index) => apply(moveWidget(look, id, slot, index))}
-  onresize={(id, v, key) => apply(resize(look, id, v), key)}
-  sizeValue={(id) => sizeOf(look, id)}
-/>
+{#if isFree(look)}
+  <FreeOverlay design={look} {selected} onselect={(id) => select(id, false, true)} onbox={(id, box, key) => apply(setBox(look, id, box), key)} />
+{:else}
+  <Overlay
+    design={look}
+    {selected}
+    onselect={(id) => select(id, false, true)}
+    onmove={(id, slot, index) => apply(moveWidget(look, id, slot, index))}
+    onresize={(id, v, key) => apply(resize(look, id, v), key)}
+    sizeValue={(id) => sizeOf(look, id)}
+  />
+{/if}
 
 <aside
   class={['panel', 'ed', { wide, full }]}

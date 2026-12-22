@@ -377,6 +377,50 @@ export const PRESETS: Preset[] = [
     display: { arrange: 'column' },
     widgets: [{ type: 'moon', slot: 'c' }, { type: 'clock', slot: 'c', props: { weight: 'light' } }],
   }),
+  // Free layout: each widget in a box of the 24 × 24 grid, [left, top, width, height] in cells.
+  preset('dashboard', 'Wall dashboard', 'Tiles, like a dashboard: the time, the forecast, the month and the day as a line.', {
+    theme: { font: 'outfit' },
+    display: { layout: 'free' },
+    widgets: [
+      { type: 'clock', slot: 'c', box: [1, 1, 14, 9], props: { date: 'below' } },
+      { type: 'weather', slot: 'tr', box: [16, 1, 7, 9], props: { days: 3, condition: false } },
+      { type: 'calendar', slot: 'c', box: [16, 11, 7, 7] },
+      { type: 'progress', slot: 'c', box: [1, 11, 14, 7], props: { week: true } },
+      {
+        type: 'timeline',
+        slot: 'bc',
+        box: [1, 19, 22, 4],
+        props: { from: 7, to: 22, blocks: '7-8 Run\n9-12 Deep work\n12-13 Lunch\n13-15:30 Meetings\n16-18 Email\n19-21 Family' },
+      },
+    ],
+  }),
+  preset('cover', 'Cover', 'Like a magazine cover: huge digits low on the left, the day set small above.', {
+    theme: { mode: 'light', fg: '#141414', bg: '#f1ece4', accent: '#d2361f', font: 'archivo' },
+    display: { layout: 'free' },
+    widgets: [
+      { type: 'text', slot: 'tl', box: [1, 1, 12, 3], props: { text: '{weekday}', font: 'fraunces' } },
+      { type: 'date', slot: 'tr', box: [15, 1, 8, 2], props: { format: 'daymonth' } },
+      { type: 'clock', slot: 'c', box: [0, 9, 19, 15], props: { width: 62, weight: 'black', meridiem: false, tracking: -0.02 } },
+      { type: 'weather', slot: 'br', box: [19, 19, 5, 4], props: { condition: false } },
+    ],
+  }),
+  preset('two-places', 'Two places', 'Home and away, half the screen each, with the world’s day and night between them.', {
+    theme: { mode: 'dark', fg: '#eef2ff', bg: '#0b0f1a', accent: '#7fa7ff', font: 'sora' },
+    display: { layout: 'free' },
+    widgets: [
+      { type: 'clock', slot: 'c', box: [0, 1, 12, 13], props: { zone: world[0], labelStyle: 'city', date: 'below', weight: 'light' } },
+      { type: 'clock', slot: 'c', box: [12, 1, 12, 13], props: { zone: world[2], labelStyle: 'city', date: 'below', weight: 'light' } },
+      { type: 'earth', slot: 'bc', box: [3, 15, 18, 8] },
+    ],
+  }),
+  preset('window', 'Night window', 'A big moon high on the right, and the time small and low on the left, over tonight’s stars.', {
+    theme: { mode: 'dark', fg: '#dfe4f2', bg: '#05060a', accent: '#aab6d6', font: 'fraunces', background: 'nightsky' },
+    display: { layout: 'free' },
+    widgets: [
+      { type: 'moon', slot: 'tr', box: [13, 1, 10, 13] },
+      { type: 'clock', slot: 'bl', box: [1, 17, 9, 6], props: { weight: 'light', date: 'below' } },
+    ],
+  }),
 ];
 
 /** The gallery's sections. Every preset is in exactly one (a test checks). */
@@ -416,6 +460,12 @@ export const GROUPS: { id: string; name: string; blurb: string; ids: string[] }[
     name: 'Color and weather',
     blurb: 'Slow color, the sky outside, and rain or snow on the glass.',
     ids: ['sky', 'aurora', 'sunset', 'neon', 'rainy', 'snowday', 'lava'],
+  },
+  {
+    id: 'free',
+    name: 'Free layout',
+    blurb: 'Widgets placed anywhere on a grid. Customize, then Layout: Free, to make your own.',
+    ids: ['dashboard', 'cover', 'two-places', 'window'],
   },
 ];
 

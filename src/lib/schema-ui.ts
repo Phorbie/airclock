@@ -110,9 +110,13 @@ export const UI: Record<string, Record<string, UI>> = {
     weather: 'Weather',
   },
   display: {
-    fill: 'Fill',
-    arrange: 'Arrangement',
-    scale: 'Corner size',
+    layout: 'Layout',
+    frame: ['Other screens', (p) => p.layout === 'free'],
+    // Set from the screen the layout is made on, never by hand.
+    shape: ['Shape', () => false],
+    fill: ['Fill', (p) => p.layout !== 'free'],
+    arrange: ['Arrangement', (p) => p.layout !== 'free'],
+    scale: ['Corner size', (p) => p.layout !== 'free'],
     kiosk: 'Kiosk mode',
     lowPower: 'Low power',
     shift: 'Burn-in shift',

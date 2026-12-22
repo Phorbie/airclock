@@ -19,7 +19,10 @@ import {
   type Slot,
   type Widget,
   type WidgetType,
+  type Box,
+  GRID,
 } from './schema';
+import { boxOf, fit, placeNew } from './layout';
 
 // A design is plain JSON. (Svelte state proxies cannot be structured-cloned.)
 const copy = (d: Design): Design => JSON.parse(JSON.stringify(d));
@@ -90,6 +93,8 @@ export function addWidget(
 ): { design: Design; id: string } {
   const out = copy(d);
   const w = makeWidget(type, slot, props);
+  // In a free layout it gets a box of its own, in the first free spot.
+  if (isFree(d)) w.box = placeNew(d, type);
   out.widgets.push(w);
   return { design: validate(out), id: w.id };
 }
@@ -107,6 +112,12 @@ export function duplicateWidget(d: Design, id: string): { design: Design; id: st
   if (i < 0) return { design: d, id };
   const src = out.widgets[i];
   const w = makeWidget(src.type, src.slot, src.props, src.size);
+  // In a free layout, a cell down and right of the original, or up and left at the edge.
+  if (isFree(d)) {
+    const [x, y, bw, bh] = boxOf(src);
+    const step = (v: number, size: number) => (v + size < GRID ? v + 1 : Math.max(0, v - 1));
+    w.box = fit([step(x, bw), step(y, bh), bw, bh]);
+  }
   out.widgets.splice(i + 1, 0, w);
   return { design: validate(out), id: w.id };
 }
@@ -128,6 +139,68 @@ export function moveWidget(d: Design, id: string, slot: Slot, index?: number): D
   out.widgets.splice(at, 0, w);
   const next = validate(out);
   return JSON.stringify(next.widgets) === JSON.stringify(d.widgets) ? d : next;
+}
+
+// ---------------------------------------------------------------------------
+// Free layout: each widget in a box on the grid (lib/layout)
+// ---------------------------------------------------------------------------
+
+export const isFree = (d: Design) => d.display.layout === 'free';
+
+/** Put a widget in a box, kept on the grid. */
+export function setBox(d: Design, id: string, box: Box): Design {
+  const w = find(d, id);
+  const next = fit(box);
+  if (!w || (w.box && w.box.every((v, i) => v === next[i]))) return d;
+  const out = copy(d);
+  find(out, id)!.box = next;
+  return validate(out);
+}
+
+/** Move a widget's box by whole cells, or grow it from its right and bottom edges. */
+export function nudge(d: Design, id: string, dx: number, dy: number, grow = false): Design {
+  const w = find(d, id);
+  if (!w) return d;
+  const [x, y, bw, bh] = boxOf(w);
+  return setBox(d, id, grow ? [x, y, bw + dx, bh + dy] : [Math.min(GRID - bw, Math.max(0, x + dx)), Math.min(GRID - bh, Math.max(0, y + dy)), bw, bh]);
+}
+
+/** Grow or shrink a box by a cell on every side, about its center. */
+export function grow(d: Design, id: string, by: 1 | -1): Design {
+  const w = find(d, id);
+  if (!w) return d;
+  const [x, y, bw, bh] = boxOf(w);
+  const nw = Math.min(GRID, Math.max(1, bw + 2 * by)), nh = Math.min(GRID, Math.max(1, bh + 2 * by));
+  return setBox(d, id, [x - (nw - bw) / 2, y - (nh - bh) / 2, nw, nh]);
+}
+
+export type Align = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom' | 'wide';
+
+/** Line a box up against an edge of the screen, or in its middle, or across its whole width. */
+export function align(d: Design, id: string, to: Align): Design {
+  const w = find(d, id);
+  if (!w) return d;
+  const [x, y, bw, bh] = boxOf(w);
+  const box: Box =
+    to === 'left' ? [0, y, bw, bh]
+    : to === 'center' ? [Math.round((GRID - bw) / 2), y, bw, bh]
+    : to === 'right' ? [GRID - bw, y, bw, bh]
+    : to === 'top' ? [x, 0, bw, bh]
+    : to === 'middle' ? [x, Math.round((GRID - bh) / 2), bw, bh]
+    : to === 'bottom' ? [x, GRID - bh, bw, bh]
+    : [0, y, GRID, bh];
+  return setBox(d, id, box);
+}
+
+/** Draw a widget over every other (last), or under them (first). */
+export function restack(d: Design, id: string, to: 'front' | 'back'): Design {
+  const i = d.widgets.findIndex((w) => w.id === id);
+  if (i < 0 || i === (to === 'front' ? d.widgets.length - 1 : 0)) return d;
+  const out = copy(d);
+  const [w] = out.widgets.splice(i, 1);
+  if (to === 'front') out.widgets.push(w);
+  else out.widgets.unshift(w);
+  return validate(out);
 }
 
 /** The slot next to this one on the 3×3 grid, or the same slot at an edge. */

@@ -6,6 +6,7 @@
  *   node scripts/editor.mjs           checks only
  *   SHOTS=1 node scripts/editor.mjs   also saves screenshots to screens/editor/
  */
+import { inflateRawSync } from 'node:zlib';
 import { chromium, devices } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -167,6 +168,90 @@ async function pickCity(page, name, tap) {
   const sheet = await page.locator('aside.panel').boundingBox();
   check('phone: all three clocks stay above the sheet', clocks.length === 3 && clocks.every((b) => b <= sheet.y + 1), JSON.stringify({ clocks, top: sheet.y }));
   check('phone: no console errors', errors.length === 0, errors.join(' | '));
+  await context.close();
+}
+
+// --- Free layout: switch, drag, resize, keys, line up, undo, back to Auto ----
+{
+  const { context, page, errors } = await open({ viewport: { width: 1440, height: 900 } });
+  await page.goto(base + '?p=world', { waitUntil: 'networkidle' });
+  const centers = () =>
+    page.locator('.screen [data-wid]').evaluateAll((ns) =>
+      Object.fromEntries(ns.map((n) => { const r = n.getBoundingClientRect(); return [n.dataset.wid, [r.x + r.width / 2, r.y + r.height / 2]]; })),
+    );
+  const design = async () => {
+    const m = /d=([A-Za-z0-9_-]+)/.exec(await page.evaluate(() => location.hash));
+    return m ? JSON.parse(inflateRawSync(Buffer.from(m[1], 'base64url')).toString()) : null;
+  };
+  const boxOfClock = async (i = 0) => (await design())?.widgets.filter((w) => w.type === 'clock')[i]?.box;
+  await page.keyboard.press('e');
+  await page.waitForSelector('aside.panel');
+  await page.waitForTimeout(800); // the clock makes room for the panel
+  const before = await centers();
+  await page.locator('[role=radiogroup][aria-label="Layout"] [data-v=free]').click();
+  await page.waitForSelector('.screen .free');
+  await page.waitForTimeout(600);
+  const after = await centers();
+  const drift = Math.max(...Object.keys(before).map((id) => Math.hypot(before[id][0] - after[id]?.[0], before[id][1] - after[id]?.[1])));
+  check('free: switching keeps every widget about where it was', drift < 60, `moved up to ${Math.round(drift)}px`);
+  const start = await boxOfClock();
+  check('free: every widget has a box in the link', (await design())?.widgets.every((w) => Array.isArray(w.box)), JSON.stringify(await design()));
+
+  const clock = await page.locator('.screen .widget.clock').first().boundingBox();
+  const [cx, cy] = [clock.x + clock.width / 2, clock.y + clock.height / 2];
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(cx + i * 11, cy + i * 7);
+  check('free: dragging shows the grid', (await page.locator('.overlay .grid').count()) === 1);
+  await page.mouse.up();
+  await settle(page);
+  const moved = await boxOfClock();
+  check('free: dragging moves the box by whole cells', moved && moved[0] > start[0] && moved[2] === start[2] && Number.isInteger(moved[0]), JSON.stringify([start, moved]));
+
+  const se = await page.locator('.overlay .handle.se').boundingBox();
+  await page.mouse.move(se.x + se.width / 2, se.y + se.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 6; i++) await page.mouse.move(se.x + se.width / 2 - i * 12, se.y + se.height / 2 - i * 6);
+  await page.mouse.up();
+  await settle(page);
+  const sized = await boxOfClock();
+  check('free: the corner handle resizes it', sized && sized[2] < moved[2] && sized[0] === moved[0], JSON.stringify([moved, sized]));
+
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowDown');
+  await settle(page);
+  const keyed = await boxOfClock();
+  check('free: arrows move it a cell, Shift and an arrow resize it', keyed[0] === sized[0] + 1 && keyed[3] === sized[3] + 1, JSON.stringify([sized, keyed]));
+
+  await page.getByRole('button', { name: 'Center', exact: true }).click();
+  await settle(page);
+  const centred = await boxOfClock();
+  check('free: Center lines it up in the middle', Math.abs(centred[0] * 2 + centred[2] - 24) <= 1, JSON.stringify(centred));
+
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Control+z');
+  await settle(page);
+  check('free: undo goes back one drag at a time', JSON.stringify(await boxOfClock()) === JSON.stringify(start), JSON.stringify([start, await boxOfClock()]));
+
+  // A new widget lands in a free spot.
+  await page.getByRole('button', { name: 'Back to the whole design' }).click();
+  const count = (await design()).widgets.length;
+  await page.getByRole('button', { name: /^Add/ }).first().click().catch(() => {});
+  const text = page.getByRole('button', { name: /^Text/ }).first();
+  if (await text.count()) await text.click();
+  await settle(page);
+  const d = await design();
+  const added = d.widgets.length === count + 1 ? d.widgets.at(-1) : null;
+  const overlap = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+  check('free: a new widget gets a box of its own', !!added?.box && !d.widgets.slice(0, -1).some((w) => overlap(w.box, added.box)), JSON.stringify(added));
+  await shot(page, 'free');
+  if (added) await page.keyboard.press('Control+z');
+  await settle(page);
+
+  await page.keyboard.press('Escape');
+  await page.locator('[role=radiogroup][aria-label="Layout"] [data-v=auto]').click();
+  await settle(page);
+  check('free: Auto puts everything back as it was', (await link(page)) === '?p=world', await link(page));
+  check('free: no console errors', errors.length === 0, errors.join(' | '));
   await context.close();
 }
 

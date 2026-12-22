@@ -27,6 +27,10 @@ v2 is a rewrite. Compared with v1:
   timeline, the sky tonight, the solar system, the moon, day and night, progress,
   the logo) placed in nine slots, plus a theme. Any number of clocks, each with its
   own zone, face and options.
+- **Or placed freely.** Layout: Free puts each widget in a box on a 24 × 24 grid
+  instead, anywhere and any size, overlapping if you like. Widgets near an edge
+  line up with it. On a screen of another shape the grid stretches, or keeps its
+  shape and centers. Each widget keeps its slot, so Auto puts everything back.
 - **The time fills the screen.** The center measures its widgets and picks the
   arrangement and size that give the biggest type at the chosen fill. Corners
   scale with the viewport and shrink to fit on narrow screens.
@@ -42,7 +46,10 @@ v2 is a rewrite. Compared with v1:
 
 - **An editor on the clock itself.** Click a widget to get its options, drag
   it to any of the nine slots, resize it from the corner, with the scroll wheel
-  or a pinch, and undo anything. Built for a laptop and a phone alike (on a
+  or a pinch, and undo anything. In a free layout, drag it anywhere and resize it
+  by any edge or corner, a cell at a time, with guides where it lines up with
+  the others or the middle; the arrow keys move it a cell and Shift with an arrow
+  resizes it. Line it up, bring it to front and send it back from its panel. Built for a laptop and a phone alike (on a
   phone it is a bottom sheet and the clock re-fits above it).
   - Options are generated from the schema: the common ones first, the rest
     under "More options".
@@ -228,7 +235,7 @@ calendars need `wrangler dev` (after `npm run build`). Locally, add
 | `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks |
 | `npm run size` | Fails when the JS the clock page loads exceeds 44 KB gzipped; lists the lazy chunks and the old-browser runtime |
 | `npm run smoke` | The start screen, keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline, the gallery, the reference and help |
-| `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save. `SHOTS=1` also writes `screens/editor/*.png` |
+| `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save; then a free layout: switching to it in place, drag, edge resize, keys, line up, a new widget in a free spot, undo, and back to Auto. `SHOTS=1` also writes `screens/editor/*.png` |
 | `npm run pair` | Starts the Worker locally (`wrangler dev`) and checks pairing with two browsers (a screen and a phone, both ways, through a reload, wrong codes, stop pairing), `/api/ics`, and the Events widget added in the editor with a calendar served locally, also offline after a reload |
 | `npm run screens` | Every preset at six viewports (phone, phone landscape, tablet, Pi 800×480, TV, ultrawide) with a fixed time and mocked weather; checks for console errors, widgets off screen or overlapping, and a center that fills too little. Writes `screens/*.png`, contact sheets and `report.json` |
 | `npm run icons` | Renders the app icons |
@@ -244,6 +251,8 @@ src/lib/schema-more.ts   the widgets that load on demand: countdown, timer, text
                          calendar, timeline, sky tonight, solar system, moon, day and
                          night, events
 src/lib/scenes.ts        scenes: validation, minify, and which one applies now (lazy)
+src/lib/layout.ts        free layout: slots as boxes, measured rectangles to cells,
+                         where a new widget goes, alignment and guides
 src/lib/codec.ts         reading links: #d= and whether quick params are present
 src/lib/quick.ts         quick params, both ways (lazy)
 src/lib/link.ts          writing links: the shortest form that rebuilds a design (lazy)
@@ -284,7 +293,8 @@ src/lib/ics.ts           reading iCalendar files: zones, repeats, exceptions (la
 src/lib/events.ts        the Events widget's calendar: fetch, cache, sample (lazy)
 src/lib/edit.ts          editor operations, undo history, contrast
 src/lib/saved.ts         designs saved in this browser
-src/components/          App, Stage (nine slots), Fit (auto-sizing), widgets,
+src/components/          App, Stage (nine slots), Free (the grid, lazy), Fit
+                         (auto-sizing), widgets,
                          Backdrop, Thumb (a live preview at any size), Gallery,
                          Launcher, Start (the first visit), Help, SceneSwitch,
                          Care (dimming, sleep, shift, chime); every face but
@@ -292,8 +302,8 @@ src/components/          App, Stage (nine slots), Fit (auto-sizing), widgets,
 src/components/ambient/  weather, generative backgrounds (WebGL) and the photo frame
 src/components/night/    the bedside mode: alarms, sunrise, sleep sounds, its sheet
 src/components/pair/     pairing, both ends: the screen's sheet and the phone's bar
-src/editor/              the editor (lazy): panel, overlay, controls, place search,
-                         Surprise me
+src/editor/              the editor (lazy): panel, overlays (slots, and the grid for
+                         free layouts), controls, place search, Surprise me
 src/pages/               the clock, the gallery (presets), every option (reference),
                          typing a pairing code (pair) and the not-found page;
                          src/layouts/Doc.astro frames all but the clock

@@ -46,8 +46,9 @@
   let botH = $state(0);
   let topK = $state(1);
   let botK = $state(1);
-  let topEl: HTMLDivElement;
-  let botEl: HTMLDivElement;
+  // Not there in a free layout.
+  let topEl = $state<HTMLDivElement>();
+  let botEl = $state<HTMLDivElement>();
 
   /**
    * How much a band must shrink so its three slots fit side by side with the
@@ -68,14 +69,19 @@
     return s >= 1 ? 1 : Math.max(0.45, Math.floor(s * 100) / 100);
   }
 
+  // A free layout (each widget in a box of its own) loads its own stage part.
+  const free = $derived(design.display.layout === 'free' ? import('./Free.svelte') : null);
+
   $effect(() => {
     void design;
+    const top = topEl, bot = botEl;
+    if (free || !top || !bot) return;
     const measure = () => {
-      topK = bandScale(topEl, topK);
-      botK = bandScale(botEl, botK);
+      topK = bandScale(top, topK);
+      botK = bandScale(bot, botK);
     };
     const watched: Element[] = [];
-    for (const band of [topEl, botEl]) {
+    for (const band of [top, bot]) {
       watched.push(band);
       for (const slot of band.children) watched.push(...slot.children);
     }
@@ -83,17 +89,19 @@
   });
   let leftW = $state(0);
   let rightW = $state(0);
-  let leftEl: HTMLDivElement;
-  let rightEl: HTMLDivElement;
+  let leftEl = $state<HTMLDivElement>();
+  let rightEl = $state<HTMLDivElement>();
   // Read in the shared observer's batch: bind:clientWidth reads once on mount too,
   // which forces a layout for every preview that is built.
   $effect(() =>
-    watchSizes([topEl, botEl, leftEl, rightEl], () => {
-      topH = topEl.clientHeight;
-      botH = botEl.clientHeight;
-      leftW = leftEl.clientWidth;
-      rightW = rightEl.clientWidth;
-    }),
+    free || !topEl || !botEl || !leftEl || !rightEl
+      ? undefined
+      : watchSizes([topEl, botEl, leftEl, rightEl], () => {
+          topH = topEl!.clientHeight;
+          botH = botEl!.clientHeight;
+          leftW = leftEl!.clientWidth;
+          rightW = rightEl!.clientWidth;
+        }),
   );
   let gap = $state(0);
   let probe: HTMLDivElement;
@@ -148,8 +156,8 @@
   style:--bg-c={oled ? '#000' : (sky && skyPaper) || design.theme.bg}
   style:--accent-c={design.theme.accent}
   style:--scale={design.display.scale}
-  style:--band="{band ? band + gap : 0}px"
-  style:--side="{side ? side + gap : 0}px"
+  style:--band="{band && !free ? band + gap : 0}px"
+  style:--side="{side && !free ? side + gap : 0}px"
 >
   <div class="probe" bind:this={probe} aria-hidden="true"></div>
   {#if backdrop}
@@ -160,6 +168,9 @@
   {#if weather}
     {#await weather then { default: Weatherfx }}<Weatherfx {design} {still} />{/await}
   {/if}
+  {#if free}
+    {#await free then { default: Free }}<Free {design} {firstZone} {several} />{/await}
+  {:else}
   <div class="band top" bind:this={topEl} style:--k={topK}>
     <div class="slot tl" data-slot="tl">{@render slot('tl')}</div>
     <div class="slot tc" data-slot="tc">{@render slot('tc')}</div>
@@ -181,6 +192,7 @@
     <div class="slot bc" data-slot="bc">{@render slot('bc')}</div>
     <div class="slot br" data-slot="br">{@render slot('br')}</div>
   </div>
+  {/if}
 </div>
 
 <style>

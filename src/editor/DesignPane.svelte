@@ -7,7 +7,8 @@
   import { docFor } from '../lib/docs';
   import { DISPLAY, THEME, WIDGETS, WIDGET_TYPES, sameDesign, validate, type Design, type PropDef, type WidgetType, type Zone } from '../lib/schema';
   import { typeLabel } from '../lib/schema-ui';
-  import { AA, BUILT_IN, contrast, fixContrast, setDisplay, setTheme, shownColors } from '../lib/edit';
+  import { AA, BUILT_IN, contrast, fixContrast, isFree, setDisplay, setTheme, shownColors } from '../lib/edit';
+  import { toAuto, toFree } from '../lib/layout';
   import { DEFAULT_DESIGN, PRESETS } from '../lib/presets';
   import { deleteSaved, type Saved } from '../lib/saved';
   import { zoneName } from '../lib/time';
@@ -163,6 +164,27 @@
   );
 
   const centered = $derived(design.widgets.filter((w) => w.slot === 'c').length);
+
+  /**
+   * Free layout starts with every widget where it is on screen now: its box
+   * on the stage, as fractions of the stage inside its margins.
+   */
+  function goFree(): Design {
+    const stage = document.querySelector<HTMLElement>('.screen .stage');
+    const rects: Record<string, [number, number, number, number]> = {};
+    if (stage) {
+      const r = stage.getBoundingClientRect();
+      const cs = getComputedStyle(stage);
+      const [pl, pr, pt, pb] = [cs.paddingLeft, cs.paddingRight, cs.paddingTop, cs.paddingBottom].map(parseFloat);
+      const w = r.width - pl - pr, h = r.height - pt - pb;
+      for (const n of stage.querySelectorAll<HTMLElement>('[data-wid]')) {
+        const b = n.getBoundingClientRect();
+        const l = r.left + pl, t = r.top + pt;
+        rects[n.dataset.wid!] = [(b.left - l) / w, (b.top - t) / h, (b.right - l) / w, (b.bottom - t) / h];
+      }
+    }
+    return toFree(design, rects);
+  }
   const KEYS = [
     ['Click', 'Select a widget'],
     ['Drag', 'Move it to another spot'],
@@ -255,7 +277,7 @@
               <Icon name={ICON[w.type]} size={17} />
               <span class="w-name">{typeLabel(w.type)}</span>
               <span class="w-sum">{summary(w)}</span>
-              <span class="w-slot">{SLOT_SHORT[w.slot]}</span>
+              <span class="w-slot">{isFree(design) && w.box ? `${w.box[2]} × ${w.box[3]}` : SLOT_SHORT[w.slot]}</span>
             </span>
           </button>
         </li>
@@ -347,6 +369,26 @@
 
 <section class="ui-section">
   <h3 class="ui-title">Layout</h3>
+  <Segmented
+    label="Layout"
+    value={design.display.layout}
+    options={[{ value: 'auto', label: 'Auto' }, { value: 'free', label: 'Free' }]}
+    onchange={(v) => apply(v === 'free' ? goFree() : toAuto(design))}
+  />
+  <p class="ui-hint">
+    {isFree(design)
+      ? 'Drag widgets anywhere on a grid, and resize them by their edges and corners. Auto puts them back where they were.'
+      : 'Widgets sit at the center, the corners and the sides, and size themselves to fit.'}
+  </p>
+  {#if isFree(design)}
+    <div class="ui-label mode-lbl">On a screen of another shape</div>
+    <Segmented
+      label="Other screens"
+      value={design.display.frame}
+      options={[{ value: 'stretch', label: 'Stretch' }, { value: 'keep', label: 'Keep shape' }]}
+      onchange={(v) => apply(setDisplay(setDisplay(design, 'shape', Math.round((innerWidth / innerHeight) * 100) / 100), 'frame', v))}
+    />
+  {:else}
   <Slider
     label="Fill"
     value={design.display.fill}
@@ -374,6 +416,7 @@
     format={(v) => '×' + v.toFixed(2).replace(/\.?0+$/, '')}
     onchange={(v) => apply(setDisplay(design, 'scale', v), 'scale')}
   />
+  {/if}
 </section>
 
 {#if scenes}{@render scenes()}{/if}
