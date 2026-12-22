@@ -184,6 +184,17 @@ async function pickCity(page, name, tap) {
     return m ? JSON.parse(inflateRawSync(Buffer.from(m[1], 'base64url')).toString()) : null;
   };
   const boxOfClock = async (i = 0) => (await design())?.widgets.filter((w) => w.type === 'clock')[i]?.box;
+  /** The clock's box once the link has caught up with an edit (it follows after 250 ms, later on a busy machine). */
+  const boxWhen = async (ok) => {
+    let box;
+    for (let t = 0; t < 30; t++) {
+      box = await boxOfClock();
+      if (ok(box)) break;
+      await page.waitForTimeout(100);
+    }
+    return box;
+  };
+  const changed = (from) => boxWhen((b) => JSON.stringify(b) !== JSON.stringify(from));
   await page.keyboard.press('e');
   await page.waitForSelector('aside.panel');
   await page.waitForTimeout(800); // the clock makes room for the panel
@@ -204,8 +215,7 @@ async function pickCity(page, name, tap) {
   for (let i = 1; i <= 8; i++) await page.mouse.move(cx + i * 11, cy + i * 7);
   check('free: dragging shows the grid', (await page.locator('.overlay .grid').count()) === 1);
   await page.mouse.up();
-  await settle(page);
-  const moved = await boxOfClock();
+  const moved = await changed(start);
   check('free: dragging moves the box by whole cells', moved && moved[0] > start[0] && moved[2] === start[2] && Number.isInteger(moved[0]), JSON.stringify([start, moved]));
 
   const se = await page.locator('.overlay .handle.se').boundingBox();
@@ -213,24 +223,21 @@ async function pickCity(page, name, tap) {
   await page.mouse.down();
   for (let i = 1; i <= 6; i++) await page.mouse.move(se.x + se.width / 2 - i * 12, se.y + se.height / 2 - i * 6);
   await page.mouse.up();
-  await settle(page);
-  const sized = await boxOfClock();
+  const sized = await changed(moved);
   check('free: the corner handle resizes it', sized && sized[2] < moved[2] && sized[0] === moved[0], JSON.stringify([moved, sized]));
 
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Shift+ArrowDown');
-  await settle(page);
-  const keyed = await boxOfClock();
+  const keyed = await boxWhen((b) => b[0] === sized[0] + 1 && b[3] === sized[3] + 1);
   check('free: arrows move it a cell, Shift and an arrow resize it', keyed[0] === sized[0] + 1 && keyed[3] === sized[3] + 1, JSON.stringify([sized, keyed]));
 
   await page.getByRole('button', { name: 'Center', exact: true }).click();
-  await settle(page);
-  const centred = await boxOfClock();
+  const centred = await changed(keyed);
   check('free: Center lines it up in the middle', Math.abs(centred[0] * 2 + centred[2] - 24) <= 1, JSON.stringify(centred));
 
   for (let i = 0; i < 4; i++) await page.keyboard.press('Control+z');
-  await settle(page);
-  check('free: undo goes back one drag at a time', JSON.stringify(await boxOfClock()) === JSON.stringify(start), JSON.stringify([start, await boxOfClock()]));
+  const undone = await boxWhen((b) => JSON.stringify(b) === JSON.stringify(start));
+  check('free: undo goes back one drag at a time', JSON.stringify(undone) === JSON.stringify(start), JSON.stringify([start, undone]));
 
   // A new widget lands in a free spot.
   await page.getByRole('button', { name: 'Back to the whole design' }).click();
@@ -252,6 +259,35 @@ async function pickCity(page, name, tap) {
   await settle(page);
   check('free: Auto puts everything back as it was', (await link(page)) === '?p=world', await link(page));
   check('free: no console errors', errors.length === 0, errors.join(' | '));
+  await context.close();
+}
+
+// --- Ways to tell time: faces in families, a guide, options that follow the face ----
+{
+  const { context, page, errors } = await open({ viewport: { width: 1440, height: 900 } });
+  await page.goto(base + '?p=minimal', { waitUntil: 'networkidle' });
+  await page.keyboard.press('e');
+  await page.waitForSelector('aside.panel');
+  await page.waitForTimeout(800);
+  await pressWidget(page, (await page.locator('.screen [data-wid]').count()) - 1);
+  const faces = page.locator('[role=radiogroup][aria-label="Face"]');
+  await faces.waitFor();
+  const families = await faces.locator('.family').allTextContents();
+  check('tell: the face picker shows the faces in families', families.includes('Bars and colors') && families.length === 5, families.join(', '));
+  await faces.locator('[data-v=linear]').click();
+  await settle(page);
+  check('tell: a picture face explains how to read it', /Reads to the minute/.test((await page.locator('.guide').textContent()) ?? ''));
+  const labels = async () => (await page.locator('aside.panel [role=radiogroup]').evaluateAll((ns) => ns.map((n) => n.getAttribute('aria-label'))));
+  check('tell: Linear offers how it is drawn', (await labels()).includes('Drawn as'), (await labels()).join(', '));
+  await page.locator('[role=radiogroup][aria-label="Drawn as"] [data-v=liquid]').click();
+  await settle(page);
+  check('tell: liquid has no shape to bend', !(await labels()).includes('Shape'), (await labels()).join(', '));
+  check('tell: the face draws as liquid', (await page.locator('.screen svg.linear.liquid').count()) === 1);
+  await faces.locator('[data-v=chroma]').click();
+  await settle(page);
+  check('tell: Chroma offers the whole screen, and no seconds', (await labels()).includes('Color') && !(await page.getByText('Seconds', { exact: true }).count()));
+  check('tell: the link keeps the face', /fc=chroma|d=/.test(await link(page)), await link(page));
+  check('tell: no console errors', errors.length === 0, errors.join(' | '));
   await context.close();
 }
 

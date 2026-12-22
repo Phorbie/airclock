@@ -93,7 +93,7 @@
     </div>
   {/if}
   <div class="body">
-    {#if Face && t}<Face {t} {p} {seconds} {h12} {lowPower} />{/if}
+    {#if Face && t}<Face {t} {p} {seconds} {h12} {lowPower} place={coords} />{/if}
     {#if dateText}<div class="date">{dateText}</div>{/if}
   </div>
 </div>

@@ -63,9 +63,9 @@ v2 is a rewrite. Compared with v1:
     to the minute, so a slow TV or tablet stays responsive with dozens open.
   - The editor loads only when opened: the clock page stays under 44 KB of JS.
 
-- **A look for every screen.** Twelve faces (the four space faces below, and digits, split-flap cards, 7-segment
-  LED, dot matrix, a word clock or the time as a sentence, binary, a dial, tracks)
-  and six dials (classic, minimal, railway with the red second hand that waits at
+- **A look for every screen.** Seventeen faces (the four space faces below, the
+  ways to tell time after this, and digits, split-flap cards, 7-segment LED, dot
+  matrix, a word clock or the time as a sentence, a dial) and six dials (classic, minimal, railway with the red second hand that waits at
   12, chronograph, Roman, Bauhaus), with hand shapes, hand colors and eased,
   sweeping or railway second motion. Digits can fade, slide, roll or flip as
   they change.
@@ -77,6 +77,28 @@ v2 is a rewrite. Compared with v1:
     and backgrounds: gradient, a slowly drifting aurora, the sky as the sun
     moves, or a picture with blur and dim.
   - Motion stops in low power and when the system asks for reduced motion.
+
+- **Ways to tell time.** Faces that show the time as a picture to be read, each
+  with reading help, so a strange clock is still a clock:
+  - **Linear**: tracks for the hours, minutes and seconds, straight or bent into
+    rings, drawn as lines, bars, gradients, or liquid rising in three tubes.
+  - **Sky band**: today as one band, colored as the sky is where the clock is
+    from the real sunrise and sunset, with a marker at now.
+  - **Chroma**: the hour is a hue, twelve round the color wheel, and the
+    minutes its shade; on the face, or washing the whole screen.
+  - **Hex color**: 10:42:07 paints #104207.
+  - **Binary**: binary-coded digits, or true binary with a row each for hours,
+    minutes and seconds.
+  - **Tally**: hours and minutes in strokes, struck through in fives.
+  - **1,440**: every minute of the day as a square, 24 rows of 60.
+  - Reading help on each: the picture alone, marks and numbers to read it by,
+    or those and the plain time. A tap (or OK on a remote) shows the time in
+    digits for four seconds, or it can do so every minute. A screen reader
+    always hears the plain time. The editor says how to read each face and
+    how closely: Chroma to five minutes, Hex to the second.
+  - Each face is its own chunk, and its options join the clock's only when a
+    design uses one. Every one of them reads back right for all 1,440 minutes
+    of a day (tests/tell.test.ts). SVG and CSS only, so old TVs draw them.
 
 - **Clocks that do things.**
   - Countdowns and count-ups to any moment in any zone (the next New Year
@@ -278,6 +300,8 @@ src/lib/timer.ts         timer, Pomodoro and stopwatch state, kept across reload
 src/lib/chime.ts         the bell, synthesized with Web Audio
 src/lib/quotes.ts        the bundled quotes
 src/lib/glyphs.ts        7-segment, dot-matrix, word-clock and binary shapes
+src/lib/tell.ts          the arithmetic of the picture faces, each with a reader
+src/lib/schema-faces.ts  their options, joined to the clock's when needed (lazy)
 src/lib/fonts.json       the 25 self-hosted fonts (npm run fonts writes fonts.css)
 src/lib/docs.ts          one line of help per option, for the editor and /reference
 src/lib/ticker.svelte.ts the shared clock, and a once-a-minute one for previews

@@ -3,7 +3,7 @@
  * its own chunk, loaded the first time a design uses it and kept for later.
  */
 import type { Component } from 'svelte';
-import type { ClockProps } from '../../lib/schema';
+import type { ClockProps, Place } from '../../lib/schema';
 import type { Parts } from '../../lib/time';
 import Digital from './Digital.svelte';
 
@@ -15,6 +15,8 @@ export interface FaceProps {
   seconds: boolean;
   h12: boolean;
   lowPower: boolean;
+  /** Where the clock is, when known: for faces that follow the sun. */
+  place?: Place;
 }
 
 type Face = Component<FaceProps>;
@@ -29,6 +31,11 @@ const LOADERS: Record<string, Loader> = {
   binary: () => import('./Binary.svelte'),
   analog: () => import('./Analog.svelte'),
   linear: () => import('./Linear.svelte'),
+  skyband: () => import('./tell/SkyBand.svelte'),
+  chroma: () => import('./tell/Chroma.svelte'),
+  hex: () => import('./tell/Hex.svelte'),
+  tally: () => import('./tell/Tally.svelte'),
+  minutes: () => import('./tell/Minutes.svelte'),
   orbit: () => import('./Orbit.svelte'),
   constellation: () => import('./Constellation.svelte'),
   eclipse: () => import('./Eclipse.svelte'),

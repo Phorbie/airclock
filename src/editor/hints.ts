@@ -22,13 +22,19 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
   switch: { off: 'Off', tap: 'Tap', swipe: 'Swipe' },
   arrange: { auto: 'Auto', row: 'Row', column: 'Column', grid: 'Grid' },
   motion: { tick: 'Tick', sweep: 'Sweep', railway: 'Railway' },
-  reading: { art: 'Picture only', marks: 'Marks' },
+  reading: { art: 'Picture only', marks: 'Marks', time: 'Marks + time' },
+  peek: { tap: 'On tap', minute: 'Every minute', off: 'Off' },
+  paint: { line: 'Line', bar: 'Bar', gradient: 'Gradient', liquid: 'Liquid' },
+  shape: { straight: 'Straight', rings: 'Rings' },
+  wash: { face: 'On the face', screen: 'Whole screen' },
+  code: { digits: 'Each digit', true: 'Whole numbers' },
   planets: { all: 'All eight', inner: 'Mercury to Mars' },
   speed: { real: 'Now', fast: 'A day a second' },
   face: {
     digital: 'Digits', flip: 'Flip', segment: '7-segment', matrix: 'Dot matrix',
     word: 'Words', binary: 'Binary', analog: 'Analog', linear: 'Linear',
     orbit: 'Orbit', constellation: 'Constellation', eclipse: 'Eclipse', stardust: 'Stardust',
+    skyband: 'Sky band', chroma: 'Chroma', hex: 'Hex color', tally: 'Tally', minutes: '1,440',
   },
   dial: { classic: 'Classic', minimal: 'Minimal', railway: 'Railway', chrono: 'Chronograph', roman: 'Roman', bauhaus: 'Bauhaus' },
   background: {
@@ -65,6 +71,30 @@ export const STYLE = ['font', 'weight', 'width', 'tracking', 'color', 'accent', 
 /** Options picked from live miniatures instead of words. */
 export const PICTURED = ['face', 'dial', 'hands'];
 
+/** The faces in families, as the face picker shows them. */
+export const FACE_GROUPS: { name: string; values: string[] }[] = [
+  { name: 'Digits', values: ['digital', 'flip', 'segment', 'matrix'] },
+  { name: 'Dials', values: ['analog', 'orbit'] },
+  { name: 'Starlight', values: ['constellation', 'eclipse', 'stardust'] },
+  { name: 'Bars and colors', values: ['linear', 'skyband', 'chroma', 'hex'] },
+  { name: 'Words, bits and counts', values: ['word', 'binary', 'tally', 'minutes'] },
+];
+
+/**
+ * How to read each face that tells time as a picture, and how closely it can
+ * be read: shown under the face picker. Honest about precision, so nobody
+ * reads Chroma to the minute.
+ */
+export const FACE_GUIDES: Record<string, [guide: string, precision: string]> = {
+  linear: ['Each track fills as its hand would go round: hours on top, then minutes, then seconds. Read how far each has filled against its numbers.', 'To the minute'],
+  skyband: ['Today from midnight to midnight, colored as the sky is where the clock is, from the real sunrise and sunset. The marker is now.', 'To about a quarter hour'],
+  chroma: ['The hour is the color, twelve hues round the wheel from red at 12; the minutes are the shade, deep on the hour and paler every five minutes.', 'To five minutes'],
+  hex: ['10:42:07 paints the color #104207: hours, minutes and seconds read as a color code, so it drifts all day.', 'To the second, from the code'],
+  binary: ['Each digit as bits, 8 4 2 1 from the top; or, with whole numbers, the hours, minutes and seconds each in a row of bits. Add the place values of the lit ones.', 'To the second'],
+  tally: ['The hours, then the minutes, counted in strokes, every fifth struck through the four before it.', 'To the minute'],
+  minutes: ['Every minute of the day as a square, 24 rows of 60. The minutes gone are lit; the current one blinks.', 'To the minute'],
+};
+
 export const optionLabel = (prop: string, v: string) =>
   OPTION_LABELS[prop]?.[v] ?? v.charAt(0).toUpperCase() + v.slice(1);
 
@@ -72,7 +102,7 @@ export const optionLabel = (prop: string, v: string) =>
 export const MORE: Partial<Record<WidgetType, string[]>> = {
   clock: [
     'label', 'pad', 'meridiem', 'blink', 'dateFormat', 'dayOffset', 'hoursOffset', 'dayNight', 'workHours',
-    'markerSize', 'ring', 'hourColor', 'minuteColor', 'secondColor', 'dialColor',
+    'markerSize', 'ring', 'hourColor', 'minuteColor', 'secondColor', 'dialColor', 'peek',
   ],
   date: ['dayOfYear'],
   weather: ['iconStyle', 'name', 'sun', 'feels', 'rain', 'uv', 'air', 'arc', 'moon'],

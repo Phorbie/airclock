@@ -14,6 +14,7 @@
     h = 300,
     columns = 4,
     showLabel = true,
+    groups,
   }: {
     label: string;
     /** Off when a heading above already names the choice. */
@@ -25,28 +26,46 @@
     w?: number;
     h?: number;
     columns?: number;
+    /** Families to show the options in, each under its name; options in none go last. */
+    groups?: { name: string; values: string[] }[];
   } = $props();
   // One Tab stop for the lot: the chosen one, or the first.
   const chosen = $derived(options.some((o) => o.value === value));
+  const sets = $derived.by(() => {
+    if (!groups) return [{ name: '', items: options }];
+    const by = (vs: string[]) => options.filter((o) => vs.includes(o.value)).sort((a, b) => vs.indexOf(a.value) - vs.indexOf(b.value));
+    const named = groups.map((g) => ({ name: g.name, items: by(g.values) }));
+    const rest = options.filter((o) => !groups.some((g) => g.values.includes(o.value)));
+    return [...named, ...(rest.length ? [{ name: 'More', items: rest }] : [])].filter((s) => s.items.length);
+  });
+  const first = $derived(sets[0]?.items[0]?.value);
 
 </script>
 
 <div class="field">
   {#if showLabel}<div class="ui-label">{label}</div>{/if}
-  <div class="grid" role="radiogroup" aria-label={label} style:--cols={columns}>
-    {#each options as o, i (o.value)}
-      {const on = $derived(o.value === value)}
-      <button role="radio" aria-checked={on} tabindex={on || (i === 0 && !chosen) ? 0 : -1} data-v={o.value} class={['opt', { on }]} onclick={() => onchange(o.value)}>
-        <span class="shot" aria-hidden="true"><Thumb design={o.design} {w} {h} /></span>
-        <span class="name">{o.label}</span>
-      </button>
+  <div class="sets" role="radiogroup" aria-label={label}>
+    {#each sets as set (set.name)}
+      {#if set.name}<div class="family" aria-hidden="true">{set.name}</div>{/if}
+      <div class="grid" style:--cols={columns}>
+        {#each set.items as o (o.value)}
+          {const on = $derived(o.value === value)}
+          <button role="radio" aria-checked={on} tabindex={on || (o.value === first && !chosen) ? 0 : -1} data-v={o.value} class={['opt', { on }]} onclick={() => onchange(o.value)}>
+            <span class="shot" aria-hidden="true"><Thumb design={o.design} {w} {h} /></span>
+            <span class="name">{o.label}</span>
+          </button>
+        {/each}
+      </div>
     {/each}
   </div>
 </div>
 
 <style>
   .field { display: grid; gap: 6px; padding: 4px 0; }
+  .sets { display: grid; gap: 8px; }
   .grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 8px; }
+  .family { font-size: 11px; color: var(--ui-muted); margin-top: 4px; letter-spacing: 0.02em; }
+  .family:first-child { margin-top: 0; }
   .opt {
     display: grid;
     gap: 4px;

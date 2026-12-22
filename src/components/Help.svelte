@@ -32,6 +32,7 @@
     ['K', 'Kiosk mode'],
     ['+ −', 'Bigger or smaller'],
     ['← →', 'Previous or next scene'],
+    ['Tap', 'On a face drawn as a picture: see it in digits'],
     ['?', 'This help'],
   ];
   const EDITOR_KEYS = [

@@ -5,7 +5,7 @@
  * quick links and the gallery always. Declared here, not in schema.ts, so the
  * clock page carries none of them until it needs them.
  *
- * Every one of these faces shares the reading help (`reading`).
+ * Every one of these faces shares the reading help (`reading`, `peek`).
  */
 import { TELL, WIDGETS, type PropDef, type PropMap, type When } from './schema';
 
@@ -14,17 +14,32 @@ const tells: When = (p) => (TELL as readonly string[]).includes(String(p.face));
 const linear = isFace('linear');
 
 export const FACE_PROPS = {
-  /** How much help the face shows: the picture alone, or marks and numbers to read it by. */
-  reading: { kind: 'enum', options: ['art', 'marks'], default: 'marks', label: 'Reading help', when: tells },
+  /** How much help the face shows: the picture alone, its marks and numbers, or those and the plain time. */
+  reading: { kind: 'enum', options: ['art', 'marks', 'time'], default: 'marks', label: 'Reading help', when: tells },
+  /** The plain time over the face for a few seconds: when the clock is tapped, also once a minute, or never. */
+  peek: { kind: 'enum', options: ['tap', 'minute', 'off'], default: 'tap', label: 'Show the time', when: tells },
   // Linear
+  paint: { kind: 'enum', options: ['line', 'bar', 'gradient', 'liquid'], default: 'line', label: 'Drawn as', when: linear },
+  shape: {
+    kind: 'enum', options: ['straight', 'rings'], default: 'straight', label: 'Shape',
+    when: (p) => p.face === 'linear' && p.paint !== 'liquid',
+  },
   marker: {
-    kind: 'enum', options: ['circle', 'line', 'triangle', 'diamond', 'none'], default: 'circle', label: 'Marker', when: linear,
+    kind: 'enum', options: ['circle', 'line', 'triangle', 'diamond', 'none'], default: 'circle', label: 'Marker',
+    when: (p) => p.face === 'linear' && p.paint === 'line',
   },
   markerSize: {
     kind: 'number', min: 0.5, max: 2, step: 0.05, default: 1, label: 'Marker size',
-    when: (p) => p.face === 'linear' && p.marker !== 'none',
+    when: (p) => p.face === 'linear' && p.paint === 'line' && p.marker !== 'none',
   },
-  wide: { kind: 'bool', default: false, label: 'Full width', when: linear },
+  wide: {
+    kind: 'bool', default: false, label: 'Full width',
+    when: (p) => p.face === 'linear' && p.paint !== 'liquid' && p.shape !== 'rings',
+  },
+  // Chroma and Hex
+  wash: { kind: 'enum', options: ['face', 'screen'], default: 'face', label: 'Color', when: isFace('chroma', 'hex') },
+  // Binary
+  code: { kind: 'enum', options: ['digits', 'true'], default: 'digits', label: 'Bits', when: isFace('binary') },
 } as const satisfies PropMap;
 
 // Join the clock's options right after `face`, where the inspector shows them.

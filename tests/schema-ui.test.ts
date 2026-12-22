@@ -26,7 +26,7 @@ describe('editor labels (schema-ui)', () => {
 
   it('puts the face options right after the face', () => {
     const keys = Object.keys(WIDGETS.clock.props);
-    expect(keys.slice(keys.indexOf('face') + 1, keys.indexOf('face') + 3)).toEqual(['reading', 'marker']);
+    expect(keys.slice(keys.indexOf('face') + 1, keys.indexOf('face') + 3)).toEqual(['reading', 'peek']);
     expect(keys.at(-1)).toBe('glow');
   });
 });

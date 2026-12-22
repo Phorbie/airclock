@@ -31,6 +31,7 @@ const PRESETS = [
   'forecast', 'kitchen', 'daynight', 'rainy', 'stargazer', 'lava', 'nightstand', 'hello', 'snowday',
   'observatory', 'starchart', 'orbit', 'totality', 'stardust', 'solar', 'mars', 'mission', 'moonlight',
   'dashboard', 'cover', 'two-places', 'window',
+  'rings', 'liquid', 'skyband', 'chroma', 'hex', 'bits', 'tally', 'minutes',
 ];
 const CASES = [
   ['default', ''],

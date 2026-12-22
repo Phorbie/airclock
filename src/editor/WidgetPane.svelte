@@ -6,7 +6,7 @@
   import { align, isFree, moveWidget, resize, restack, setBox, setProp, sizeOf, type Align } from '../lib/edit';
   import { boxOf } from '../lib/layout';
   import { zoneName, zoneTz } from '../lib/time';
-  import { MORE, PICTURED, STYLE, SWATCHES, optionLabel } from './hints';
+  import { FACE_GROUPS, FACE_GUIDES, MORE, PICTURED, STYLE, SWATCHES, optionLabel } from './hints';
   import ThumbPicker from './controls/ThumbPicker.svelte';
   import Field from './controls/Field.svelte';
   import Slider from './controls/Slider.svelte';
@@ -158,8 +158,16 @@
           w={square(k) ? 300 : 480}
           h={300}
           columns={square(k) ? 3 : 4}
+          groups={k === 'face' ? FACE_GROUPS : undefined}
           onchange={(v) => apply(setProp(design, w.id, k, v))}
         />
+        {#if k === 'face' && FACE_GUIDES[String(w.props.face)]}
+          {const [guide, precision] = $derived(FACE_GUIDES[String(w.props.face)])}
+          <div class="guide">
+            <p class="ui-hint">{guide}</p>
+            <p class="ui-hint"><strong>Reads {precision.toLowerCase()}.</strong>{w.props.peek === 'off' ? '' : ' Tap the clock, or press OK, to see the time in digits for a moment.'}</p>
+          </div>
+        {/if}
       {:else}
         <Field
           name={k}
@@ -229,6 +237,9 @@
 {/if}
 
 <style>
+  .guide { display: grid; gap: 6px; margin: -2px 0 4px; }
+  .guide p { margin: 0; }
+  .guide strong { color: var(--ui-fg); font-weight: 550; }
   .head {
     position: sticky;
     top: 0;

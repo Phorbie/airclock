@@ -2,8 +2,9 @@
  * Drives the built site like a person would and checks the results:
  * keyboard shortcuts rewrite the link, the editor switches presets, #d= links
  * load, the clock ticks, fullscreen comes and goes by its button and by a
- * double-click, the service worker installs, /presets renders. A
- * first visit to the plain address gets the start screen, once.
+ * double-click, the service worker installs, /presets renders, a face drawn
+ * as a picture tells its time and shows it on a tap. A first visit to the
+ * plain address gets the start screen, once.
  *
  *   node scripts/smoke.mjs
  */
@@ -103,7 +104,7 @@ const sw = await page.evaluate(async () => {
 check('service worker installs', sw === 'ready', sw);
 
 await page.goto(base + 'presets', { waitUntil: 'networkidle' });
-check('/presets lists the presets in groups', (await page.locator('.presets li').count()) >= 59 && (await page.locator('.jump a').count()) === 7);
+check('/presets lists the presets in groups', (await page.locator('.presets li').count()) >= 67 && (await page.locator('.jump a').count()) === 8);
 await page.mouse.move(400, 400);
 await page.mouse.wheel(0, 1200);
 await page.waitForFunction(() => scrollY > 600, null, { timeout: 3000 }).catch(() => {});
@@ -139,6 +140,20 @@ check('and another leaves', await until(async () => !(await full())));
 await page.mouse.click(300, 200);
 await page.waitForTimeout(500);
 check('a single click does not', !(await full()));
+
+// A face drawn as a picture: a screen reader hears the time, and a tap shows it in digits for a moment.
+await page.goto(base + '?p=tally', { waitUntil: 'networkidle' });
+await page.waitForTimeout(400);
+const told = await page.locator('.reading').getAttribute('aria-label');
+check('a picture face tells a screen reader the time', /^\d{1,2}:\d\d( [AP]M)?$/.test(told ?? ''), String(told));
+check('it hides its peek until asked', (await page.locator('.peek.on').count()) === 0);
+await page.mouse.click(640, 400);
+await page.waitForTimeout(500);
+check('a tap shows the time in digits', (await page.locator('.peek.on').textContent())?.trim() === told, String(await page.locator('.peek').textContent()));
+await page.goto(base + '?p=chroma', { waitUntil: 'networkidle' });
+await page.waitForTimeout(400);
+const washed = await page.locator('.stage').evaluate((s) => [s.hasAttribute('data-wash'), getComputedStyle(s).backgroundColor]);
+check('Chroma washes the whole screen in its color', washed[0] && washed[1] !== 'rgb(0, 0, 0)', washed.join(' '));
 
 await page.keyboard.press('?');
 await page.waitForTimeout(500);

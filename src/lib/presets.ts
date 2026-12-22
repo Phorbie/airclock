@@ -421,6 +421,38 @@ export const PRESETS: Preset[] = [
       { type: 'clock', slot: 'bl', box: [1, 17, 9, 6], props: { weight: 'light', date: 'below' } },
     ],
   }),
+  // Ways to tell time (Phase 10)
+  preset('rings', 'Rings', 'Hours, minutes and seconds as three rings filling round, read against the numbers.', {
+    theme: { mode: 'dark', accent: '#ff6b6b' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'linear', shape: 'rings', paint: 'bar', seconds: true, motion: 'sweep' } }],
+  }),
+  preset('liquid', 'Liquid', 'Three tubes filling with the hours, the minutes and the seconds.', {
+    theme: { mode: 'dark', fg: '#d8f3ff', bg: '#06121c', accent: '#4fc3ff' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'linear', paint: 'liquid', seconds: true } }],
+  }),
+  preset('skyband', 'Sky band', 'Today as one band, colored as the sky is where you are from real sunrise to sunset, with a marker at now.', {
+    theme: { mode: 'dark', background: 'sky' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'skyband', reading: 'time' } }],
+  }),
+  preset('chroma', 'Chroma', 'The whole screen one color: the hour is its hue, the minutes its shade.', {
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'chroma', wash: 'screen' } }],
+  }),
+  preset('hex', 'Hex color', 'At 10:42:07 the screen is the color #104207.', {
+    theme: { font: 'mono' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'hex', wash: 'screen', seconds: true } }],
+  }),
+  preset('bits', 'True binary', 'Hours, minutes and seconds in rows of bits, with place values and sums to read them by.', {
+    theme: { mode: 'dark', font: 'mono', fg: '#39ff88', bg: '#000000', accent: '#1f8f4e' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'binary', code: 'true', seconds: true } }],
+  }),
+  preset('tally', 'Tally', 'The hours and minutes counted in chalk strokes, struck through in fives.', {
+    theme: { mode: 'dark', font: 'caveat', fg: '#ecebe4', bg: '#1f2a24', accent: '#c9c4a8' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'tally' } }],
+  }),
+  preset('minutes', '1,440', 'Every minute of the day as a square. The ones gone are lit; this one blinks.', {
+    theme: { mode: 'dark', accent: '#ffb000' },
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'minutes' } }],
+  }),
 ];
 
 /** The gallery's sections. Every preset is in exactly one (a test checks). */
@@ -444,6 +476,12 @@ export const GROUPS: { id: string; name: string; blurb: string; ids: string[] }[
     ids: ['observatory', 'starchart', 'orbit', 'totality', 'stardust', 'solar', 'mars', 'mission', 'stargazer'],
   },
   {
+    id: 'tell',
+    name: 'Ways to tell time',
+    blurb: 'The time as a picture to read: tracks, the day’s sky, a color, bits, strokes or squares. Each has marks to read it by; tap it to see the digits.',
+    ids: ['linear', 'rings', 'liquid', 'skyband', 'chroma', 'hex', 'binary', 'bits', 'tally', 'minutes'],
+  },
+  {
     id: 'dials',
     name: 'Dials',
     blurb: 'Analog faces, from a station clock to a chronograph.',
@@ -452,8 +490,8 @@ export const GROUPS: { id: string; name: string; blurb: string; ids: string[] }[
   {
     id: 'type',
     name: 'Type and digits',
-    blurb: 'Flip cards, LEDs, dot matrix, words and bits.',
-    ids: ['flip', 'departures', 'led', 'matrix', 'pixel', 'roll', 'words', 'sentence', 'binary', 'linear', 'poster', 'serif', 'colors'],
+    blurb: 'Flip cards, LEDs, dot matrix and words.',
+    ids: ['flip', 'departures', 'led', 'matrix', 'pixel', 'roll', 'words', 'sentence', 'poster', 'serif', 'colors'],
   },
   {
     id: 'ambience',
