@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CITIES, canonicalZone, cityOf, cityPlace, findCity, normalize, resolveZone } from '../src/lib/cities';
 import { isValidZone, validate, sameDesign } from '../src/lib/schema';
 import { daylight, solarElevation } from '../src/lib/sun';
-import { DEFAULT_DESIGN, PRESETS } from '../src/lib/presets';
+import { DEFAULT_DESIGN, PRESETS, presetById } from '../src/lib/presets';
 import screens from '../scripts/screens.mjs?raw';
 
 describe('cities', () => {
@@ -68,10 +68,19 @@ describe('presets', () => {
       for (let j = i + 1; j < all.length; j++) expect(sameDesign(all[i], all[j])).toBe(false);
   });
 
-  it('cover all ten v1 presets', () => {
-    const ids = PRESETS.map((p) => p.id);
+  it('still open all ten v1 presets, the retired ones as the preset that replaced them', () => {
     for (const id of ['minimal', 'bedside', 'world', 'analog', 'watch', 'linear', 'weather', 'serif', 'colors', 'analog-world'])
-      expect(ids).toContain(id);
+      expect(presetById(id), id).toBeDefined();
+    expect(presetById('watch')!.id).toBe('analog');
+    expect(presetById('Bedside')!.id).toBe('nightstand');
+  });
+
+  it('send every retired id to exactly one kept preset, never one still in use', () => {
+    const ids = PRESETS.map((p) => p.id);
+    const was = PRESETS.flatMap((p) => p.was ?? []);
+    expect(was).toHaveLength(35);
+    expect(new Set(was).size).toBe(was.length);
+    for (const id of was) expect(ids).not.toContain(id);
   });
 
   it('make a gallery of at least 30, all listed for the screenshot check', () => {

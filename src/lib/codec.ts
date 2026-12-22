@@ -2,7 +2,7 @@
  * Links. A design travels in the URL one of two ways:
  *
  *   ?z=tokyo,nyc&fc=analog   quick params, applied on top of the default design
- *                            or of a preset (?p=watch&t=light)
+ *                            or of a preset (?p=analog&t=light)
  *   #d=…                     the whole design, deflated and base64url-encoded
  *
  * This module reads links; quick.ts applies quick params (loaded only for a

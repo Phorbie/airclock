@@ -3,12 +3,14 @@
   1 and a lens at 2 to twelve corners at 12. Its outline is drawn round from
   the top corner as the minutes pass, so it closes on the hour. The marks
   number the corners and put a ring of 60 ticks round it for the minutes.
+  Shaped as petals it is Rose.svelte instead: a petal for each hour.
 -->
 <script lang="ts">
   import { corners, hour12, hourGone, outline, pathOf, polar } from '../../../lib/tell-shape';
   import { digital } from '../../../lib/time';
   import type { FaceProps } from '../faces';
   import Reading from './Reading.svelte';
+  import Rose from './Rose.svelte';
   import Ticks from './Ticks.svelte';
 
   let props: FaceProps = $props();
@@ -24,6 +26,9 @@
   const ap = $derived(digital(t, { h12: true, pad: false }).ap);
 </script>
 
+{#if p.figure === 'petals'}
+  <Rose {...props} />
+{:else}
 <Reading {...props}>
   <svg class="polygon" viewBox={marks ? '-62 -62 124 124' : '-40 -40 80 80'}>
     <path class="fill" d={whole} />
@@ -43,6 +48,7 @@
     {/if}
   </svg>
 </Reading>
+{/if}
 
 <style>
   .polygon { display: block; width: 3.4em; height: auto; overflow: visible; }

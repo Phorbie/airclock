@@ -78,27 +78,6 @@ float r=sz*d/u_r.y*(.7+.6*b);
 return step(th,k)*smoothstep(r,r*.2,length(f-o))*tw*(.35+.65*b);}
 `;
 
-const STARS = `${STAR}void main(){
-vec2 p=gl_FragCoord.xy/u_r.y;float t=u_t*.004;
-vec3 col=mix(u_a,u_b,smoothstep(-.2,1.3,p.y)*.5);
-col=mix(col,u_c,smoothstep(.5,.85,fbm(p*1.7+vec2(t*2.,.3)))*.2);
-float s=star((p+vec2(t,0.))*60.,1.,60.,.9,.9)+star((p+vec2(t*2.,0.))*30.,2.,30.,1.2,.92)+star((p+vec2(t*4.,0.))*15.,3.,15.,1.6,.95);
-col=mix(col,u_d,clamp(s,0.,1.)*.85);
-gl_FragColor=vec4(col,1.);}`;
-
-const BOKEH = `vec4 disc(vec2 p,float s,float e){
-vec2 c=floor(p),f=fract(p);float k=h(c+s),r=.16+.2*h(c+s+43.);
-vec2 o=r+(1.-2.*r)*vec2(h(c+s+17.),h(c+s+89.));float d=length(f-o);
-float a=smoothstep(r,r-e,d)*step(.6,k)*(.62+.38*smoothstep(r*.5,r,d));
-return vec4(mix(u_b,u_c,h(c+s+22.)),a*(.25+.4*k));}
-void main(){
-vec2 p=gl_FragCoord.xy/u_r.y;float t=u_t*.02;
-vec3 col=mix(u_a,u_b,.06+.08*p.y);
-for(int i=0;i<4;i++){float k=float(i);
-vec4 d=disc(p*(2.2+k*1.3)+vec2(k*7.1+sin(t*2.+k)*.25,-t*(1.+k*.5)),k*13.,.07-k*.014);
-col=mix(col,d.rgb,d.a*(.55-k*.08));}
-gl_FragColor=vec4(col,1.);}`;
-
 // Glowing gas in two colors with dark dust lanes through it, drifting very slowly over stars.
 const NEBULA = `${STAR}void main(){
 vec2 p=gl_FragCoord.xy/u_r.y;float t=u_t*.005;
@@ -151,8 +130,6 @@ export const SCENES: Record<string, GenScene> = {
   lava: { frag: LAVA, res: 0.33, max: 560, fps: 10, b: '#ff5e3a', c: '#ff2a68' },
   waves: { frag: WAVES, res: 0.5, max: 900, fps: 12, b: '#1e6091', c: '#52b69a' },
   contours: { frag: CONTOURS, res: 0.6, max: 1100, fps: 6, b: '#718096', c: '#d69e2e' },
-  starfield: { frag: STARS, res: 0.5, max: 1100, fps: 10, b: '#1b2a4a', c: '#7f5af0' },
-  bokeh: { frag: BOKEH, res: 0.33, max: 560, fps: 10, b: '#f6ad55', c: '#ed64a6' },
   nebula: { frag: NEBULA, res: 0.4, max: 900, fps: 8, b: '#3b3592', c: '#c8467e' },
   planet: { frag: PLANET, res: 0.5, max: 1000, fps: 8, b: '#0e3a66', c: '#ffb46b' },
 };

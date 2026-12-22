@@ -11,7 +11,7 @@ export interface QuickDoc {
 }
 
 export const QUICK_DOCS: QuickDoc[] = [
-  { key: 'p', long: 'preset', values: 'a preset id', does: 'Start from a preset instead of the default design. Other params apply on top.', example: '?p=watch&t=light' },
+  { key: 'p', long: 'preset', values: 'a preset id', does: 'Start from a preset instead of the default design. Other params apply on top.', example: '?p=analog&t=light' },
   { key: 'z', long: 'tz', values: 'cities, IANA zones or local, comma-separated', does: 'One clock per zone, in order, replacing the clocks in the center.', example: '?z=tokyo,nyc,local' },
   { key: 'l', long: 'label', values: 'text, comma-separated', does: 'Labels for the center clocks, in order. Empty entries keep the automatic label.', example: '?z=sf,nyc&l=Home,Office' },
   { key: 'ls', long: 'labelStyle', values: 'auto · city · code · offset · none', does: 'How clocks are labelled: "Tokyo", "JST", "UTC+9".', example: '?z=tokyo,london&ls=code' },
@@ -24,7 +24,7 @@ export const QUICK_DOCS: QuickDoc[] = [
   { key: 'fg', long: 'fg', values: 'hex color, or 0', does: 'Text color. 0 returns to the theme color.', example: '?fg=ffd700' },
   { key: 'bg', long: 'bg', values: 'hex color, or 0', does: 'Background color.', example: '?bg=1a0033' },
   { key: 'ac', long: 'accent', values: 'hex color, or 0', does: 'Accent: seconds, second hand, the logo colon.', example: '?ac=ff5a36' },
-  { key: 'bk', long: 'background', values: 'solid · gradient · aurora · sky · flow · lava · waves · contours · starfield · bokeh', does: 'The background. The last six move slowly in your colors (bg and ac).', example: '?bk=lava' },
+  { key: 'bk', long: 'background', values: 'solid · gradient · aurora · sky · flow · lava · waves · contours · nebula · planet', does: 'The background. The last six move slowly in your colors (bg and ac).', example: '?bk=lava' },
   { key: 'wx', long: 'mood', values: 'off · live · rain · snow · storm · fog · clouds · stars', does: 'Weather drawn over the background. Live follows the forecast where you are.', example: '?wx=snow' },
   { key: 'w', long: 'weather', values: 'auto · a city · lat,lon · 0', does: 'Adds weather (bottom right) or moves it. Auto asks for your location.', example: '?w=paris' },
   { key: 'u', long: 'units', values: 'auto · c · f', does: 'Temperature units. Auto picks °F in the US and °C elsewhere.', example: '?w=auto&u=c' },

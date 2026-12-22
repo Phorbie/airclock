@@ -25,7 +25,7 @@ export const MOODS: Mood[] = [
     fonts: ['sans', 'manrope', 'outfit', 'dm-sans', 'sora'],
     faces: ['digital', 'digital', 'analog:minimal', 'linear'],
     weights: ['thin', 'light', 'auto'],
-    backgrounds: ['starfield', 'aurora', 'flow', 'waves', 'solid'],
+    backgrounds: ['nebula', 'aurora', 'flow', 'waves', 'solid'],
     weather: ['off', 'off', 'stars', 'clouds'],
   },
   {
@@ -34,7 +34,7 @@ export const MOODS: Mood[] = [
     fonts: ['bricolage', 'fraunces', 'syne', 'unbounded', 'display'],
     faces: ['flip', 'digital', 'segment'],
     weights: ['auto', 'bold'],
-    backgrounds: ['lava', 'bokeh', 'gradient', 'solid'],
+    backgrounds: ['lava', 'flow', 'gradient', 'solid'],
     weather: ['off'],
   },
   {
@@ -43,7 +43,7 @@ export const MOODS: Mood[] = [
     fonts: ['mono', 'fira-code', 'martian', 'doto', 'orbitron'],
     faces: ['segment', 'matrix', 'binary', 'digital'],
     weights: ['auto'],
-    backgrounds: ['contours', 'solid', 'starfield'],
+    backgrounds: ['contours', 'solid', 'gradient'],
     weather: ['off', 'off', 'rain'],
   },
   {
@@ -61,7 +61,7 @@ export const MOODS: Mood[] = [
     fonts: ['nunito', 'comfortaa', 'outfit', 'archivo', 'big-shoulders'],
     faces: ['digital', 'linear', 'analog:bauhaus', 'flip'],
     weights: ['auto', 'medium'],
-    backgrounds: ['flow', 'bokeh', 'gradient', 'waves'],
+    backgrounds: ['flow', 'aurora', 'gradient', 'waves'],
     weather: ['off', 'off', 'clouds'],
   },
   {

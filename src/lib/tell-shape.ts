@@ -1,6 +1,6 @@
 /**
- * The arithmetic of the Geometry and Fantasy faces that need no sky: Polygon,
- * Rose, Candle, Hourglass, Incense, Ouroboros and Glyphs. Kept apart from the
+ * The arithmetic of the picture faces that need no sky: Polygon (with corners
+ * or petals), Candle, Hourglass and Ouroboros. Kept apart from the
  * drawing so the tests can read every minute back from what a face shows.
  * Angles are degrees clockwise from 12 o'clock; y grows downward, as in SVG.
  */
@@ -127,64 +127,6 @@ export const sandAbove = (f: number) => Math.sqrt(1 - f);
 export const readSand = (below: number) => 1 - (1 - below) ** 2;
 
 // ---------------------------------------------------------------------------
-// Incense: a trail of powder in twelve rows, one an hour, burning from the top
-// ---------------------------------------------------------------------------
-
-/**
- * A seal of incense: twelve rows `len` long, `gap` apart, joined by
- * half-turns. Each hour burns one row and the half-turns either side of it,
- * so every hour is the same length and the turns fall on the hours.
- */
-export function trail(len: number, gap: number) {
-  const q = (Math.PI * gap) / 4; // a quarter turn
-  const hour = len + 2 * q;
-  const end = (k: number) => (k % 2 === 0 ? len : 0);
-  const begin = (k: number) => (k % 2 === 0 ? 0 : len);
-  /** The point s hours along (0–12). */
-  function at(s: number): Pt {
-    const k = Math.min(Math.floor(s), 11);
-    let d = (s - k) * hour;
-    const y = k * gap;
-    const r = gap / 2;
-    const right = k % 2 === 0;
-    if (d < q) {
-      // In from the turn before: its center above the start of the row.
-      const a = (d / q) * 90;
-      const cx = begin(k), cy = y - r;
-      const ang = right ? 180 - a : a; // from the turn's far side down to the row
-      return { x: cx + r * Math.cos(ang * RAD), y: cy + r * Math.sin(ang * RAD) };
-    }
-    d -= q;
-    if (d <= len) return { x: right ? d : len - d, y };
-    d -= len;
-    const a = (Math.min(d, q) / q) * 90;
-    const cx = end(k), cy = y + r;
-    const ang = right ? -90 + a : -90 - a;
-    return { x: cx + r * Math.cos(ang * RAD), y: cy + r * Math.sin(ang * RAD) };
-  }
-  /** The whole trail as one path, its length exactly 12 hours of it. */
-  const r = gap / 2;
-  let d = `M${-r} ${-r}A${r} ${r} 0 0 0 0 0`;
-  for (let k = 0; k < 12; k++) {
-    const y = k * gap;
-    d += `H${end(k)}`;
-    const last = k === 11;
-    // The turn after: a half-turn to the next row, or a quarter at the end.
-    const sweep = k % 2 === 0 ? 1 : 0;
-    const out = k % 2 === 0 ? end(k) + r : end(k) - r;
-    d += `A${r} ${r} 0 0 ${sweep} ${out} ${y + r}`;
-    if (!last) d += `A${r} ${r} 0 0 ${sweep} ${end(k)} ${y + gap}`;
-  }
-  return { at, d, hour, total: 12 * hour, turn: (k: number): Pt => ({ x: k % 2 === 0 ? len + r : -r, y: k * gap + r }) };
-}
-
-/** Where along the trail the ember is, in hours, 0–12. */
-export const emberAt = (t: Pick<Parts, 'h' | 'mi' | 's'>) => halfGone(t) * 12;
-
-/** The time the ember shows, in minutes past 12, to the quarter its beads mark. */
-export const readTrail = (s: number) => Math.floor(s * 4 + 1e-9) * 15;
-
-// ---------------------------------------------------------------------------
 // Ouroboros: the head is the hour hand; the body is as long as the minutes gone
 // ---------------------------------------------------------------------------
 
@@ -197,31 +139,4 @@ export function readSerpent(head: number, body: number): number {
   const mi = Math.floor(body / 6 + 1e-9);
   const h = Math.floor((head - body / 12) / 30 + 1e-6 + 12) % 12;
   return h * 60 + mi;
-}
-
-// ---------------------------------------------------------------------------
-// Glyphs: an invented script, each digit a stave with twigs
-// ---------------------------------------------------------------------------
-
-/**
- * Twigs on a stave, worth 1 (upper right), 2 (lower right), 4 (upper left)
- * and 8 (lower left): a digit grows the twigs that add up to it. Zero has no
- * stave: it is a lozenge. Drawn in a box 12 wide and 18 tall, centered on x = 0.
- */
-export const TWIGS: [value: number, path: string][] = [
-  [1, 'M0 6L5 1.5'],
-  [2, 'M0 11L5 15.5'],
-  [4, 'M0 6L-5 1.5'],
-  [8, 'M0 11L-5 15.5'],
-];
-export const STAVE = 'M0 0V17';
-export const LOZENGE = 'M0 2.5L5 8.5L0 14.5L-5 8.5Z';
-
-/** The strokes of a digit's glyph. */
-export const glyph = (d: number): string[] => (d === 0 ? [LOZENGE] : [STAVE, ...TWIGS.filter(([v]) => d & v).map(([, p]) => p)]);
-
-/** Reads a glyph back from its strokes. */
-export function readGlyph(strokes: string[]): number {
-  if (strokes.includes(LOZENGE)) return 0;
-  return TWIGS.reduce((n, [v, p]) => n + (strokes.includes(p) ? v : 0), 0);
 }

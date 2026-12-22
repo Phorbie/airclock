@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  bodyOf, burned, corners, countPetals, emberAt, glyph, headAt, hour12, lengthOf, outline, petalTips, readCandle,
-  readGlyph, readSand, readSerpent, readTrail, rose, roseReach, sandAbove, sandBelow, trail,
+  bodyOf, burned, corners, countPetals, headAt, hour12, lengthOf, outline, petalTips, readCandle,
+  readSand, readSerpent, rose, roseReach, sandAbove, sandBelow,
 } from '../src/lib/tell-shape';
 import {
   CHALDEAN, TEMPLE, lineAngle, lineHour, officeOf, oldHour, ordinal, rulerOf, setAngle, shadow, sunHour, sunTime,
@@ -81,39 +81,6 @@ describe('Hourglass', () => {
   });
 });
 
-describe('Incense', () => {
-  const tr = trail(100, 10);
-  it('burns at an even pace along its whole length', () => {
-    let len = 0;
-    let prev = tr.at(0);
-    for (let i = 1; i <= 12 * 400; i++) {
-      const p = tr.at(i / 400);
-      const step = Math.hypot(p.x - prev.x, p.y - prev.y);
-      expect(step).toBeGreaterThan(0);
-      expect(step).toBeLessThan(tr.hour / 400 + 1e-6);
-      len += step;
-      prev = p;
-    }
-    expect(len).toBeCloseTo(tr.total, 0);
-  });
-  it('turns on each hour', () => {
-    for (let k = 1; k < 12; k++) {
-      const p = tr.at(k), turn = tr.turn(k - 1);
-      expect(p.x).toBeCloseTo(turn.x, 6);
-      expect(p.y).toBeCloseTo(turn.y, 6);
-    }
-  });
-  it('starts where its path starts', () => {
-    const start = tr.at(0);
-    const [x, y] = tr.d.slice(1).split('A')[0].split(' ').map(Number);
-    expect(start.x).toBeCloseTo(x, 9);
-    expect(start.y).toBeCloseTo(y, 9);
-  });
-  it('reads back every minute to the quarter its beads mark', () => {
-    for (const t of minutes) expect(readTrail(emberAt(t))).toBe(t.h * 60 + Math.floor(t.mi / 15) * 15);
-  });
-});
-
 describe('Ouroboros', () => {
   it('reads every minute back from the head and the length of the body', () => {
     for (const t of minutes) expect(readSerpent(headAt(t), bodyOf(t))).toBe(sameMinute(t.m));
@@ -122,17 +89,6 @@ describe('Ouroboros', () => {
   it('nearly bites its tail at :59', () => {
     expect(bodyOf({ mi: 59, s: 59 })).toBeGreaterThan(359);
     expect(bodyOf({ mi: 0, s: 0 })).toBe(0);
-  });
-});
-
-describe('Glyphs', () => {
-  it('reads every digit back, and no two look the same', () => {
-    const seen = new Set<string>();
-    for (let d = 0; d < 10; d++) {
-      expect(readGlyph(glyph(d))).toBe(d);
-      seen.add(glyph(d).join(' '));
-    }
-    expect(seen.size).toBe(10);
   });
 });
 

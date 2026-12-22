@@ -39,20 +39,53 @@ describe('quick params', () => {
   });
 
   it('applies on top of a preset', () => {
-    const d = fromQuery('?p=watch&t=light', PRESETS);
-    const watch = presetById('watch')!.design;
-    expect(d.theme.mode).toBe('light');
-    expect(d.widgets.find((w) => w.type === 'clock')!.props).toEqual(watch.widgets.find((w) => w.type === 'clock')!.props);
+    const d = fromQuery('?p=railway&t=dark', PRESETS);
+    const railway = presetById('railway')!.design;
+    expect(d.theme.mode).toBe('dark');
+    expect(d.widgets.find((w) => w.type === 'clock')!.props).toEqual(railway.widgets.find((w) => w.type === 'clock')!.props);
+  });
+
+  it('opens the preset that replaced a retired one', () => {
+    expect(sameDesign(fromQuery('?p=watch', PRESETS), presetById('analog')!.design)).toBe(true);
+    expect(sameDesign(fromQuery('?p=hex', PRESETS), presetById('chroma')!.design)).toBe(true);
+    expect(fromQuery('?p=stargazer&t=light', PRESETS).theme.mode).toBe('light');
+  });
+
+  it('shows the face or background that replaced a retired one', () => {
+    const face = (q: string) => fromQuery(q).widgets.find((w) => w.type === 'clock')!.props;
+    expect(face('?fc=hex')).toMatchObject({ face: 'chroma', hex: true });
+    expect(face('?fc=rose')).toMatchObject({ face: 'polygon', figure: 'petals' });
+    expect(face('?fc=tally').face).toBe('linear');
+    expect(face('?fc=minutes').face).toBe('decimal');
+    expect(face('?fc=glyphs').face).toBe('numerals');
+    expect(face('?fc=incense').face).toBe('candle');
+    expect(fromQuery('?bk=starfield').theme.background).toBe('nebula');
+    expect(fromQuery('?bk=bokeh').theme.background).toBe('flow');
+    expect(face('?fc=constructor').face).toBe('digital');
+    expect(fromQuery('?bk=__proto__').theme.background).toBe('solid');
+  });
+
+  it('reads a design saved with a retired face, background or option, scenes too', () => {
+    const d = validate({
+      theme: { background: 'starfield' },
+      widgets: [
+        { type: 'clock', slot: 'c', props: { face: 'hex', wash: 'screen', seconds: true } },
+        { type: 'clock', slot: 'bc', props: { face: 'rose', reading: 'art' } },
+      ],
+    });
+    expect(d.theme.background).toBe('nebula');
+    expect(d.widgets[0].props).toMatchObject({ face: 'chroma', hex: true, wash: 'screen', seconds: true });
+    expect(d.widgets[1].props).toMatchObject({ face: 'polygon', figure: 'petals', reading: 'art' });
   });
 
   it('weather by city, coordinates and off', () => {
     expect(fromQuery('?w=paris').widgets.find((w) => w.type === 'weather')!.props.place).toMatchObject({ name: 'Paris' });
     expect(fromQuery('?w=51.5,-0.12').widgets.find((w) => w.type === 'weather')!.props.place).toEqual({ lat: 51.5, lon: -0.12 });
-    expect(fromQuery('?p=weather&w=0', PRESETS).widgets.some((w) => w.type === 'weather')).toBe(false);
+    expect(fromQuery('?p=forecast&w=0', PRESETS).widgets.some((w) => w.type === 'weather')).toBe(false);
   });
 
   it('date off removes date widgets and inline dates', () => {
-    const d = fromQuery('?p=world&d=0', PRESETS);
+    const d = fromQuery('?p=analog-world&d=0', PRESETS);
     expect(d.widgets.some((w) => w.type === 'date')).toBe(false);
     expect(d.widgets.filter((w) => w.type === 'clock').every((w) => w.props.date === 'none')).toBe(true);
   });
@@ -79,8 +112,8 @@ describe('links', () => {
   });
 
   it('picks the shortest base', async () => {
-    const d = fromQuery('?p=watch&t=light&k=1', PRESETS);
-    expect(await toUrl(d)).toBe('?p=watch&t=light&k=1');
+    const d = fromQuery('?p=railway&t=dark&k=1', PRESETS);
+    expect(await toUrl(d)).toBe('?p=railway&t=dark&k=1');
   });
 
   it('falls back to the hash for what params cannot say, and the hash round-trips', async () => {
@@ -97,7 +130,7 @@ describe('links', () => {
       '?p=desk&f=serif&ac=ff8800',
       '?w=tokyo&u=c&d=iso&lg=0',
       '?fc=linear&s=1&sz=0.6&gs=1.5&ly=column',
-      '?p=bedside&k=0&fg=0',
+      '?p=nightstand&k=1&fg=0',
     ];
     for (const c of cases) {
       const d = fromQuery(c, PRESETS);

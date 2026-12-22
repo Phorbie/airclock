@@ -36,15 +36,17 @@ export const FACE_PROPS = {
     kind: 'bool', default: false, label: 'Full width',
     when: (p) => p.face === 'linear' && p.paint !== 'liquid' && p.shape !== 'rings',
   },
-  // Chroma and Hex
-  wash: { kind: 'enum', options: ['face', 'screen'], default: 'face', label: 'Color', when: isFace('chroma', 'hex') },
+  // Chroma. With the hex code it is the old Hex color face: 10:42:07 paints #104207.
+  hex: { kind: 'bool', default: false, label: 'Hex code', when: isFace('chroma') },
+  wash: { kind: 'enum', options: ['face', 'screen'], default: 'face', label: 'Color', when: isFace('chroma') },
   // Binary
   code: { kind: 'enum', options: ['digits', 'true'], default: 'digits', label: 'Bits', when: isFace('binary') },
   // Mathematics
   level: { kind: 'enum', options: ['easy', 'medium', 'hard'], default: 'easy', label: 'Sums', when: isFace('equation') },
   system: { kind: 'enum', options: ['roman', 'babylonian', 'maya'], default: 'roman', label: 'Numbers', when: isFace('numerals') },
   unit: { kind: 'enum', options: ['percent', 'decimal', 'beats', 'unix'], default: 'percent', label: 'Count', when: isFace('decimal') },
-  // Geometry and Fantasy
+  // Geometry and Fantasy. Polygon's petals are the old Rose face.
+  figure: { kind: 'enum', options: ['corners', 'petals'], default: 'corners', label: 'Shape', when: isFace('polygon') },
   solar: { kind: 'enum', options: ['clock', 'sun'], default: 'clock', label: 'Hour lines', when: isFace('sundial') },
   old: { kind: 'enum', options: ['planets', 'temple', 'monastic'], default: 'planets', label: 'Hours of', when: isFace('oldhours') },
   // Physics. Sand is a face of digits, not a picture, but its one option lives here with the rest.

@@ -7,7 +7,6 @@ import {
   bandAt,
   binaryRows,
   bitsOf,
-  cellOf,
   chromaColor,
   hexOf,
   hourHue,
@@ -19,14 +18,10 @@ import {
   placeValues,
   readBand,
   readBits,
-  readCell,
   readChroma,
   readHex,
-  readTally,
   readTracks,
   shadeStep,
-  tally,
-  tallyHour,
   tracks,
 } from '../src/lib/tell';
 import type { Parts } from '../src/lib/time';
@@ -73,24 +68,6 @@ describe('reading every minute back', () => {
     }
     expect(bitsOf(5, 4)).toEqual([false, true, false, true]);
     expect(placeValues(6)).toEqual([32, 16, 8, 4, 2, 1]);
-  });
-
-  it('Tally, to the minute', () => {
-    for (const m of DAY) {
-      const t = at(m);
-      expect(readTally(tally(tallyHour(t.h, false))) * 60 + readTally(tally(t.mi))).toBe(m);
-      expect(readTally(tally(tallyHour(t.h, true)))).toBe(t.h % 12 || 12);
-      expect(tally(t.mi).ones).toBeLessThan(5);
-    }
-  });
-
-  it('1,440, to the minute', () => {
-    for (const m of DAY) {
-      const c = cellOf(minuteOfDay(at(m)));
-      expect(c.row).toBeLessThan(24);
-      expect(c.col).toBeLessThan(60);
-      expect(readCell(c)).toBe(m);
-    }
   });
 });
 

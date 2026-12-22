@@ -1,9 +1,9 @@
 <!--
-  A moving background drawn by a shader: flow, lava, waves, contours, a
-  starfield or bokeh, in the design's colors. It renders small and is scaled up,
-  moves at a few frames a second, holds one frame in previews, low power and
-  with reduced motion, and pauses while hidden or asleep. Without WebGL it is a
-  plain gradient.
+  A moving background drawn by a shader: flow, lava, waves, contours, a nebula
+  or the Earth from orbit, in the design's colors. It renders small and is
+  scaled up, moves at a few frames a second, holds one frame in previews, low
+  power and with reduced motion, and pauses while hidden or asleep. Without
+  WebGL it is a plain gradient.
 -->
 <script lang="ts">
   import type { ThemeSettings } from '../../lib/schema';

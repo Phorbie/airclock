@@ -1,6 +1,6 @@
 /**
  * Quick params: short, hand-typeable link options (?z=tokyo,nyc&fc=analog)
- * applied on top of the default design, a preset (?p=watch) or a #d= design.
+ * applied on top of the default design, a preset (?p=railway) or a #d= design.
  * Loaded only for links that have them.
  */
 import {
@@ -11,6 +11,8 @@ import {
   makeWidget,
   validate,
   DATE_FORMATS,
+  RETIRED_BACKGROUNDS,
+  RETIRED_FACES,
   WIDGETS,
   type Design,
   type Location,
@@ -88,7 +90,8 @@ export function applyQuick(base: Design, q: Quick): Design {
     if ((v = get(k)) === undefined) return;
     const val = map ? map(v.toLowerCase()) : v.toLowerCase();
     const def = (WIDGETS.clock.props as Record<string, { options?: readonly string[] }>)[prop];
-    if (def.options?.includes(val)) setAll(clocks, prop, val);
+    // A retired face is let through: validate, below, shows the one that replaced it.
+    if (def.options?.includes(val) || (prop === 'face' && !!RETIRED_FACES[val]?.face)) setAll(clocks, prop, val);
   };
   clockOpt('ls', 'labelStyle');
   clockOpt('fc', 'face', (s) => FACE_NAMES[s] ?? s);
@@ -106,7 +109,9 @@ export function applyQuick(base: Design, q: Quick): Design {
       const val = cleanValue(def, '#' + v.replace(/^#/, ''));
       if (val !== null) theme[prop] = val;
     } else if (def.kind === 'enum') {
-      if ((def.options as readonly string[]).includes(v.toLowerCase())) theme[prop] = v.toLowerCase();
+      // A retired background shows the one that replaced it.
+      const val = prop === 'background' ? (RETIRED_BACKGROUNDS[v.toLowerCase()] ?? v.toLowerCase()) : v.toLowerCase();
+      if ((def.options as readonly string[]).includes(val)) theme[prop] = val;
     } else if (def.kind === 'font') {
       // Our own fonts by id in any case (f=Mono), otherwise a Google Fonts family name.
       const val = cleanValue(def, isFontId(v.toLowerCase()) ? v.toLowerCase() : v);
@@ -186,7 +191,9 @@ export function applyQuick(base: Design, q: Quick): Design {
 /** Design for quick params, given the presets when they name one (?p=). */
 export function fromQuick(q: Quick, presets: readonly Preset[] = []): Design {
   const p = q.get('p')?.toLowerCase();
-  const base = (p && presets.find((x) => x.id === p)?.design) || DEFAULT_DESIGN;
+  // A retired preset's id opens the preset that replaced it.
+  const named = p ? (presets.find((x) => x.id === p) ?? presets.find((x) => x.was?.includes(p))) : undefined;
+  const base = named?.design ?? DEFAULT_DESIGN;
   return applyQuick(base, q);
 }
 

@@ -127,7 +127,7 @@
   // True black for OLED screens: dark, on #000, with no backdrop. The sky and the stars are dark too.
   const oled = $derived(design.display.oled);
   const mode = $derived.by(() => {
-    if (sky || space || oled || theme.background === 'starfield') return 'dark';
+    if (sky || space || oled) return 'dark';
     if (theme.mode !== 'sun') return theme.mode;
     if (!coords) return 'auto';
     return daylight(new Date(minute * 60000), coords.lat, coords.lon) === 'day' ? 'light' : 'dark';

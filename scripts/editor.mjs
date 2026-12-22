@@ -1,5 +1,5 @@
 /**
- * The editor, driven like a person would: builds the World clocks preset
+ * The editor, driven like a person would: builds three world clocks
  * from the default clock on a laptop (mouse and keyboard) and on a phone
  * (taps only), then checks undo, drag, resize, contrast and saving.
  *
@@ -62,7 +62,7 @@ async function pickCity(page, name, tap) {
   else await page.keyboard.press('Enter');
 }
 
-// --- Laptop: World clocks from the default clock ---------------------------
+// --- Laptop: three world clocks from the default clock ---------------------
 {
   const { context, page, errors } = await open({ viewport: { width: 1366, height: 820 } });
   const started = Date.now();
@@ -81,7 +81,9 @@ async function pickCity(page, name, tap) {
   await page.keyboard.press('Delete');
   await settle(page);
   const ms = Date.now() - started;
-  check('laptop: default clock → World clocks gives ?p=world', (await link(page)) === '?p=world', await link(page));
+  const built = await link(page);
+  const three = async () => (await page.locator('.screen .widget.clock').count()) === 3 && (await page.locator('.screen .widget.date').count()) === 0;
+  check('laptop: default clock → three cities in codes, no date widget', await three(), built);
   console.log(`  (scripted: 11 steps, ${ms} ms)`);
   await shot(page, 'laptop-world');
 
@@ -90,7 +92,7 @@ async function pickCity(page, name, tap) {
   check('undo brings the date back', (await page.locator('.screen .widget.date').count()) === 1);
   await page.keyboard.press('Control+Shift+z');
   await settle(page);
-  check('redo removes it again', (await link(page)) === '?p=world', await link(page));
+  check('redo removes it again', (await link(page)) === built, await link(page));
 
   // Drag the logo from the top left to the bottom right.
   const logo = await page.locator('.screen .widget.logo').boundingBox();
@@ -161,7 +163,7 @@ async function pickCity(page, name, tap) {
   await page.getByRole('button', { name: /^Date/ }).tap();
   await page.getByRole('button', { name: 'Delete' }).tap();
   await settle(page);
-  check('phone: default clock → World clocks gives ?p=world', (await link(page)) === '?p=world', await link(page));
+  check('phone: default clock → three cities, no date widget', (await page.locator('.screen .widget.clock').count()) === 3 && (await page.locator('.screen .widget.date').count()) === 0, await link(page));
   console.log(`  (scripted: 13 taps, ${Date.now() - started} ms)`);
   await shot(page, 'phone-world');
   const clocks = await page.locator('.screen .widget.clock').evaluateAll((ws) => ws.map((w) => w.getBoundingClientRect().bottom));
@@ -174,7 +176,7 @@ async function pickCity(page, name, tap) {
 // --- Free layout: switch, drag, resize, keys, line up, undo, back to Auto ----
 {
   const { context, page, errors } = await open({ viewport: { width: 1440, height: 900 } });
-  await page.goto(base + '?p=world', { waitUntil: 'networkidle' });
+  await page.goto(base + '?p=analog-world', { waitUntil: 'networkidle' });
   const centers = () =>
     page.locator('.screen [data-wid]').evaluateAll((ns) =>
       Object.fromEntries(ns.map((n) => { const r = n.getBoundingClientRect(); return [n.dataset.wid, [r.x + r.width / 2, r.y + r.height / 2]]; })),
@@ -262,7 +264,7 @@ async function pickCity(page, name, tap) {
   await page.keyboard.press('Escape');
   await page.locator('[role=radiogroup][aria-label="Layout"] [data-v=auto]').click();
   await settle(page);
-  check('free: Auto puts everything back as it was', (await link(page)) === '?p=world', await link(page));
+  check('free: Auto puts everything back as it was', (await link(page)) === '?p=analog-world', await link(page));
   check('free: no console errors', errors.length === 0, errors.join(' | '));
   await context.close();
 }
@@ -278,7 +280,7 @@ async function pickCity(page, name, tap) {
   const faces = page.locator('[role=radiogroup][aria-label="Face"]');
   await faces.waitFor();
   const families = await faces.locator('.family').allTextContents();
-  check('tell: the face picker shows the faces in families', families.includes('Mathematics') && families.includes('Physics') && families.length === 9, families.join(', '));
+  check('tell: the face picker shows the faces in five families', families.includes('Ways to tell time') && families.includes('Old ways and machines') && families.length === 5, families.join(', '));
   await faces.locator('[data-v=linear]').click();
   await settle(page);
   check('tell: a picture face explains how to read it', /Reads to the minute/.test((await page.locator('.guide').textContent()) ?? ''));
@@ -292,6 +294,10 @@ async function pickCity(page, name, tap) {
   await settle(page);
   check('tell: Chroma offers the whole screen, and no seconds', (await labels()).includes('Color') && !(await page.getByText('Seconds', { exact: true }).count()));
   check('tell: the link keeps the face', /fc=chroma|d=/.test(await link(page)), await link(page));
+  await page.getByRole('switch', { name: /^Hex code/ }).click();
+  await settle(page);
+  check('tell: Chroma with its hex code shows the code and offers seconds', (await page.locator('.screen .hex').count()) === 1 && (await page.getByText('Seconds', { exact: true }).count()) > 0);
+  check('tell: the guide follows the hex code', /#104207/.test((await page.locator('.guide').textContent()) ?? ''));
   await faces.locator('[data-v=decimal]').click();
   await settle(page);
   check('math: Decimal offers what to count', (await labels()).includes('Count'), (await labels()).join(', '));
@@ -314,9 +320,15 @@ async function pickCity(page, name, tap) {
   await settle(page);
   check('geometry: Sundial offers its hour lines, and no seconds', (await labels()).includes('Hour lines') && !(await page.getByText('Seconds', { exact: true }).count()));
   check('geometry: the face draws a dial', (await page.locator('.screen svg.sundial').count()) === 1);
-  await faces.locator('[data-v=glyphs]').click();
+  await faces.locator('[data-v=numerals]').click();
   await settle(page);
-  check('fantasy: Glyphs keeps seconds', (await page.getByText('Seconds', { exact: true }).count()) > 0);
+  check('math: Numerals keeps seconds', (await page.getByText('Seconds', { exact: true }).count()) > 0);
+  await faces.locator('[data-v=polygon]').click();
+  await settle(page);
+  check('geometry: Polygon offers corners or petals', (await labels()).includes('Shape'), (await labels()).join(', '));
+  await page.locator('[role=radiogroup][aria-label="Shape"] [data-v=petals]').click();
+  await settle(page);
+  check('geometry: petals draw the rose, and the guide follows', (await page.locator('.screen svg.rose').count()) === 1 && /petal for each hour/.test((await page.locator('.guide').textContent()) ?? ''));
   await faces.locator('[data-v=sand]').click();
   await settle(page);
   check('physics: Sand offers where the sand goes, and no seconds', (await labels()).includes('Sand') && !(await page.getByText('Seconds', { exact: true }).count()), (await labels()).join(', '));

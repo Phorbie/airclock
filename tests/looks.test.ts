@@ -60,8 +60,8 @@ describe('surprise me', () => {
       for (const f of m.fonts) expect(FONT_IDS, f).toContain(f);
       for (const b of m.backgrounds) expect(THEME.background.options as readonly string[], b).toContain(b);
       for (const w of m.weather) expect(THEME.weather.options as readonly string[], w).toContain(w);
-      // Stars always want a dark screen.
-      if (m.backgrounds.includes('starfield')) {
+      // A nebula always wants a dark screen.
+      if (m.backgrounds.includes('nebula')) {
         for (const p of m.palettes) expect(PALETTES.find((x) => x.name === p)!.mode, `${m.name} ${p}`).toBe('dark');
       }
     }

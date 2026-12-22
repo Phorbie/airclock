@@ -36,7 +36,7 @@
   $effect(() => {
     if (theme.background === 'aurora' && !still) return slowly(el);
   });
-  const GENERATIVE = ['flow', 'lava', 'waves', 'contours', 'starfield', 'bokeh', 'nebula', 'planet'];
+  const GENERATIVE = ['flow', 'lava', 'waves', 'contours', 'nebula', 'planet'];
   const SPACE = ['nightsky', 'orrery', 'earth'];
   const generative = $derived(GENERATIVE.includes(theme.background) ? import('./ambient/Generative.svelte') : null);
 </script>

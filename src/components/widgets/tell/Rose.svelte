@@ -1,7 +1,8 @@
 <!--
-  Rose: the curve r = |cos(hθ/2)| has as many petals as the hour h. A pen
-  draws it once round in the hour, from the petal at the top, so it points to
-  the minutes. The marks number the petals and put a ring of 60 ticks round it.
+  Polygon shaped as petals (until December 2026 the Rose face). The curve
+  r = |cos(hθ/2)| has as many petals as the hour h. A pen draws it once round
+  in the hour, from the petal at the top, so it points to the minutes. The
+  marks number the petals and put a ring of 60 ticks round it.
 -->
 <script lang="ts">
   import { hour12, hourGone, pathOf, petalTips, polar, rose, roseReach } from '../../../lib/tell-shape';

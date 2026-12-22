@@ -63,10 +63,10 @@ check('D removes the date', (await page.locator('.date').count()) === 0 && (awai
 await page.keyboard.press('p');
 await page.waitForTimeout(500);
 check('P opens the editor', (await page.locator('aside.panel').count()) === 1);
-await page.locator('.start .card[title="Watch"]').click();
+await page.locator('.start .card[title="Railway"]').click();
 await page.waitForTimeout(500);
-check('choosing a preset writes ?p=watch', (await search()) === '?p=watch', await search());
-check('watch face shows an analog clock', (await page.locator('.screen svg.analog').count()) === 1);
+check('choosing a preset writes ?p=railway', (await search()) === '?p=railway', await search());
+check('railway face shows an analog clock', (await page.locator('.screen svg.analog').count()) === 1);
 await page.getByRole('button', { name: 'Done' }).click();
 await page.waitForTimeout(400);
 check('Done closes the editor', (await page.locator('aside.panel').count()) === 0);
@@ -88,11 +88,19 @@ await page.goto(base + '?w=paris&p=desk', { waitUntil: 'networkidle' });
 await page.waitForTimeout(500);
 check('weather loads on demand', (await page.locator('.weather .temp').count()) >= 1);
 
-await page.goto(base + '?p=watch', { waitUntil: 'networkidle' });
-// Hands turn with the CSS rotate property.
-const a1 = await page.locator('.analog .second').evaluate((g) => g.style.transform);
+await page.goto(base + '?p=railway', { waitUntil: 'networkidle' });
+// Hands turn with the CSS rotate property. The railway hand sweeps, but waits at 12 for two
+// seconds a minute, so look again if it landed in the wait.
+const hand = () => page.locator('.analog .second').evaluate((g) => g.style.transform);
+let a1 = await hand();
 await page.waitForTimeout(120);
-const a2 = await page.locator('.analog .second').evaluate((g) => g.style.transform);
+let a2 = await hand();
+if (a1 === a2) {
+  await page.waitForTimeout(2500);
+  a1 = await hand();
+  await page.waitForTimeout(120);
+  a2 = await hand();
+}
 check('sweep moves the second hand between seconds', !!a1 && a1 !== a2, `${a1} → ${a2}`);
 
 const sw = await page.evaluate(async () => {
@@ -104,7 +112,7 @@ const sw = await page.evaluate(async () => {
 check('service worker installs', sw === 'ready', sw);
 
 await page.goto(base + 'presets', { waitUntil: 'networkidle' });
-check('/presets lists the presets in groups', (await page.locator('.presets li').count()) >= 92 && (await page.locator('.jump a').count()) === 12);
+check('/presets lists the presets in groups', (await page.locator('ul.gallery.presets > li').count()) === 57 && (await page.locator('.jump a').count()) === 8);
 await page.mouse.move(400, 400);
 await page.mouse.wheel(0, 1200);
 await page.waitForFunction(() => scrollY > 600, null, { timeout: 3000 }).catch(() => {});
@@ -142,7 +150,7 @@ await page.waitForTimeout(500);
 check('a single click does not', !(await full()));
 
 // A face drawn as a picture: a screen reader hears the time, and a tap shows it in digits for a moment.
-await page.goto(base + '?p=tally', { waitUntil: 'networkidle' });
+await page.goto(base + '?p=rose', { waitUntil: 'networkidle' });
 await page.waitForTimeout(400);
 const told = await page.locator('.reading').getAttribute('aria-label');
 check('a picture face tells a screen reader the time', /^\d{1,2}:\d\d( [AP]M)?$/.test(told ?? ''), String(told));

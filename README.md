@@ -5,8 +5,8 @@ the wall, a Raspberry Pi in the hallway. Every design is a link.
 
 ```
 https://airclock.net/?z=tokyo,nyc,london&ls=code     three cities with zone codes
-https://airclock.net/?p=watch&t=light                a preset, on a light theme
-https://airclock.net/?p=bedside                      dim, warm, kiosk, low power
+https://airclock.net/?p=analog&t=light               a preset, on a light theme
+https://airclock.net/?p=nightstand                   dim, warm, kiosk, low power
 https://airclock.net/?p=daynight                     bright by day, a dim red clock after sunset
 https://airclock.net/?p=rainy                        rain on the glass, a serif clock, the forecast
 https://airclock.net/?bk=lava&wx=snow                quick params work for ambience too
@@ -65,7 +65,7 @@ v2 is a rewrite. Compared with v1:
     and every page shows the time within 2 s with the processor slowed six
     times, as on a cheap TV.
 
-- **A look for every screen.** Thirty-four faces (the four space faces below, the
+- **A look for every screen.** Twenty-eight faces (the four space faces below, the
   ways to tell time after this, and digits, split-flap cards, 7-segment LED, dot
   matrix, a word clock or the time as a sentence, a dial) and six dials (classic, minimal, railway with the red second hand that waits at
   12, chronograph, Roman, Bauhaus), with hand shapes, hand colors and eased,
@@ -87,12 +87,10 @@ v2 is a rewrite. Compared with v1:
   - **Sky band**: today as one band, colored as the sky is where the clock is
     from the real sunrise and sunset, with a marker at now.
   - **Chroma**: the hour is a hue, twelve round the color wheel, and the
-    minutes its shade; on the face, or washing the whole screen.
-  - **Hex color**: 10:42:07 paints #104207.
+    minutes its shade; on the face, or washing the whole screen. Or, with its
+    hex code on, 10:42:07 paints #104207.
   - **Binary**: binary-coded digits, or true binary with a row each for hours,
     minutes and seconds.
-  - **Tally**: hours and minutes in strokes, struck through in fives.
-  - **1,440**: every minute of the day as a square, 24 rows of 60.
   - **Equation**: each minute, a sum for the hour and one for the minutes, easy
     (6 × 7), medium ((2 + 5) × 6) or hard (√49 × 6, 4! + 18). The same sums on
     every screen at the same minute; the answers appear halfway through it.
@@ -106,18 +104,15 @@ v2 is a rewrite. Compared with v1:
     time (10 hours of 100 minutes), 1,000 beats, or Unix seconds.
   - **Polygon**: a corner for each hour, a triangle at 3 up to twelve corners
     at 12 (a ring at 1, a lens at 2), its outline drawn round by the minutes.
-  - **Rose**: the curve r = |cos(hθ/2)| has a petal for each hour, drawn by a
-    pen that goes once round in the hour.
+    Or petals: the curve r = |cos(hθ/2)| has a petal for each hour, drawn by
+    a pen that goes once round in the hour.
   - **Sundial**: a garden dial where the clock is, the gnomon's shadow cast
     by the real sun, on lines of sun time or lines set so the shadow reads
     clock time; at night a dashed line for the sun and a moon shadow.
-  - **Candle**, **Hourglass** and **Incense**: a candle clock that burns a ring
-    an hour, sand that runs through each hour and a glass that turns over on
-    it, and an incense seal of twelve rows lit at 12.
+  - **Candle** and **Hourglass**: a candle clock that burns a ring an hour,
+    and sand that runs through each hour and a glass that turns over on it.
   - **Ouroboros**: a serpent whose head is the hour hand and whose body grows
     a scale a minute until it bites its tail.
-  - **Glyphs**: an invented script, each digit a stave with twigs worth 1, 2,
-    4 and 8, with its key.
   - **Old hours**: day and night each in twelve unequal hours from the real
     sunrise and sunset: the planetary hours, Japan's temple hours with their
     animals and bells, or the monastic hours.
@@ -140,7 +135,7 @@ v2 is a rewrite. Compared with v1:
     or those and the plain time. A tap (or OK on a remote) shows the time in
     digits for four seconds, or it can do so every minute. A screen reader
     always hears the plain time. The editor says how to read each face and
-    how closely: Chroma to five minutes, Hex to the second.
+    how closely: Chroma to five minutes, its hex code to the second.
   - Each face is its own chunk, and its options join the clock's only when a
     design uses one. Every one of them reads back right for all 1,440 minutes
     of a day (tests/tell.test.ts, tests/tell-math.test.ts,
@@ -175,8 +170,8 @@ v2 is a rewrite. Compared with v1:
   - Weather on the screen itself: rain, snow, a storm with lightning, fog,
     drifting clouds, or a night sky with the moon in its phase. Live (from the
     forecast, leaning with the wind) or a fixed mood, over any background.
-  - Six generative backgrounds drawn on the GPU at low resolution: flow, lava,
-    waves, contours, a star field and bokeh, in the design's own colors. They
+  - Four generative backgrounds drawn on the GPU at low resolution: flow, lava,
+    waves and contours, in the design's own colors. They
     hold still in low power and with reduced motion, and pause when hidden.
   - A photo frame: picture links, or photos kept on this device (IndexedDB,
     never uploaded), changing on a schedule with a crossfade and a slow pan and
@@ -213,7 +208,8 @@ v2 is a rewrite. Compared with v1:
     where the sun is near the horizon), the **solar system** slowly circling,
     the **Earth** by day and night, a **nebula**, and the view **from orbit**
     at sunrise.
-  - 92 presets in twelve gallery groups, each checked at six screen sizes.
+  - 57 presets in eight gallery groups, each checked at six screen sizes. Links
+    to the 35 retired in December 2026 open the nearest one kept.
 
 - **Easy to start.** A first visit to the plain address opens a start screen:
   eight live looks, Make your own, Just the time, and Keep this screen on (a wake
@@ -354,7 +350,7 @@ src/lib/quotes.ts        the bundled quotes
 src/lib/glyphs.ts        7-segment, dot-matrix, word-clock and binary shapes
 src/lib/tell.ts          the arithmetic of the picture faces, each with a reader
 src/lib/tell-math.ts     the same for the mathematics faces: sums, Fibonacci, numerals, decimal time
-src/lib/tell-shape.ts    and for the geometry and fantasy faces: shapes, sand, incense, serpent, glyphs
+src/lib/tell-shape.ts    and for the shape faces: polygon and petals, candle, sand, serpent
 src/lib/tell-sun.ts      and for those that follow the sun: the sundial and the old hours
 src/lib/tell-physics.ts  and for the physics faces: ball clock rails, sand, the gear train, sunlight on the wall
 src/lib/schema-faces.ts  their options, joined to the clock's when needed (lazy)

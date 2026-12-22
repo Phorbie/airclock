@@ -35,19 +35,20 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
     digital: 'Digits', flip: 'Flip', segment: '7-segment', matrix: 'Dot matrix',
     word: 'Words', binary: 'Binary', analog: 'Analog', linear: 'Linear',
     orbit: 'Orbit', constellation: 'Constellation', eclipse: 'Eclipse', stardust: 'Stardust',
-    skyband: 'Sky band', chroma: 'Chroma', hex: 'Hex color', tally: 'Tally', minutes: '1,440',
+    skyband: 'Sky band', chroma: 'Chroma',
     equation: 'Equation', fibonacci: 'Fibonacci', numerals: 'Numerals', decimal: 'Decimal',
-    polygon: 'Polygon', rose: 'Rose', sundial: 'Sundial',
-    candle: 'Candle', hourglass: 'Hourglass', incense: 'Incense', ouroboros: 'Ouroboros', glyphs: 'Glyphs', oldhours: 'Old hours',
+    polygon: 'Polygon', sundial: 'Sundial',
+    candle: 'Candle', hourglass: 'Hourglass', ouroboros: 'Ouroboros', oldhours: 'Old hours',
     balls: 'Ball clock', sand: 'Sand', movement: 'Movement', wall: 'Sunlit wall',
   },
+  figure: { corners: 'Corners', petals: 'Petals' },
   solar: { clock: 'Clock time', sun: 'Sun time' },
   old: { planets: 'Planets', temple: 'Temple bells', monastic: 'Monastery' },
   pour: { digits: 'In the digits', screen: 'Whole screen' },
   dial: { classic: 'Classic', minimal: 'Minimal', railway: 'Railway', chrono: 'Chronograph', roman: 'Roman', bauhaus: 'Bauhaus' },
   background: {
     solid: 'Solid', gradient: 'Gradient', aurora: 'Aurora', sky: 'Sky', image: 'Picture',
-    flow: 'Flow', lava: 'Lava', waves: 'Waves', contours: 'Contours', starfield: 'Stars', bokeh: 'Bokeh',
+    flow: 'Flow', lava: 'Lava', waves: 'Waves', contours: 'Contours',
     nightsky: 'Night sky', orrery: 'Solar system', earth: 'Earth', nebula: 'Nebula', planet: 'From orbit',
   },
   lines: { off: 'Off', lines: 'Lines', names: 'Lines and names' },
@@ -81,15 +82,11 @@ export const PICTURED = ['face', 'dial', 'hands'];
 
 /** The faces in families, as the face picker shows them. */
 export const FACE_GROUPS: { name: string; values: string[] }[] = [
-  { name: 'Digits', values: ['digital', 'flip', 'segment', 'matrix'] },
-  { name: 'Dials', values: ['analog', 'orbit'] },
-  { name: 'Starlight', values: ['constellation', 'eclipse', 'stardust'] },
-  { name: 'Bars and colors', values: ['linear', 'skyband', 'chroma', 'hex'] },
-  { name: 'Words, bits and counts', values: ['word', 'binary', 'tally', 'minutes'] },
-  { name: 'Mathematics', values: ['equation', 'fibonacci', 'numerals', 'decimal'] },
-  { name: 'Geometry', values: ['polygon', 'rose', 'sundial'] },
-  { name: 'Fantasy', values: ['candle', 'hourglass', 'incense', 'ouroboros', 'glyphs', 'oldhours'] },
-  { name: 'Physics', values: ['balls', 'sand', 'movement', 'wall'] },
+  { name: 'Digits', values: ['digital', 'flip', 'segment', 'matrix', 'word'] },
+  { name: 'Dials', values: ['analog'] },
+  { name: 'Space', values: ['orbit', 'constellation', 'eclipse', 'stardust'] },
+  { name: 'Ways to tell time', values: ['linear', 'skyband', 'chroma', 'binary', 'equation', 'fibonacci', 'numerals', 'decimal', 'polygon'] },
+  { name: 'Old ways and machines', values: ['sundial', 'candle', 'hourglass', 'ouroboros', 'oldhours', 'balls', 'sand', 'movement', 'wall'] },
 ];
 
 /**
@@ -103,11 +100,10 @@ const toSecond = (p: Record<string, unknown>, otherwise: string) => (p.seconds ?
 export const FACE_GUIDES: Record<string, Guide | ((p: Record<string, unknown>) => Guide)> = {
   linear: ['Each track fills as its hand would go round: hours on top, then minutes, then seconds. Read how far each has filled against its numbers.', 'To the minute'],
   skyband: ['Today from midnight to midnight, colored as the sky is where the clock is, from the real sunrise and sunset. The marker is now.', 'To about a quarter hour'],
-  chroma: ['The hour is the color, twelve hues round the wheel from red at 12; the minutes are the shade, deep on the hour and paler every five minutes.', 'To five minutes'],
-  hex: ['10:42:07 paints the color #104207: hours, minutes and seconds read as a color code, so it drifts all day.', 'To the second, from the code'],
+  chroma: (p) => p.hex
+    ? ['10:42:07 paints the color #104207: hours, minutes and seconds read as a color code, so it drifts all day.', p.seconds ? 'To the second, from the code' : 'To the minute, from the code']
+    : ['The hour is the color, twelve hues round the wheel from red at 12; the minutes are the shade, deep on the hour and paler every five minutes.', 'To five minutes'],
   binary: ['Each digit as bits, 8 4 2 1 from the top; or, with whole numbers, the hours, minutes and seconds each in a row of bits. Add the place values of the lit ones.', 'To the second'],
-  tally: ['The hours, then the minutes, counted in strokes, every fifth struck through the four before it.', 'To the minute'],
-  minutes: ['Every minute of the day as a square, 24 rows of 60. The minutes gone are lit; the current one blinks.', 'To the minute'],
   equation: ['Each minute brings a sum that comes to the hour and one that comes to the minutes. Work them out; with Marks the answers appear small halfway through the minute.', 'To the minute'],
   fibonacci: ['Squares of 1, 1, 2, 3 and 5. Add the warm ones for the hour and the cool ones for the minutes in fives; a split square counts for both. Each dot is one more minute. A 12-hour clock.', 'To the minute'],
   numerals: (p) => [
@@ -122,8 +118,12 @@ export const FACE_GUIDES: Record<string, Guide | ((p: Record<string, unknown>) =
     beats: ['The day in 1,000 beats, the same moment everywhere: @000 is midnight in Central Europe (UTC+1), and a beat is 86.4 seconds.', toSecond(p, 'To about a minute and a half')],
     unix: ['The seconds since the start of 1970, UTC, as computers count time, the same moment everywhere.', 'To the second'],
   } as Record<string, Guide>)[String(p.unit)] ?? ['How much of the day has gone, in percent: 50% is noon, and each hundredth of a percent is under 9 seconds.', toSecond(p, 'To about 9 seconds')],
-  polygon: ['A shape with a corner for each hour: a ring with one corner at 1, a lens at 2, a triangle at 3, up to twelve corners at 12. Its outline is drawn round as the minutes pass, and the ring of 60 ticks counts them.', 'To the minute'],
-  rose: ['A rose with a petal for each hour, drawn by a pen that goes once round in the hour, so the pen points to the minutes on the ring of 60 ticks.', 'To the minute'],
+  polygon: (p) => [
+    p.figure === 'petals'
+      ? 'A rose with a petal for each hour, drawn by a pen that goes once round in the hour, so the pen points to the minutes on the ring of 60 ticks.'
+      : 'A shape with a corner for each hour: a ring with one corner at 1, a lens at 2, a triangle at 3, up to twelve corners at 12. Its outline is drawn round as the minutes pass, and the ring of 60 ticks counts them.',
+    'To the minute',
+  ],
   sundial: (p) => [
     p.solar === 'sun'
       ? 'A garden sundial where the clock is. The shadow falls where the real sun casts it, on lines of sun time, which runs ahead of or behind the clock with the longitude, the season and summer time.'
@@ -132,12 +132,7 @@ export const FACE_GUIDES: Record<string, Guide | ((p: Record<string, unknown>) =
   ],
   candle: ['A candle clock lit at 12 that burns down a ring an hour: the ring just below the flame is the coming hour, and notches between the rings mark ten minutes.', 'To ten minutes'],
   hourglass: ['The sand runs through once an hour and the glass turns over on the hour. Lines on the lower glass mark the quarters, and a band lights below for each hour since 12.', 'To about five minutes'],
-  incense: ['An incense seal, as old Chinese clocks burned: a trail of powder in twelve rows, lit at 12, one row an hour. The ember\'s row is the hour, numbered at its turns, and beads mark the quarters.', 'To the quarter hour'],
   ouroboros: ['A serpent circles the dial. Its head points to the hour, as an hour hand would, and its body grows a scale a minute, banded every five, so at :59 it almost bites its tail.', 'To the minute'],
-  glyphs: (p) => [
-    'The time in an invented script. Each digit is a stave with twigs: 1 and 2 on the right, 4 and 8 on the left, the upper one first, adding up to the digit. Zero is a lozenge.',
-    toSecond(p, 'To the minute'),
-  ],
   oldhours: (p) => [
     ({
       temple: 'Japan\'s temple hours, as the Edo period kept them: day and night each in six, from sunrise and sunset, named for animals of the zodiac and rung with 9 down to 4 bells. The Horse begins at noon.',

@@ -1,7 +1,8 @@
 <!--
-  Hex: the time as a color code. 10:42:07 paints #104207, so the color
-  drifts all day, always dark, reddest late in the evening. The mark is the
-  code itself, read as hours, minutes and seconds.
+  Chroma with its hex code on (until December 2026 the Hex color face): the
+  time as a color code. 10:42:07 paints #104207, so the color drifts all day,
+  always dark, reddest late in the evening. The mark is the code itself, read
+  as hours, minutes and seconds.
 -->
 <script lang="ts">
   import { hexOf, inkOn } from '../../../lib/tell';

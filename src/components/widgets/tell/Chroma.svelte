@@ -3,10 +3,12 @@
   the color wheel from red at 12; the minutes are the shade, deep on the
   hour and paler every five minutes. The marks are the twelve hour colors
   and the current hour's shades, each with a marker and a few numbers.
+  With the hex code on it is Hex.svelte instead: 10:42:07 paints #104207.
 -->
 <script lang="ts">
   import { chromaColor, hourHue, inkOn, oklch, shadeLight, shadeStep } from '../../../lib/tell';
   import type { FaceProps } from '../faces';
+  import Hex from './Hex.svelte';
   import Reading from './Reading.svelte';
   import { wash } from './wash';
 
@@ -22,7 +24,7 @@
   const shades = $derived(Array.from({ length: 12 }, (_, k) => oklch(shadeLight(k), 0.13, hourHue(hour))));
 
   let el = $state<SVGSVGElement>();
-  $effect(() => (screen ? wash(el, color, inkOn(color)) : undefined));
+  $effect(() => (screen && !p.hex ? wash(el, color, inkOn(color)) : undefined));
 
   const SW = $derived(screen ? 0 : 70);
   const Y1 = $derived(SW ? SW + 8 : 6);
@@ -32,6 +34,9 @@
   const MINUTES = [':00', ':15', ':30', ':45'];
 </script>
 
+{#if p.hex}
+  <Hex {...props} />
+{:else}
 <Reading {...props}>
   <svg class={['chroma', { screen }]} viewBox="0 0 120 {H}" bind:this={el}>
     {#if !screen}<rect class="swatch" width="120" height={SW} rx="9" fill={color} />{/if}
@@ -47,6 +52,7 @@
     {/if}
   </svg>
 </Reading>
+{/if}
 
 <style>
   .chroma { display: block; width: 4.2em; height: auto; overflow: visible; }

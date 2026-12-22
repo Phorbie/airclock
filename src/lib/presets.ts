@@ -1,6 +1,6 @@
 /**
  * The built-in presets. Each is an ordinary design, exactly what a user could
- * build, so `?p=watch` is shorthand for a link. The clock page loads this
+ * build, so `?p=railway` is shorthand for a link. The clock page loads this
  * module only for ?p= links.
  */
 import { validate, type Design } from './schema';
@@ -21,6 +21,8 @@ export interface Preset {
   name: string;
   blurb: string;
   design: Design;
+  /** Ids of retired presets whose links open this one. */
+  was?: string[];
 }
 
 const logo = { type: 'logo', slot: 'tl' };
@@ -56,49 +58,11 @@ export const PRESETS: Preset[] = [
   preset('minimal', 'Minimal', 'The time, nothing else.', {
     widgets: [{ type: 'clock', slot: 'c' }],
   }),
-  preset('bedside', 'Bedside', 'Dim, warm and awake all night. Kiosk mode, low power.', {
-    theme: { mode: 'dark', fg: '#a39486', bg: '#000000', accent: '#5c5048' },
-    display: { kiosk: true, lowPower: true, fill: 0.7 },
-    widgets: [{ type: 'clock', slot: 'c', props: { date: 'below', weight: 'thin' } }],
-  }),
-  preset('world', 'World clocks', 'Three cities with their zone codes and dates.', {
-    widgets: [
-      logo,
-      ...world.map((zone) => ({
-        type: 'clock',
-        slot: 'c',
-        props: { zone, labelStyle: 'code', date: 'below' },
-      })),
-    ],
-  }),
   preset('analog', 'Analog', 'A clean dial with a ticking second hand.', {
     widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'analog', seconds: true } }],
   }),
-  preset('watch', 'Watch', 'Numerals, arrow hands and a sweeping second hand.', {
-    widgets: [
-      logo,
-      date,
-      {
-        type: 'clock',
-        slot: 'c',
-        props: { face: 'analog', seconds: true, motion: 'sweep', numerals: true, hands: 'arrow' },
-      },
-    ],
-  }),
   preset('linear', 'Linear', 'Hours, minutes and seconds as filling bars.', {
     widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'linear', seconds: true, motion: 'sweep' } }],
-  }),
-  preset('weather', 'Mono weather', 'Monospaced time with local weather.', {
-    theme: { font: 'mono' },
-    widgets: [logo, date, { type: 'clock', slot: 'c' }, { type: 'weather', slot: 'br', size: 1.4 }],
-  }),
-  preset('serif', 'Light serif', 'Book-like serif on paper white.', {
-    theme: { mode: 'light', font: 'serif' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { weight: 'regular' } }],
-  }),
-  preset('colors', 'Custom colors', 'Gold on deep violet, with a blinking colon.', {
-    theme: { font: 'display', fg: '#ffd700', bg: '#1a0033' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { blink: true } }],
   }),
   preset('analog-world', 'Analog world clocks', 'Three dials, three cities.', {
     widgets: [
@@ -159,10 +123,6 @@ export const PRESETS: Preset[] = [
     theme: { mode: 'light' },
     widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'analog', dial: 'railway', seconds: true, motion: 'railway' } }],
   }),
-  preset('chrono', 'Chronograph', 'Sub-dials for the seconds and a 24-hour hand.', {
-    theme: { mode: 'dark', fg: '#cbd5e1', bg: '#1e293b', accent: '#38bdf8' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'analog', dial: 'chrono', seconds: true, motion: 'sweep' } }],
-  }),
   preset('roman', 'Roman', 'Roman numerals and a Garamond date on cream.', {
     theme: { mode: 'light', fg: '#3b2f2a', bg: '#fff8e7', accent: '#c0582f', font: 'serif' },
     widgets: [date, { type: 'clock', slot: 'c', props: { face: 'analog', dial: 'roman' } }],
@@ -170,9 +130,6 @@ export const PRESETS: Preset[] = [
   preset('bauhaus', 'Bauhaus', 'Bold numerals, plain hands and a red second hand.', {
     theme: { mode: 'light', fg: '#111111', bg: '#f2efe6', accent: '#e30613', font: 'outfit' },
     widgets: [logo, { type: 'clock', slot: 'c', props: { face: 'analog', dial: 'bauhaus', numerals: true, seconds: true } }],
-  }),
-  preset('year', 'Year progress', 'The time, and how much of the day, month and year has gone.', {
-    widgets: [logo, date, { type: 'clock', slot: 'c' }, { type: 'progress', slot: 'c', props: { week: true } }],
   }),
   preset('sky', 'Sky', 'The background follows the sun where the clock is.', {
     theme: { background: 'sky' },
@@ -192,10 +149,6 @@ export const PRESETS: Preset[] = [
       { type: 'clock', slot: 'c', props: { gradient: true, glow: true, color: '#ffd6a5', accent: '#ff5e7e', weight: 'light' } },
     ],
   }),
-  preset('neon', 'Neon', 'Pink and cyan, glowing, in Unbounded.', {
-    theme: { mode: 'dark', fg: '#ff4fd8', bg: '#0a0014', accent: '#00e5ff', font: 'unbounded' },
-    widgets: [date, { type: 'clock', slot: 'c', props: { glow: true, seconds: true, weight: 'light' } }],
-  }),
   preset('departures', 'Departures', 'Four cities on flip cards, like an airport board.', {
     theme: { mode: 'dark', bg: '#111214' },
     widgets: [
@@ -212,18 +165,6 @@ export const PRESETS: Preset[] = [
     display: { fill: 1 },
     widgets: [{ type: 'clock', slot: 'c', props: { width: 62, weight: 'black', meridiem: false, tracking: -0.02 } }],
   }),
-  preset('pixel', 'Pixel', 'Doto dots for the time, Silkscreen for the rest.', {
-    theme: { mode: 'dark', fg: '#e6e9ff', bg: '#0b1030', accent: '#7c8cff', font: 'doto' },
-    widgets: [
-      { type: 'date', slot: 'tr', props: { font: 'silkscreen' } },
-      { type: 'clock', slot: 'c', props: { weight: 'black' } },
-      { type: 'weather', slot: 'br', props: { font: 'silkscreen' } },
-    ],
-  }),
-  preset('roll', 'Rolling digits', 'Each digit rolls into place, in Space Grotesk.', {
-    theme: { font: 'display' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { change: 'roll', seconds: true } }],
-  }),
   // Phase 4: widgets that do things, scenes and screens that stay on.
   preset('pomodoro', 'Pomodoro', 'Focus for 25 minutes, rest for 5, with a soft bell between.', {
     theme: { mode: 'dark', fg: '#ffe3d6', bg: '#1c1311', accent: '#ff7a59' },
@@ -237,13 +178,6 @@ export const PRESETS: Preset[] = [
     theme: { mode: 'dark', bg: '#0b0820', background: 'gradient', bg2: '#3b1d5e', accent: '#ffd36b', font: 'unbounded' },
     widgets: [logo, date, { type: 'countdown', slot: 'c', props: { seconds: true, weight: 'light' } }],
   }),
-  preset('month', 'Wall calendar', 'The time beside this month, and the week’s weather.', {
-    widgets: [
-      { type: 'weather', slot: 'tr', props: { days: 4, condition: false } },
-      { type: 'clock', slot: 'c', props: { date: 'below' } },
-      { type: 'calendar', slot: 'c' },
-    ],
-  }),
   preset('family', 'Family board', 'The time, the weather and what’s next on your calendar.', {
     widgets: [
       { type: 'clock', slot: 'c', props: { date: 'below' } },
@@ -251,39 +185,11 @@ export const PRESETS: Preset[] = [
       { type: 'events', slot: 'c', props: { count: 5, place: true } },
     ],
   }),
-  preset('quotes', 'Quote board', 'A new line every five minutes, the time in the corner.', {
-    theme: { font: 'fraunces' },
-    widgets: [
-      { type: 'text', slot: 'c', props: { source: 'quotes', rotate: '5m', quote: true, measure: 12 } },
-      { type: 'clock', slot: 'br', props: { labelStyle: 'none' } },
-    ],
-  }),
-  preset('planner', 'Day planner', 'Your day as a line: blocks, daylight, and where now is.', {
-    widgets: [
-      logo,
-      date,
-      { type: 'clock', slot: 'c' },
-      {
-        type: 'timeline',
-        slot: 'bc',
-        size: 1.5,
-        props: { from: 7, to: 22, blocks: '7-8 Run\n9-12 Deep work\n12-13 Lunch\n13-15:30 Meetings\n16-18 Email\n19-21 Family' },
-      },
-    ],
-  }),
   preset('forecast', 'Forecast', 'Now, the next 24 hours, and the days ahead.', {
     widgets: [
       { type: 'clock', slot: 'tl', props: { labelStyle: 'none' } },
       date,
       { type: 'weather', slot: 'c', props: { emphasis: 'both', feels: true, rain: true, hourly: true, days: 5 } },
-    ],
-  }),
-  preset('kitchen', 'Kitchen', 'Big time, an oven timer, and the weather.', {
-    widgets: [
-      date,
-      { type: 'weather', slot: 'tr' },
-      { type: 'clock', slot: 'c' },
-      { type: 'timer', slot: 'br', props: { minutes: 12, label: 'Oven' } },
     ],
   }),
   preset('daynight', 'Day and night', 'Bright, with the weather, by day; a dim red clock after sunset.', {
@@ -303,14 +209,6 @@ export const PRESETS: Preset[] = [
   preset('rainy', 'Rainy day', 'Rain on the glass, a serif clock and tomorrow’s forecast.', {
     theme: { mode: 'dark', fg: '#d8dee9', bg: '#2e3440', accent: '#88c0d0', font: 'fraunces', weather: 'rain' },
     widgets: [date, { type: 'clock', slot: 'c', props: { weight: 'light' } }, { type: 'weather', slot: 'br', props: { days: 3 } }],
-  }),
-  preset('stargazer', 'Stargazer', 'A drifting star field and what the sky holds tonight.', {
-    theme: { mode: 'dark', fg: '#e6e9ff', bg: '#0b1030', accent: '#7c8cff', font: 'sora', background: 'starfield' },
-    widgets: [{ type: 'clock', slot: 'c', props: { weight: 'thin' } }, { type: 'sky', slot: 'bl' }],
-  }),
-  preset('lava', 'Lava lamp', 'Slow warm blobs behind big flip cards.', {
-    theme: { mode: 'dark', fg: '#ffb000', bg: '#2a1512', accent: '#ff6b6b', font: 'bricolage', background: 'lava' },
-    widgets: [{ type: 'clock', slot: 'c', props: { face: 'flip' } }],
   }),
   preset('nightstand', 'Nightstand', 'Dim and warm, with the night sky outside. Set an alarm with the clock button.', {
     theme: { mode: 'dark', fg: '#a39486', bg: '#000000', accent: '#5c5048', font: 'outfit', weather: 'stars' },
@@ -372,11 +270,6 @@ export const PRESETS: Preset[] = [
     theme: { mode: 'dark', fg: '#e6f0ff', accent: '#5fd4ff', font: 'martian', background: 'earth' },
     widgets: world.map((zone) => ({ type: 'clock', slot: 'c', props: { zone, labelStyle: 'code', weight: 'light', date: 'below' } })),
   }),
-  preset('moonlight', 'Moonlight', 'Tonight’s moon, its phase, and the time beneath it.', {
-    theme: { mode: 'dark', fg: '#d9dde8', bg: '#05060a', accent: '#aab6d6', font: 'fraunces' },
-    display: { arrange: 'column' },
-    widgets: [{ type: 'moon', slot: 'c' }, { type: 'clock', slot: 'c', props: { weight: 'light' } }],
-  }),
   // Free layout: each widget in a box of the 24 × 24 grid, [left, top, width, height] in cells.
   preset('dashboard', 'Wall dashboard', 'Tiles, like a dashboard: the time, the forecast, the month and the day as a line.', {
     theme: { font: 'outfit' },
@@ -422,36 +315,12 @@ export const PRESETS: Preset[] = [
     ],
   }),
   // Ways to tell time (Phase 10)
-  preset('rings', 'Rings', 'Hours, minutes and seconds as three rings filling round, read against the numbers.', {
-    theme: { mode: 'dark', accent: '#ff6b6b' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'linear', shape: 'rings', paint: 'bar', seconds: true, motion: 'sweep' } }],
-  }),
-  preset('liquid', 'Liquid', 'Three tubes filling with the hours, the minutes and the seconds.', {
-    theme: { mode: 'dark', fg: '#d8f3ff', bg: '#06121c', accent: '#4fc3ff' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'linear', paint: 'liquid', seconds: true } }],
-  }),
   preset('skyband', 'Sky band', 'Today as one band, colored as the sky is where you are from real sunrise to sunset, with a marker at now.', {
     theme: { mode: 'dark', background: 'sky' },
     widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'skyband', reading: 'time' } }],
   }),
   preset('chroma', 'Chroma', 'The whole screen one color: the hour is its hue, the minutes its shade.', {
     widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'chroma', wash: 'screen' } }],
-  }),
-  preset('hex', 'Hex color', 'At 10:42:07 the screen is the color #104207.', {
-    theme: { font: 'mono' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'hex', wash: 'screen', seconds: true } }],
-  }),
-  preset('bits', 'True binary', 'Hours, minutes and seconds in rows of bits, with place values and sums to read them by.', {
-    theme: { mode: 'dark', font: 'mono', fg: '#39ff88', bg: '#000000', accent: '#1f8f4e' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'binary', code: 'true', seconds: true } }],
-  }),
-  preset('tally', 'Tally', 'The hours and minutes counted in chalk strokes, struck through in fives.', {
-    theme: { mode: 'dark', font: 'caveat', fg: '#ecebe4', bg: '#1f2a24', accent: '#c9c4a8' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'tally' } }],
-  }),
-  preset('minutes', '1,440', 'Every minute of the day as a square. The ones gone are lit; this one blinks.', {
-    theme: { mode: 'dark', accent: '#ffb000' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'minutes' } }],
   }),
   // Mathematics (Phase 10)
   preset('equation', 'Equation', 'Each minute, a sum for the hour and one for the minutes. The answers appear halfway through.', {
@@ -466,42 +335,18 @@ export const PRESETS: Preset[] = [
     theme: { mode: 'dark', fg: '#ecdcb8', bg: '#1a1410', accent: '#b08d57', font: 'bodoni' },
     widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'numerals', seconds: true } }],
   }),
-  preset('cuneiform', 'Cuneiform', 'Base 60 in wedges, as Babylon counted: a digit each for the hours, minutes and seconds.', {
-    theme: { mode: 'light', fg: '#3a2617', bg: '#c9a57e', accent: '#7a4a2a' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'numerals', system: 'babylonian', seconds: true } }],
-  }),
-  preset('maya', 'Maya', 'Base 20 in dots and bars, as the Maya counted, with a shell for zero.', {
-    theme: { mode: 'dark', fg: '#d7ead9', bg: '#10201a', accent: '#5fb38a' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'numerals', system: 'maya' } }],
-  }),
   preset('percent', 'Day gone', 'How much of the day has gone, in percent, on a scale from midnight to midnight.', {
     theme: { mode: 'dark', accent: '#ffb000', font: 'sora' },
     widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'decimal' } }],
   }),
-  preset('revolution', 'Decimal time', '10 hours a day and 100 minutes an hour, as France decreed in 1793.', {
-    theme: { mode: 'light', fg: '#3b2f2a', bg: '#fff8e7', accent: '#c0582f', font: 'playfair' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'decimal', unit: 'decimal', seconds: true } }],
-  }),
-  preset('unix', 'Unix time', 'The seconds since 1970, as computers count, with the time under it.', {
-    theme: { mode: 'dark', fg: '#ffb000', bg: '#000000', accent: '#7a5500', font: 'mono' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'decimal', unit: 'unix', reading: 'time' } }],
-  }),
   // Geometry (Phase 10)
-  preset('polygon', 'Polygon', 'A corner for each hour, from a triangle at 3 to twelve corners at 12, its outline drawn round by the minutes.', {
-    theme: { mode: 'dark', fg: '#e8eef5', bg: '#0c1220', accent: '#5ec8ff', font: 'sora' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'polygon' } }],
-  }),
   preset('rose', 'Rose', 'A rose with a petal for each hour, drawn by a pen that goes once round in the hour.', {
     theme: { mode: 'light', fg: '#3d1f2b', bg: '#fbf3f0', accent: '#d1495b', font: 'fraunces' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'rose' } }],
+    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'polygon', figure: 'petals' } }],
   }),
   preset('sundial', 'Sundial', 'The real sun’s shadow where you are, on hour lines set so it reads the clock.', {
     theme: { mode: 'light', fg: '#2f2a24', bg: '#e9e4da', accent: '#b5832a', font: 'playfair' },
     widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'sundial' } }],
-  }),
-  preset('suntime', 'Sun time', 'A true sundial: the sun’s own time, ahead of or behind the clock by the place and the season.', {
-    theme: { mode: 'dark', fg: '#efe2c4', bg: '#1d1a14', accent: '#c9a14a', font: 'instrument' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'sundial', solar: 'sun' } }],
   }),
   // Fantasy (Phase 10)
   preset('candle', 'Candle', 'A candle clock lit at 12 that burns down a ring an hour.', {
@@ -512,29 +357,9 @@ export const PRESETS: Preset[] = [
     theme: { mode: 'light', fg: '#3a2e22', bg: '#efe6d2', accent: '#c8963e', font: 'playfair' },
     widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'hourglass' } }],
   }),
-  preset('incense', 'Incense', 'A trail of incense in twelve rows, one burned each hour, as old Chinese seal clocks kept time.', {
-    theme: { mode: 'light', fg: '#3b2a1f', bg: '#e8dcc6', accent: '#b5562b', font: 'serif' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'incense' } }],
-  }),
-  preset('ouroboros', 'Ouroboros', 'A serpent whose head points to the hour, growing a scale a minute until it bites its tail.', {
-    theme: { mode: 'dark', fg: '#e7dfc6', bg: '#0e1512', accent: '#4fb477', font: 'bodoni' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'ouroboros' } }],
-  }),
-  preset('glyphs', 'Glyphs', 'The time in an invented script of staves and twigs, with its key.', {
-    theme: { mode: 'dark', fg: '#e9e6ff', bg: '#16122b', accent: '#8f7cff', font: 'sora' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'glyphs' } }],
-  }),
-  preset('planetary', 'Planetary hours', 'Day and night in twelve unequal hours from the real sunrise and sunset, each ruled by a planet.', {
-    theme: { mode: 'dark', fg: '#e8e4d8', bg: '#0d1324', accent: '#f0c75e', font: 'playfair' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'oldhours' } }],
-  }),
   preset('temple', 'Temple bells', 'Japan’s old hours: six of day and six of night, named for animals and rung in bells.', {
     theme: { mode: 'light', fg: '#2b2522', bg: '#f3ece0', accent: '#b7282e', font: 'instrument' },
     widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'oldhours', old: 'temple' } }],
-  }),
-  preset('monastery', 'Monastery', 'The hours of prayer, Prime to Vigils, kept by the sun as a monastery kept them.', {
-    theme: { mode: 'dark', fg: '#eadfc8', bg: '#1b1611', accent: '#9c2f2f', font: 'bodoni' },
-    widgets: [logo, date, { type: 'clock', slot: 'c', props: { face: 'oldhours', old: 'monastic' } }],
   }),
   // Physics
   preset('balls', 'Ball clock', 'Steel balls ride a lift and roll onto rails that count minutes, fives and hours, tipping as they fill.', {
@@ -559,83 +384,91 @@ export const PRESETS: Preset[] = [
   }),
 ];
 
+/**
+ * Presets retired when the collection was curated (December 2026): links that
+ * name one open the preset listed here, the nearest that was kept.
+ */
+const WAS: Record<string, string[]> = {
+  analog: ['watch', 'chrono'],
+  aurora: ['lava'],
+  binary: ['bits'],
+  candle: ['incense', 'ouroboros'],
+  chroma: ['hex'],
+  dashboard: ['month', 'planner', 'year'],
+  desk: ['world'],
+  forecast: ['weather'],
+  hello: ['quotes'],
+  linear: ['rings', 'liquid', 'tally'],
+  matrix: ['pixel'],
+  minimal: ['roll', 'colors'],
+  nightstand: ['bedside'],
+  numerals: ['cuneiform', 'maya', 'glyphs'],
+  observatory: ['stargazer'],
+  percent: ['minutes', 'revolution', 'unix'],
+  pomodoro: ['kitchen'],
+  rose: ['polygon'],
+  sentence: ['serif'],
+  sundial: ['suntime'],
+  sunset: ['neon'],
+  temple: ['planetary', 'monastery'],
+  window: ['moonlight'],
+};
+for (const p of PRESETS) if (WAS[p.id]) p.was = WAS[p.id];
+
 /** The gallery's sections. Every preset is in exactly one (a test checks). */
 export const GROUPS: { id: string; name: string; blurb: string; ids: string[] }[] = [
   {
     id: 'everyday',
     name: 'Everyday',
-    blurb: 'Time, date and weather for a desk, a kitchen or a hallway, with timers, countdowns and calendars.',
-    ids: ['minimal', 'desk', 'world', 'analog-world', 'weather', 'forecast', 'calendar', 'month', 'family', 'planner', 'kitchen', 'pomodoro', 'newyear', 'quotes', 'hello', 'year'],
+    blurb: 'Time, date and weather for a desk, a kitchen or a hallway, with another city, a calendar, a timer and a countdown.',
+    ids: ['minimal', 'desk', 'two-places', 'forecast', 'calendar', 'family', 'dashboard', 'pomodoro', 'newyear', 'hello'],
   },
   {
     id: 'bedside',
     name: 'Bedside and night',
     blurb: 'Dim, warm and kind to a dark room. Set alarms with the clock button beside Customize.',
-    ids: ['nightstand', 'bedside', 'daynight', 'moonlight'],
+    ids: ['nightstand', 'daynight', 'window'],
   },
   {
     id: 'space',
     name: 'Space',
     blurb: 'The real sky, the planets where they are today, and the time told by stars, orbits and eclipses.',
-    ids: ['observatory', 'starchart', 'orbit', 'totality', 'stardust', 'solar', 'mars', 'mission', 'stargazer'],
+    ids: ['observatory', 'starchart', 'orbit', 'totality', 'stardust', 'solar', 'mars', 'mission'],
   },
   {
     id: 'tell',
     name: 'Ways to tell time',
-    blurb: 'The time as a picture to read: tracks, the day’s sky, a color, bits, strokes or squares. Each has marks to read it by; tap it to see the digits.',
-    ids: ['linear', 'rings', 'liquid', 'skyband', 'chroma', 'hex', 'binary', 'bits', 'tally', 'minutes'],
+    blurb: 'The time as a picture to read: tracks, the day’s sky, a color, bits, sums, Fibonacci squares, old numerals, the day in percent, and a petal for each hour. Each has marks to read it by; tap it to see the digits.',
+    ids: ['linear', 'skyband', 'chroma', 'binary', 'equation', 'fibonacci', 'numerals', 'percent', 'rose'],
   },
   {
-    id: 'math',
-    name: 'Mathematics',
-    blurb: 'Sums to work out, Fibonacci squares, Roman, Babylonian and Maya numerals, and the day counted in percent, decimal hours or Unix seconds.',
-    ids: ['equation', 'fibonacci', 'numerals', 'cuneiform', 'maya', 'percent', 'revolution', 'unix'],
-  },
-  {
-    id: 'geometry',
-    name: 'Geometry',
-    blurb: 'A shape with a corner for each hour, a rose with a petal for each, and a sundial casting the real sun’s shadow where you are.',
-    ids: ['polygon', 'rose', 'sundial', 'suntime'],
-  },
-  {
-    id: 'fantasy',
-    name: 'Fantasy',
-    blurb: 'A candle, an hourglass, an incense trail and a serpent; an invented script; and the old unequal hours of the planets, Japan’s temple bells and the monastery.',
-    ids: ['candle', 'hourglass', 'incense', 'ouroboros', 'glyphs', 'planetary', 'temple', 'monastery'],
-  },
-  {
-    id: 'physics',
-    name: 'Physics',
-    blurb: 'A rolling-ball clock, sand that pours when the time changes, an open watch movement, and sunlight crossing the wall where the real sun puts it.',
-    ids: ['balls', 'sand', 'dunes', 'movement', 'wall'],
+    id: 'old',
+    name: 'Old ways and machines',
+    blurb: 'A sundial with the real sun’s shadow, a candle, an hourglass and Japan’s temple bells; a rolling-ball clock, sand that pours when the time changes, an open watch movement, and sunlight crossing the wall.',
+    ids: ['sundial', 'candle', 'hourglass', 'temple', 'balls', 'sand', 'dunes', 'movement', 'wall'],
   },
   {
     id: 'dials',
     name: 'Dials',
-    blurb: 'Analog faces, from a station clock to a chronograph.',
-    ids: ['analog', 'watch', 'railway', 'chrono', 'roman', 'bauhaus'],
+    blurb: 'Analog faces, from a station clock to a wall of three cities.',
+    ids: ['analog', 'railway', 'roman', 'bauhaus', 'analog-world'],
   },
   {
     id: 'type',
     name: 'Type and digits',
-    blurb: 'Flip cards, LEDs, dot matrix and words.',
-    ids: ['flip', 'departures', 'led', 'matrix', 'pixel', 'roll', 'words', 'sentence', 'poster', 'serif', 'colors'],
+    blurb: 'Flip cards, LEDs, dot matrix, words and type set large.',
+    ids: ['flip', 'departures', 'led', 'matrix', 'words', 'sentence', 'poster', 'cover'],
   },
   {
     id: 'ambience',
     name: 'Color and weather',
     blurb: 'Slow color, the sky outside, and rain or snow on the glass.',
-    ids: ['sky', 'aurora', 'sunset', 'neon', 'rainy', 'snowday', 'lava'],
-  },
-  {
-    id: 'free',
-    name: 'Free layout',
-    blurb: 'Widgets placed anywhere on a grid. Customize, then Layout: Free, to make your own.',
-    ids: ['dashboard', 'cover', 'two-places', 'window'],
+    ids: ['sky', 'aurora', 'sunset', 'rainy', 'snowday'],
   },
 ];
 
+/** A preset by its id, or by the id of a retired preset it replaced. */
 export function presetById(id: string): Preset | undefined {
   const k = id.toLowerCase();
-  return PRESETS.find((p) => p.id === k);
+  return PRESETS.find((p) => p.id === k) ?? PRESETS.find((p) => p.was?.includes(k));
 }

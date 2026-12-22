@@ -32,7 +32,7 @@ const CASES = [
   ['the default design', ''],
   ['a link with its own design', link({ widgets: [{ type: 'clock', slot: 'c', props: { face: 'analog', seconds: true } }] })],
   ['a preset with a dial', '?p=analog'],
-  ['a face drawn as a picture', '?p=tally'],
+  ['a face drawn as a picture', '?p=rose'],
   ['the sky band, worked out from the sun', '?p=skyband'],
   ['a free layout with weather', '?p=dashboard'],
   ['the night sky over the whole screen', '?p=observatory'],

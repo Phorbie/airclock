@@ -7,7 +7,7 @@ import '../styles/global.css';
 
 // Theme hints for the boot script, so a preset's background is right before the app loads.
 const hints = Object.fromEntries(
-  PRESETS.map((p) => [p.id, [p.design.theme.mode, p.design.theme.bg, p.design.theme.fg, p.design.theme.font]]),
+  PRESETS.flatMap((p) => [p.id, ...(p.was ?? [])].map((id) => [id, [p.design.theme.mode, p.design.theme.bg, p.design.theme.fg, p.design.theme.font]])),
 );
 ---
 

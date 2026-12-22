@@ -72,7 +72,7 @@ export const readChroma = (hourIndex: number, step: number) => (hourIndex % 12) 
 export const hueHour = (hue: number) => Math.round((((hue - 29) % 360) + 360) % 360 / 30) % 12;
 
 // ---------------------------------------------------------------------------
-// Hex: 10:42:07 is the color #104207
+// Chroma's hex code: 10:42:07 is the color #104207
 // ---------------------------------------------------------------------------
 
 export const hexOf = (t: Pick<Parts, 'h' | 'mi' | 's'>) => `#${pad2(t.h)}${pad2(t.mi)}${pad2(t.s)}`;
@@ -112,30 +112,6 @@ export function binaryRows(t: Parts, h12: boolean, seconds: boolean): BitRow[] {
   if (seconds) rows.push({ name: 'second', value: t.s, bits: bitsOf(t.s, 6) });
   return rows;
 }
-
-// ---------------------------------------------------------------------------
-// Tally: bundles of five, struck through
-// ---------------------------------------------------------------------------
-
-export interface Tally {
-  /** Whole bundles of five. */
-  fives: number;
-  /** Strokes left over, 0 to 4. */
-  ones: number;
-}
-
-export const tally = (n: number): Tally => ({ fives: Math.floor(n / 5), ones: n % 5 });
-export const readTally = (t: Tally) => t.fives * 5 + t.ones;
-
-/** The hour a tally counts: 1 to 12 on a 12-hour clock, 0 to 23 otherwise. */
-export const tallyHour = (h: number, h12: boolean) => (h12 ? h % 12 || 12 : h);
-
-// ---------------------------------------------------------------------------
-// 1,440: a square for every minute of the day, 24 rows of 60
-// ---------------------------------------------------------------------------
-
-export const cellOf = (minute: number) => ({ row: Math.floor(minute / 60), col: minute % 60 });
-export const readCell = (c: { row: number; col: number }) => c.row * 60 + c.col;
 
 // ---------------------------------------------------------------------------
 // Color: OKLCH to sRGB, brought into gamut by lowering the chroma

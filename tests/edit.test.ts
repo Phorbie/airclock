@@ -63,7 +63,9 @@ describe('edit operations', () => {
   });
 
   it('moves between slots and reorders within one', () => {
-    const world = presetById('world')!.design;
+    const world = validate({
+      widgets: [{ type: 'logo', slot: 'tl' }, ...['America/New_York', 'Europe/London', 'Asia/Tokyo'].map((zone) => ({ type: 'clock', slot: 'c', props: { zone } }))],
+    });
     const [, ny, ldn, tyo] = world.widgets;
     // Tokyo first among the center clocks.
     expect(moveWidget(world, tyo.id, 'c', 0).widgets.map((w) => w.id)).toEqual([world.widgets[0].id, tyo.id, ny.id, ldn.id]);
@@ -167,7 +169,7 @@ describe('saved designs', () => {
   });
 
   it('saves, lists newest first, renames and deletes', () => {
-    const a = saveDesign('Kitchen', presetById('bedside')!.design);
+    const a = saveDesign('Kitchen', presetById('nightstand')!.design);
     const b = saveDesign('  ', DEFAULT_DESIGN);
     const list = listSaved();
     expect(list.map((s) => s.name)).toEqual(['Untitled', 'Kitchen']);

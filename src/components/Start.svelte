@@ -29,7 +29,7 @@
   } = $props();
 
   // Useful ones first, then a few that show how far a look can go.
-  const LOOKS = ['desk', 'nightstand', 'flip', 'orbit', 'world', 'rainy', 'observatory', 'month'];
+  const LOOKS = ['desk', 'nightstand', 'flip', 'orbit', 'two-places', 'rainy', 'observatory', 'dashboard'];
   const looks = LOOKS.map((id) => PRESETS.find((p) => p.id === id)!).filter(Boolean);
   const lockable = canKeepAwake();
   let box: HTMLElement;

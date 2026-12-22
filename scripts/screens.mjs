@@ -25,15 +25,11 @@ const VIEWPORTS = {
 
 // Keep in step with src/lib/presets.ts (a test checks).
 const PRESETS = [
-  'minimal', 'bedside', 'world', 'analog', 'watch', 'linear', 'weather', 'serif', 'colors', 'analog-world', 'desk', 'calendar',
-  'flip', 'led', 'matrix', 'words', 'sentence', 'binary', 'railway', 'chrono', 'roman', 'bauhaus', 'year', 'sky', 'aurora',
-  'sunset', 'neon', 'departures', 'poster', 'pixel', 'roll', 'pomodoro', 'newyear', 'month', 'family', 'quotes', 'planner',
-  'forecast', 'kitchen', 'daynight', 'rainy', 'stargazer', 'lava', 'nightstand', 'hello', 'snowday',
-  'observatory', 'starchart', 'orbit', 'totality', 'stardust', 'solar', 'mars', 'mission', 'moonlight',
-  'dashboard', 'cover', 'two-places', 'window',
-  'rings', 'liquid', 'skyband', 'chroma', 'hex', 'bits', 'tally', 'minutes',
-  'equation', 'fibonacci', 'numerals', 'cuneiform', 'maya', 'percent', 'revolution', 'unix',
-  'polygon', 'rose', 'sundial', 'suntime', 'candle', 'hourglass', 'incense', 'ouroboros', 'glyphs', 'planetary', 'temple', 'monastery',
+  'minimal', 'analog', 'linear', 'analog-world', 'desk', 'calendar', 'flip', 'led', 'matrix', 'words', 'sentence',
+  'binary', 'railway', 'roman', 'bauhaus', 'sky', 'aurora', 'sunset', 'departures', 'poster', 'pomodoro', 'newyear',
+  'family', 'forecast', 'daynight', 'rainy', 'nightstand', 'hello', 'snowday', 'observatory', 'starchart', 'orbit',
+  'totality', 'stardust', 'solar', 'mars', 'mission', 'dashboard', 'cover', 'two-places', 'window', 'skyband',
+  'chroma', 'equation', 'fibonacci', 'numerals', 'percent', 'rose', 'sundial', 'candle', 'hourglass', 'temple',
   'balls', 'sand', 'dunes', 'movement', 'wall',
 ];
 const CASES = [

@@ -67,8 +67,24 @@ export const isFontId = (v: string) => FONT_IDS.includes(v);
  * each with reading help. Their options are declared in schema-faces.ts, which
  * joins the clock's options when a design uses one of them (see withWidgets).
  */
-export const TELL = ['linear', 'skyband', 'chroma', 'hex', 'binary', 'tally', 'minutes', 'equation', 'fibonacci', 'numerals', 'decimal',
-  'polygon', 'rose', 'sundial', 'candle', 'hourglass', 'incense', 'ouroboros', 'glyphs', 'oldhours', 'balls', 'movement', 'wall'] as const;
+export const TELL = ['linear', 'skyband', 'chroma', 'binary', 'equation', 'fibonacci', 'numerals', 'decimal',
+  'polygon', 'sundial', 'candle', 'hourglass', 'ouroboros', 'oldhours', 'balls', 'movement', 'wall'] as const;
+
+/**
+ * Faces and backgrounds retired when the collection was curated (December 2026),
+ * and what links that still name them show: the nearest kept one, with the option
+ * that redraws a face that became an option of another (Hex is Chroma's hex
+ * code, Rose is Polygon's petals).
+ */
+export const RETIRED_FACES: Record<string, Record<string, unknown>> = {
+  hex: { face: 'chroma', hex: true },
+  rose: { face: 'polygon', figure: 'petals' },
+  tally: { face: 'linear' },
+  minutes: { face: 'decimal' },
+  glyphs: { face: 'numerals' },
+  incense: { face: 'candle' },
+};
+export const RETIRED_BACKGROUNDS: Record<string, string> = { starfield: 'nebula', bokeh: 'flow' };
 export const FACES = ['digital', 'flip', 'segment', 'matrix', 'word', 'analog', 'orbit', 'constellation', 'eclipse', 'stardust', 'sand', ...TELL] as const;
 export const DIALS = ['classic', 'minimal', 'railway', 'chrono', 'roman', 'bauhaus'] as const;
 
@@ -191,7 +207,9 @@ export async function withWidgets(src: unknown): Promise<void> {
   const json = JSON.stringify(src) ?? '';
   await Promise.all([
     MORE_TYPES.some((t) => !(t in WIDGETS) && json.includes(`"type":"${t}"`)) && import('./schema-more'),
-    !('reading' in WIDGETS.clock.props) && [...TELL, 'sand'].some((f) => json.includes(`"face":"${f}"`)) && import('./schema-faces'),
+    !('reading' in WIDGETS.clock.props) &&
+      [...TELL, 'sand', ...Object.keys(RETIRED_FACES)].some((f) => json.includes(`"face":"${f}"`)) &&
+      import('./schema-faces'),
     !EXTRA.validate && json.includes('"scenes"') && import('./scenes'),
   ]);
 }
@@ -224,7 +242,7 @@ export const THEME = {
   accent: { kind: 'color', default: null },
   background: { kind: 'enum',
     options: [
-      'solid', 'gradient', 'aurora', 'sky', 'image', 'flow', 'lava', 'waves', 'contours', 'starfield', 'bokeh',
+      'solid', 'gradient', 'aurora', 'sky', 'image', 'flow', 'lava', 'waves', 'contours',
       'nightsky', 'orrery', 'earth', 'nebula', 'planet',
     ],
     default: 'solid',
@@ -465,7 +483,10 @@ export function validate(input: unknown): Design {
       const o = w as Record<string, unknown>;
       if (typeof o.type !== 'string' || !(o.type in WIDGETS)) continue;
       const slot = SLOTS.includes(o.slot as Slot) ? (o.slot as Slot) : 'c';
-      const made = makeWidget(o.type as WidgetType, slot, o.props as Record<string, unknown>, o.size as number);
+      let props = o.props as Record<string, unknown> | undefined;
+      const now = props && RETIRED_FACES[props.face as string];
+      if (now) props = { ...props, ...now };
+      const made = makeWidget(o.type as WidgetType, slot, props, o.size as number);
       // Keep ids across edits so the page updates widgets in place instead of rebuilding them.
       if (typeof o.id === 'string' && /^w[0-9a-z]{1,8}$/.test(o.id) && !ids.has(o.id)) made.id = o.id;
       const box = cleanBox(o.box);
@@ -475,9 +496,12 @@ export function validate(input: unknown): Design {
       widgets.push(made);
     }
   }
+  let theme = src.theme as Record<string, unknown> | undefined;
+  const bg = theme && RETIRED_BACKGROUNDS[theme.background as string];
+  if (bg) theme = { ...theme, background: bg };
   const d: Design = {
     v: 2,
-    theme: cleanProps(THEME, src.theme) as ThemeSettings,
+    theme: cleanProps(THEME, theme) as ThemeSettings,
     display: cleanProps(DISPLAY, src.display) as DisplaySettings,
     widgets,
   };
