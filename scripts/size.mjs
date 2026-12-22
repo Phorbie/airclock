@@ -9,9 +9,11 @@ import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
-// 40 KB through Phase 5; Phase 6 added the space faces, backgrounds and Mars time to the schema;
-// Phase 7 compiles for Chrome 69 and Safari 12, which lowers newer syntax into longer code.
-const BUDGET = 44 * 1024;
+// A tripwire, not a target: it fails when something that should load on demand lands in the
+// clock page. What people wait for is measured by scripts/speed.mjs. 40 KB through Phase 5;
+// 44 KB once Phase 7 compiled for Chrome 69 and Safari 12; 48 KB from Phase 10, whose faces each
+// add a name and a loader line.
+const BUDGET = 48 * 1024;
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const html = await readFile(dist + 'index.html', 'utf8');
 

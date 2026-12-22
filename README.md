@@ -61,7 +61,9 @@ v2 is a rewrite. Compared with v1:
     sizes, a share sheet with a QR code, and designs saved in this browser.
     Thumbnails are built one after another as they scroll into view and keep
     to the minute, so a slow TV or tablet stays responsive with dozens open.
-  - The editor loads only when opened: the clock page stays under 44 KB of JS.
+  - The editor loads only when opened: the clock page stays under 48 KB of JS,
+    and every page shows the time within 2.5 s with the processor slowed six
+    times, as on a cheap TV.
 
 - **A look for every screen.** Seventeen faces (the four space faces below, the
   ways to tell time after this, and digits, split-flap cards, 7-segment LED, dot
@@ -244,7 +246,7 @@ Node 22 or later.
 ```bash
 npm install
 npm run dev          # http://localhost:4321
-npm run verify       # typecheck, unit tests, build, JS budget, smoke, editor, pairing, screenshot matrix
+npm run verify       # typecheck, unit tests, build, JS budget, time to the clock, smoke, editor, pairing, screenshot matrix
 npx wrangler dev     # the built site with the Worker (pairing, calendars) on http://localhost:8787
 ```
 
@@ -255,7 +257,8 @@ calendars need `wrangler dev` (after `npm run build`). Locally, add
 | Script | What it does |
 | --- | --- |
 | `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks |
-| `npm run size` | Fails when the JS the clock page loads exceeds 44 KB gzipped; lists the lazy chunks and the old-browser runtime |
+| `npm run size` | Fails when the JS the clock page loads exceeds 48 KB gzipped; lists the lazy chunks and the old-browser runtime. A tripwire for code that should load on demand |
+| `npm run speed` | Opens seven kinds of page fresh with the processor slowed 6×, and fails when one takes over 2.5 s to show the time |
 | `npm run smoke` | The start screen, keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline, the gallery, the reference and help |
 | `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save; then a free layout: switching to it in place, drag, edge resize, keys, line up, a new widget in a free spot, undo, and back to Auto. `SHOTS=1` also writes `screens/editor/*.png` |
 | `npm run pair` | Starts the Worker locally (`wrangler dev`) and checks pairing with two browsers (a screen and a phone, both ways, through a reload, wrong codes, stop pairing), `/api/ics`, and the Events widget added in the editor with a calendar served locally, also offline after a reload |

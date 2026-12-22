@@ -22,10 +22,12 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
-      - name: JS budget (44 KB gzipped)
+      - name: JS budget (48 KB gzipped)
         run: npm run size
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+      - name: Time to the clock, with the processor 6× slower
+        run: npm run speed
       - name: Smoke test (keyboard, editor, links, offline)
         run: npm run smoke
       - name: Editor end to end (laptop and phone)
