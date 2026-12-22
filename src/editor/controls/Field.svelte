@@ -41,6 +41,7 @@
     /** Live values the text may hold, offered in an Insert menu: [token, label]. */
     tokens?: [string, string][];
   } = $props();
+  const label = $derived(def.label ?? name);
 
   let area = $state<HTMLTextAreaElement>();
 
@@ -72,10 +73,10 @@
 </script>
 
 {#if def.kind === 'bool'}
-  <Toggle label={def.label} doc={doc} checked={value === true} onchange={(v) => onchange(v)} />
+  <Toggle label={label} doc={doc} checked={value === true} onchange={(v) => onchange(v)} />
 {:else if def.kind === 'enum' && isDateFormat}
   <div class="field">
-    <label for={id}>{def.label}</label>
+    <label for={id}>{label}</label>
     <select {id} class="ui-input" value={String(value)} onchange={(e) => onchange(e.currentTarget.value)}>
       {#each def.options as o (o)}
         <option value={o}>{sample(o)}</option>
@@ -84,9 +85,9 @@
   </div>
 {:else if def.kind === 'enum' && (def.options.length <= 5 || name === 'weight')}
   <div class="field">
-    <div class="ui-label">{def.label}</div>
+    <div class="ui-label">{label}</div>
     <Segmented
-      label={def.label}
+      label={label}
       wrap={def.options.length > 5}
       value={String(value)}
       onchange={(v) => onchange(v)}
@@ -100,7 +101,7 @@
   </div>
 {:else if def.kind === 'enum'}
   <div class="field">
-    <label for={id}>{def.label}</label>
+    <label for={id}>{label}</label>
     <select {id} class="ui-input" value={String(value)} onchange={(e) => onchange(e.currentTarget.value)}>
       {#each def.options as o (o)}
         <option value={o}>{optionLabel(name, o)}</option>
@@ -108,16 +109,16 @@
     </select>
   </div>
 {:else if def.kind === 'number'}
-  <Slider label={def.label} value={Number(value)} min={def.min} max={def.max} step={def.step} format={FORMATS[name]} onchange={(v) => onchange(v)} />
+  <Slider label={label} value={Number(value)} min={def.min} max={def.max} step={def.step} format={FORMATS[name]} onchange={(v) => onchange(v)} />
   {#if doc}<div class="doc">{doc}</div>{/if}
 {:else if def.kind === 'font'}
-  <FontPicker label={def.label} value={String(value ?? '')} inherit={def.default === ''} onchange={(v) => onchange(v)} />
+  <FontPicker label={label} value={String(value ?? '')} inherit={def.default === ''} onchange={(v) => onchange(v)} />
 {:else if def.kind === 'color'}
-  <ColorField label={def.label} value={(value as string | null) ?? null} {swatches} onchange={(v) => onchange(v)} />
+  <ColorField label={label} value={(value as string | null) ?? null} {swatches} onchange={(v) => onchange(v)} />
 {:else if def.kind === 'text' && def.lines}
   <div class="field">
     <div class="head">
-      <label for={id}>{def.label}</label>
+      <label for={id}>{label}</label>
       {#if tokens}
         <select
           class="ui-input insert"
@@ -146,7 +147,7 @@
   </div>
 {:else if def.kind === 'time' || def.kind === 'moment'}
   <div class="field">
-    <label for={id}>{def.label}</label>
+    <label for={id}>{label}</label>
     <div class="row">
       <input
         {id}
@@ -163,7 +164,7 @@
   </div>
 {:else if def.kind === 'text'}
   <div class="field">
-    <label for={id}>{def.label}</label>
+    <label for={id}>{label}</label>
     <!-- svelte-ignore a11y_autofocus: only when a widget asks for its missing setting -->
     <input
       {autofocus}
@@ -180,7 +181,7 @@
 {:else if def.kind === 'zone' || def.kind === 'location'}
   <CitySearch
     kind={def.kind}
-    label={def.label}
+    label={label}
     {value}
     {allowClock}
     {autofocus}

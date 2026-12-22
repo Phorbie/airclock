@@ -22,6 +22,7 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
   switch: { off: 'Off', tap: 'Tap', swipe: 'Swipe' },
   arrange: { auto: 'Auto', row: 'Row', column: 'Column', grid: 'Grid' },
   motion: { tick: 'Tick', sweep: 'Sweep', railway: 'Railway' },
+  reading: { art: 'Picture only', marks: 'Marks' },
   planets: { all: 'All eight', inner: 'Mercury to Mars' },
   speed: { real: 'Now', fast: 'A day a second' },
   face: {
@@ -71,7 +72,7 @@ export const optionLabel = (prop: string, v: string) =>
 export const MORE: Partial<Record<WidgetType, string[]>> = {
   clock: [
     'label', 'pad', 'meridiem', 'blink', 'dateFormat', 'dayOffset', 'hoursOffset', 'dayNight', 'workHours',
-    'markerSize', 'ticks', 'ring', 'hourColor', 'minuteColor', 'secondColor', 'dialColor',
+    'markerSize', 'ring', 'hourColor', 'minuteColor', 'secondColor', 'dialColor',
   ],
   date: ['dayOfYear'],
   weather: ['iconStyle', 'name', 'sun', 'feels', 'rain', 'uv', 'air', 'arc', 'moon'],

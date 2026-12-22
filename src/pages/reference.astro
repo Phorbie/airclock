@@ -6,8 +6,10 @@
  */
 import Doc from '../layouts/Doc.astro';
 import { CITIES } from '../lib/cities';
-import { WIDGETS, WIDGET_BASE, THEME, DISPLAY, FONT_IDS, type PropDef } from '../lib/schema';
+import { WIDGETS, WIDGET_BASE, THEME, DISPLAY, FONT_IDS, type PropDef, type WidgetType } from '../lib/schema';
 import '../lib/schema-more';
+import '../lib/schema-faces';
+import { typeLabel } from '../lib/schema-ui';
 import { WHEN, MAX_SCENES } from '../lib/scenes';
 import { QUICK_DOCS } from '../lib/quick-docs';
 import { docFor } from '../lib/docs';
@@ -30,7 +32,7 @@ const shown = (v: unknown) => (v === null ? 'theme' : v === '' ? '—' : typeof 
 const groups = [
   { title: 'Theme', scope: 'theme', props: THEME },
   { title: 'Display', scope: 'display', props: DISPLAY },
-  ...Object.entries(WIDGETS).map(([type, w]) => ({ title: `${w.label} widget`, scope: type, props: { ...w.props, ...WIDGET_BASE } })),
+  ...Object.entries(WIDGETS).map(([type, w]) => ({ title: `${typeLabel(type as WidgetType)} widget`, scope: type, props: { ...w.props, ...WIDGET_BASE } })),
   { title: `When a scene shows (up to ${MAX_SCENES} scenes, each with its own theme, layout and widgets)`, scope: 'scene', props: WHEN },
 ];
 const keys = [

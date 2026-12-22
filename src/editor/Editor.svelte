@@ -26,6 +26,8 @@
   import { sameDesign, type Design, type WidgetType } from '../lib/schema';
   // Every widget type, whatever the design on screen uses, and scenes.
   import '../lib/schema-more';
+  import '../lib/schema-faces';
+  import '../lib/schema-ui';
   import { sceneView, withScene } from '../lib/scenes';
   import ScenesBar from './ScenesBar.svelte';
   import DesignPane from './DesignPane.svelte';

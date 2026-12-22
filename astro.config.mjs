@@ -38,14 +38,15 @@ export default defineConfig({
         // Everything the clock needs at start in one chunk: fewer requests, and
         // gzip compresses one file better than ten small ones. The gallery page's
         // own components and the pairing page's script stay out of it, so the clock never loads them. The less
-        // common widget types load only when a design names one.
+        // common widget types, and the options of the faces that tell time as
+        // pictures, load only when a design names one.
         output: {
           codeSplitting: {
             groups: [
               {
                 name: 'display',
                 tags: ['$initial'],
-                test: (id) => !/[\\/]src[\\/]components[\\/](Gallery|Thumb)\.svelte|[\\/]src[\\/]lib[\\/](presets|schema-more|scenes|pair)\.ts|[\\/]src[\\/]pages[\\/]pair\.astro/.test(id),
+                test: (id) => !/[\\/]src[\\/]components[\\/](Gallery|Thumb)\.svelte|[\\/]src[\\/]lib[\\/](presets|schema-more|schema-faces|schema-ui|scenes|pair)\.ts|[\\/]src[\\/]pages[\\/]pair\.astro/.test(id),
               },
             ],
           },

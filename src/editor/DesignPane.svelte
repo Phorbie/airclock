@@ -6,6 +6,7 @@
   import type { Snippet } from 'svelte';
   import { docFor } from '../lib/docs';
   import { DISPLAY, THEME, WIDGETS, WIDGET_TYPES, sameDesign, validate, type Design, type PropDef, type WidgetType, type Zone } from '../lib/schema';
+  import { typeLabel } from '../lib/schema-ui';
   import { AA, BUILT_IN, contrast, fixContrast, setDisplay, setTheme, shownColors } from '../lib/edit';
   import { DEFAULT_DESIGN, PRESETS } from '../lib/presets';
   import { deleteSaved, type Saved } from '../lib/saved';
@@ -237,8 +238,8 @@
             adding = false;
           }}
         >
-          <span class="kind-thumb"><Thumb design={sample(t)} w={640} h={360} label="{WIDGETS[t].label} sample" /></span>
-          <span class="kind-name">{WIDGETS[t].label}</span>
+          <span class="kind-thumb"><Thumb design={sample(t)} w={640} h={360} label="{typeLabel(t)} sample" /></span>
+          <span class="kind-name">{typeLabel(t)}</span>
           <span class="kind-blurb">{WIDGET_BLURBS[t]}</span>
         </button>
       {/each}
@@ -252,7 +253,7 @@
             <!-- The grid sits inside: old TV browsers cannot lay out a button as one. -->
             <span class="row">
               <Icon name={ICON[w.type]} size={17} />
-              <span class="w-name">{WIDGETS[w.type].label}</span>
+              <span class="w-name">{typeLabel(w.type)}</span>
               <span class="w-sum">{summary(w)}</span>
               <span class="w-slot">{SLOT_SHORT[w.slot]}</span>
             </span>
@@ -380,9 +381,9 @@
 {#if !inScene}
   <section class="ui-section">
     <h3 class="ui-title">Screen</h3>
-    <Toggle label={DISPLAY.kiosk.label} doc={docFor('display', 'kiosk')} checked={design.display.kiosk} onchange={(v) => apply(setDisplay(design, 'kiosk', v))} />
+    <Toggle label={(DISPLAY.kiosk as PropDef).label ?? ''} doc={docFor('display', 'kiosk')} checked={design.display.kiosk} onchange={(v) => apply(setDisplay(design, 'kiosk', v))} />
     <Toggle
-      label={DISPLAY.lowPower.label}
+      label={(DISPLAY.lowPower as PropDef).label ?? ''}
       doc={docFor('display', 'lowPower')}
       checked={design.display.lowPower}
       onchange={(v) => apply(setDisplay(design, 'lowPower', v))}

@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
   import { WIDGETS, type Design, type Slot } from '../lib/schema';
+  import { typeLabel } from '../lib/schema-ui';
   import { zoneName } from '../lib/time';
   import { watchSizes } from '../lib/sizes';
 
@@ -226,7 +227,7 @@
   function name(id: string): string {
     const w = design.widgets.find((x) => x.id === id);
     if (!w) return '';
-    const base = WIDGETS[w.type].label;
+    const base = typeLabel(w.type);
     if (w.type === 'clock') return `${base} · ${w.props.zone === 'local' ? 'Local' : zoneName(w.props.zone as never)}`;
     return base;
   }

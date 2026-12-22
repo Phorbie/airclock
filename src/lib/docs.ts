@@ -17,6 +17,7 @@ export const DOCS: Record<string, string> = {
   'clock.hours': 'Auto follows the browser language.',
   'clock.seconds': 'Digits, a second hand, or a seconds track.',
   'clock.change': 'How digits change. Still in low power and when the system asks for reduced motion.',
+  'clock.reading': 'How easy the time is to read: the picture alone, or with tick marks and numbers to read it by.',
   'clock.words': 'A grid of letters lit in five-minute steps, or the time as a sentence.',
   'clock.hands': 'Auto uses the hands that suit the dial.',
   'clock.motion': 'Tick steps with a slight ease; railway sweeps round in 58 seconds and waits at 12.',

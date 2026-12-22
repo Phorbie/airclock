@@ -2,6 +2,7 @@
 <script lang="ts">
   import { docFor } from '../lib/docs';
   import { WIDGETS, validate, type Design, type PropDef, type Widget, type Zone } from '../lib/schema';
+  import { typeLabel } from '../lib/schema-ui';
   import { moveWidget, resize, setProp, sizeOf } from '../lib/edit';
   import { zoneName, zoneTz } from '../lib/time';
   import { MORE, PICTURED, STYLE, SWATCHES, optionLabel } from './hints';
@@ -84,7 +85,7 @@
 
 <header class="head">
   <button class="ui-icon" onclick={onback} aria-label="Back to the whole design" title="Back (Esc)"><Icon name="back" /></button>
-  <h2>{WIDGETS[w.type].label}</h2>
+  <h2>{typeLabel(w.type)}</h2>
   <button class="ui-icon" onclick={onduplicate} aria-label="Duplicate" title="Duplicate (Ctrl+D)"><Icon name="duplicate" /></button>
   <button class="ui-icon" onclick={onremove} aria-label="Delete" title="Delete (Del)"><Icon name="trash" /></button>
 </header>
@@ -121,7 +122,7 @@
     {#each main as [k, def] (k)}
       {#if PICTURED.includes(k) && def.kind === 'enum'}
         <ThumbPicker
-          label={def.label}
+          label={def.label ?? k}
           value={String(w.props[k])}
           options={pictures(k, def)}
           w={square(k) ? 300 : 480}

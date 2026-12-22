@@ -7,8 +7,9 @@
   let { t, p, seconds }: FaceProps = $props();
   // Sweep and railway glide on animation frames; railway waits at the end of each minute.
   const sweep = $derived(p.motion !== 'tick' && !reducedMotion());
-  const ticks = $derived(p.ticks);
-  const numerals = $derived(p.numerals);
+  // Reading help: tick marks and numbers from the Marks level up.
+  const ticks = $derived(p.reading !== 'art');
+  const numerals = $derived(p.reading !== 'art');
   const marker = $derived(p.marker);
   const markerSize = $derived(p.markerSize);
   const wide = $derived(p.wide);

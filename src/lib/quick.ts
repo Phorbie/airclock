@@ -21,6 +21,8 @@ import { DEFAULT_DESIGN } from './default';
 import type { Preset } from './presets';
 import { cityPlace, findCity, resolveZone } from './cities';
 import { readQuick, type Quick } from './codec';
+// Designs here are validated without withWidgets: the options of every face must be known.
+import './schema-faces';
 
 export const FILL_NAMES: Record<string, number> = { xs: 0.5, s: 0.65, m: 0.8, l: 0.9, xl: 1 };
 export const SCALE_NAMES: Record<string, number> = { xs: 0.6, s: 0.8, m: 1, l: 1.25, xl: 1.5 };

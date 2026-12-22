@@ -4,6 +4,8 @@
  */
 import { minify, validate, type Design } from './schema';
 import './schema-more';
+// Designs here are validated without withWidgets: the options of every face must be known.
+import './schema-faces';
 
 export interface Saved {
   id: string;

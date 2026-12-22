@@ -16,7 +16,7 @@
       {#each col.bits as bit}
         <span class={['bit', { on: bit === true, none: bit === null }]}></span>
       {/each}
-      {#if p.numerals}<span class="num">{col.digit}</span>{/if}
+      {#if p.reading !== 'art'}<span class="num">{col.digit}</span>{/if}
     </div>
   {/each}
 </div>

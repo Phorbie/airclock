@@ -8,6 +8,8 @@ import './schema-more';
 import './scenes';
 import { cityPlace, findCity } from './cities';
 import { DEFAULT_DESIGN } from './default';
+// Designs here are validated without withWidgets: the options of every face must be known.
+import './schema-faces';
 
 export { DEFAULT_DESIGN };
 
