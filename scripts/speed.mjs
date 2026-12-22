@@ -17,9 +17,11 @@ import { serve } from './serve.mjs';
 
 const SLOWDOWN = 6;
 const RUNS = 3;
-// Each page here takes about 0.7 to 1 s on a development machine at 6× slower; the limit leaves room
-// for a slower CI machine and still catches a page that has doubled.
-const LIMIT = 2500;
+// A promise to people, not a regression test: the time shows within 2 s on a processor six times
+// slower. The pages take 0.4 to 0.6 s on CI and 0.5 to 1.1 s on a development machine, so this
+// catches a big slowdown (a library pulled into the start, a face doing heavy work before it
+// draws), not a small drift. Every run prints the times, to watch the trend.
+const LIMIT = 2000;
 
 const root = fileURLToPath(new URL('../dist/', import.meta.url));
 const server = await serve(root);
