@@ -30,13 +30,14 @@ async function freePort() {
 // ---------------------------------------------------------------- the stand-ins
 
 const HOUR = 3600_000;
-const seen = { met: [], ow: [], air: [], om: 0 };
+const seen = { met: [], ow: [], forecast: [], air: [], om: 0 };
 /** Places each stand-in refuses, as "lat,lon". */
 const metDown = new Set(['10.5,10.5']);
 const owDown = new Set(['20.5,20.5']);
 const LAST_MODIFIED = new Date(Date.now() - HOUR).toUTCString();
 
-function metBody() {
+/** Like MET: chances of rain only in the Nordics. */
+function metBody(nordic) {
   const start = Math.floor(Date.now() / HOUR) * HOUR;
   const steps = [];
   for (let h = 0; h < 60; h++) {
@@ -44,15 +45,15 @@ function metBody() {
       time: new Date(start + h * HOUR).toISOString().replace('.000', ''),
       data: {
         instant: { details: { air_temperature: 6 + h / 10, relative_humidity: 60, wind_speed: 3, wind_from_direction: 200, ultraviolet_index_clear_sky: 0.5 } },
-        next_1_hours: { summary: { symbol_code: h < 3 ? 'partlycloudy_day' : 'lightrain' }, details: { probability_of_precipitation: h < 3 ? 5 : 55 } },
-        next_6_hours: { summary: { symbol_code: 'rain' }, details: { air_temperature_max: 12, air_temperature_min: 4, probability_of_precipitation: 60 } },
+        next_1_hours: { summary: { symbol_code: h < 3 ? 'partlycloudy_day' : 'lightrain' }, details: { precipitation_amount: h < 3 ? 0 : 0.4, ...(nordic && { probability_of_precipitation: h < 3 ? 5 : 55 }) } },
+        next_6_hours: { summary: { symbol_code: 'rain' }, details: { air_temperature_max: 12, air_temperature_min: 4, ...(nordic && { probability_of_precipitation: 60 }) } },
       },
     });
   }
   for (let t = start + 60 * HOUR; t < start + 9 * 24 * HOUR; t += 6 * HOUR) {
     steps.push({
       time: new Date(t).toISOString().replace('.000', ''),
-      data: { instant: { details: { air_temperature: 5 } }, next_6_hours: { summary: { symbol_code: 'heavysnow' }, details: { air_temperature_max: 7, air_temperature_min: -2, probability_of_precipitation: 80 } } },
+      data: { instant: { details: { air_temperature: 5 } }, next_6_hours: { summary: { symbol_code: 'heavysnow' }, details: { air_temperature_max: 7, air_temperature_min: -2, ...(nordic && { probability_of_precipitation: 80 }) } } },
     });
   }
   return { type: 'Feature', properties: { meta: { updated_at: new Date().toISOString() }, timeseries: steps } };
@@ -66,12 +67,18 @@ const stand = createServer((req, res) => {
     seen.met.push({ place, ua: req.headers['user-agent'] ?? '', since: req.headers['if-modified-since'] ?? '' });
     if (metDown.has(place)) return sendJson(res, 500, {});
     if (req.headers['if-modified-since'] === LAST_MODIFIED) return res.writeHead(304).end();
-    return sendJson(res, 200, metBody(), { 'last-modified': LAST_MODIFIED });
+    return sendJson(res, 200, metBody(Number(u.searchParams.get('lat')) > 54), { 'last-modified': LAST_MODIFIED });
   }
   if (u.pathname === '/owm/weather') {
     seen.ow.push({ place, key: u.searchParams.get('appid') });
     if (owDown.has(place) || u.searchParams.get('appid') !== 'test-key') return sendJson(res, 500, {});
     return sendJson(res, 200, { weather: [{ id: 501 }], main: { temp: 9.6, feels_like: 7.2, humidity: 70 }, wind: { speed: 5, deg: 240 } });
+  }
+  if (u.pathname === '/owm/forecast') {
+    seen.forecast.push({ place });
+    // Three-hour steps from the next whole three hours, each 30% likely to rain.
+    const first = Math.ceil(Date.now() / (3 * HOUR)) * 3 * HOUR;
+    return sendJson(res, 200, { list: Array.from({ length: 40 }, (_, n) => ({ dt: (first + n * 3 * HOUR) / 1000, pop: 0.3, main: { temp: 1 } })) });
   }
   if (u.pathname === '/owm/air_pollution') {
     seen.air.push({ place });
@@ -137,10 +144,14 @@ try {
   check('24 hours from this hour, in the place’s time', r.hourly?.time?.length === 24 && r.hourly.time[0].endsWith(':00') && [-4, -5].includes(r.utc_offset_seconds / 3600), JSON.stringify(r.hourly?.time?.slice(0, 2)));
   check('8 days, with highs, lows, rain and the sun', r.daily?.time?.length === 8 && r.daily.temperature_2m_max.every((n) => typeof n === 'number') && /T0[5-8]:\d\d$/.test(r.daily.sunrise[0]) && /T1[6-9]:\d\d$/.test(r.daily.sunset[0]), JSON.stringify(r.daily).slice(0, 300));
   check('the days after MET’s hourly steps read its six-hour steps', r.daily?.weather_code?.at(-1) === 75 && r.daily.temperature_2m_min.at(-1) === -2, JSON.stringify(r.daily?.weather_code));
+  check('outside the Nordics the chance of rain comes from OpenWeather', r.hourly?.precipitation_probability?.every((c) => c === 30) && r.daily?.precipitation_probability_max?.[1] === 30 && r.daily.precipitation_probability_max[7] === null, JSON.stringify([r.hourly?.precipitation_probability, r.daily?.precipitation_probability_max]));
+  const oslo = await get('/api/weather?lat=59.91&lon=10.75&tz=Europe/Oslo');
+  check('in the Nordics it comes from MET, without asking OpenWeather’s forecast', oslo.body?.hourly?.precipitation_probability?.[5] === 55 && !seen.forecast.some((f) => f.place === '59.91,10.75'), JSON.stringify(oslo.body?.hourly?.precipitation_probability));
   check('screens may keep it 5 minutes', ny.cache === 'private, max-age=300', ny.cache);
 
   const near = await get('/api/weather?lat=40.711&lon=-74.0059&tz=America/New_York&units=f');
-  check('a screen nearby shares the same answers', seen.met.length === 1 && seen.ow.length === 1, `${seen.met.length} MET, ${seen.ow.length} OpenWeather`);
+  const atNy = (list) => list.filter((x) => x.place === '40.71,-74.01').length;
+  check('a screen nearby shares the same answers', atNy(seen.met) === 1 && atNy(seen.ow) === 1 && atNy(seen.forecast) === 1, `${atNy(seen.met)} MET, ${atNy(seen.ow)} OpenWeather, ${atNy(seen.forecast)} forecasts`);
   check('Fahrenheit when asked', near.body?.current?.temperature_2m === 49.3, JSON.stringify(near.body?.current));
 
   // ------------------------------------------------------------ when sources fail
@@ -173,7 +184,7 @@ try {
   check('and keeps both answers for each', wx?.compare?.cities?.length === 15 && wx.compare.all?.hours === 15, JSON.stringify(wx?.compare?.all));
   check('how far apart they are', wx?.compare?.all?.tempAbs === 1.5 && wx.compare.all.sameSky === 1 && wx.compare.all.hiAbs > 0, JSON.stringify(wx?.compare?.all));
   const calls = Object.fromEntries((wx?.calls ?? []).map((c) => [c.source, c.month]));
-  check('calls to each source are counted', calls.met >= 16 && calls.openweather >= 16 && calls['openweather-air'] === 1 && calls['open-meteo'] === 15, JSON.stringify(calls));
+  check('calls to each source are counted', calls.met >= 16 && calls.openweather >= 16 && calls['openweather-forecast'] >= 10 && calls['openweather-air'] === 1 && calls['open-meteo'] === 15, JSON.stringify(calls));
 
   // ------------------------------------------------------------ screens
   browser = await chromium.launch();

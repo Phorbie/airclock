@@ -9,12 +9,14 @@
 //   If-Modified-Since. Kept 30 minutes in the Nordic countries, where MET updates
 //   hourly, and 3 hours elsewhere, or until its Expires header if that's later.
 //   OpenWeather (free plan, OPENWEATHER_KEY): current conditions every 30
-//   minutes, which change through the day where MET's first hour doesn't, and
-//   air quality every hour. Counted, and stretched near the plan's monthly limit.
+//   minutes, which change through the day where MET's first hour doesn't; its
+//   5 day / 3 hour forecast every 3 hours, for the chance of rain, which MET
+//   gives only in the Nordics; and air quality every hour. Counted, and
+//   stretched near the plan's monthly limit.
 //
 // Each answer is turned into the shape screens read (weather-shape.ts).
 
-import { buildReading, euAqi, usAqi, type Met, type OwCurrent, type Pollutants, type Reading } from './weather-shape';
+import { buildReading, euAqi, usAqi, type Met, type OwCurrent, type OwForecast, type Pollutants, type Reading } from './weather-shape';
 
 export interface WeatherEnv {
   /** Counts calls to each source (index.ts's Stats object). */
@@ -27,7 +29,7 @@ export interface WeatherEnv {
   ALLOW_PRIVATE?: string;
 }
 type WeatherCounter = Rpc.DurableObjectBranded & { called(source: Source, at?: number): Promise<number> };
-export type Source = 'met' | 'openweather' | 'openweather-air' | 'open-meteo';
+export type Source = 'met' | 'openweather' | 'openweather-forecast' | 'openweather-air' | 'open-meteo';
 type Ctx = { waitUntil(p: Promise<unknown>): void };
 
 const MET = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
@@ -194,6 +196,28 @@ export async function owNowFor(lat: number, lon: number, env: WeatherEnv, ctx: C
   }
 }
 
+/** OpenWeather's chances of rain, three hours at a time for 5 days, or null. Not needed in the Nordics. */
+export async function owForecastFor(lat: number, lon: number, env: WeatherEnv, ctx: Ctx): Promise<OwForecast | null> {
+  const key = env.OPENWEATHER_KEY;
+  if (!key || nordic(lat, lon)) return null;
+  const fresh = (owThisMonth > OW_SOFT_LIMIT ? 360 : 180) * MIN;
+  const got = await cached(`ow-forecast/${lat},${lon}`, fresh, async () => {
+    count(env, ctx, 'openweather-forecast');
+    const res = await fetch(`${base(env, env.OWM_BASE, OWM)}/forecast?lat=${lat}&lon=${lon}&units=metric&appid=${encodeURIComponent(key)}`, {
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!res.ok) return { status: res.status };
+    // Keep only the chances: the whole answer is ten times the size.
+    const list = ((await res.json()) as OwForecast).list ?? [];
+    return { status: 200, body: JSON.stringify({ list: list.map((p) => ({ dt: p.dt, pop: p.pop })) }) };
+  }, ctx);
+  try {
+    return got ? (JSON.parse(got.body) as OwForecast) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Both air indexes from OpenWeather's pollutants, or null. */
 export async function airFor(lat: number, lon: number, env: WeatherEnv, ctx: Ctx): Promise<{ us_aqi: number; european_aqi: number } | null> {
   const key = env.OPENWEATHER_KEY;
@@ -216,10 +240,14 @@ export async function airFor(lat: number, lon: number, env: WeatherEnv, ctx: Ctx
 
 /** The reading for a place, as screens read it; null when MET can't be reached and nothing is kept. */
 export async function readingFor(at: { lat: number; lon: number; tz: string }, units: 'c' | 'f', env: WeatherEnv, ctx: Ctx): Promise<Reading | null> {
-  const [met, ow] = await Promise.all([metFor(at.lat, at.lon, env, ctx), owNowFor(at.lat, at.lon, env, ctx).catch(() => null)]);
+  const [met, ow, chances] = await Promise.all([
+    metFor(at.lat, at.lon, env, ctx),
+    owNowFor(at.lat, at.lon, env, ctx).catch(() => null),
+    owForecastFor(at.lat, at.lon, env, ctx).catch(() => null),
+  ]);
   if (!met) return null;
   try {
-    return buildReading(met, ow, at, Date.now(), units);
+    return buildReading(met, ow, at, Date.now(), units, chances);
   } catch {
     return null;
   }

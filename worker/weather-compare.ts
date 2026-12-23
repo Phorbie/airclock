@@ -32,7 +32,7 @@ export interface Sample {
   code: number;
   feels: number;
   wind: number;
-  /** Tomorrow's high, low, weather and chance of rain. */
+  /** Tomorrow's high, low, weather and chance of rain (-1 when there's none). */
   hi: number;
   lo: number;
   dayCode: number;
@@ -53,7 +53,7 @@ export function sampleOf(r: Pick<Reading, 'current' | 'daily'>, hour: string, ci
     hi: d.temperature_2m_max[1],
     lo: d.temperature_2m_min[1],
     dayCode: d.weather_code[1],
-    chance: d.precipitation_probability_max[1] ?? 0,
+    chance: d.precipitation_probability_max[1] ?? -1,
   };
 }
 
@@ -81,6 +81,7 @@ export interface CityCompare {
   hiAbs: number;
   loAbs: number;
   sameDay: number;
+  /** -1 when no hour had a chance from both. */
   chanceAbs: number;
 }
 
@@ -117,7 +118,10 @@ function sum(name: string, pairs: [Sample, Sample][]): CityCompare {
     hiAbs: r1(mean((a, b) => Math.abs(a.hi - b.hi))),
     loAbs: r1(mean((a, b) => Math.abs(a.lo - b.lo))),
     sameDay: r2(mean((a, b) => +(icon(a.dayCode) === icon(b.dayCode)))),
-    chanceAbs: Math.round(mean((a, b) => Math.abs(a.chance - b.chance))),
+    chanceAbs: (() => {
+      const both = pairs.filter(([a, b]) => a.chance >= 0 && b.chance >= 0);
+      return both.length ? Math.round(both.reduce((s, [a, b]) => s + Math.abs(a.chance - b.chance), 0) / both.length) : -1;
+    })(),
   };
 }
 

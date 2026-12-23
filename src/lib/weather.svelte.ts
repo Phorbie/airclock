@@ -25,10 +25,10 @@ export interface Reading {
   /** Wind at 10 m, km/h, and the direction it blows from, degrees. */
   wind?: number;
   windFrom?: number;
-  /** The next 24 hours, as Open-Meteo sends them. */
-  hourly?: { time: string[]; temperature_2m: number[]; precipitation_probability: number[]; uv_index: number[] };
+  /** The next 24 hours, as Open-Meteo sends them. A chance of rain can be null: no source had one. */
+  hourly?: { time: string[]; temperature_2m: number[]; precipitation_probability: (number | null)[]; uv_index: number[] };
   /** Today and the next 7 days. */
-  daily?: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max: number[] };
+  daily?: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max: (number | null)[] };
 }
 
 const REFRESH = 10 * 60_000;

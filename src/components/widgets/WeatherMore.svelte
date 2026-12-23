@@ -99,7 +99,7 @@
   const details = $derived(
     [
       p.feels && x.feels !== undefined && `Feels ${deg(x.feels)}`,
-      p.rain && rainNow !== undefined && `Rain ${Math.round(rainNow)}%`,
+      p.rain && rainNow != null && `Rain ${Math.round(rainNow)}%`,
       p.uv && uvNow !== undefined && `UV ${Math.round(uvNow)} ${uvWord(Math.round(uvNow))}`.trim(),
       p.air && aqi !== null && `Air ${aqi} ${airWord(aqi, us)}`,
     ].filter(Boolean) as string[],

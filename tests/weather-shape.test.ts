@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MET_SYMBOLS, OW_IDS, apparent, buildReading, euAqi, metToWmo, owToWmo, sunTimes, usAqi, type Met, type MetStep,
+  MET_SYMBOLS, OW_IDS, apparent, buildReading, euAqi, metToWmo, owToWmo, sunTimes, throughCloud, usAqi, type Met, type MetStep,
 } from '../worker/weather-shape';
 import { describeCode } from '../src/lib/wmo';
 import { moodFor } from '../src/lib/ambience';
@@ -171,6 +171,44 @@ describe('the reading', () => {
     expect(ow.current).toMatchObject({ temperature_2m: 1.4, apparent_temperature: -2.1, weather_code: 71, wind_speed_10m: 18, wind_direction_10m: 300 });
     const broken = buildReading(forecast(), { weather: [{ id: 12 }], main: {} }, NY, NOW);
     expect(broken.now_from).toBe('met');
+  });
+
+  /** The same forecast as MET sends it outside the Nordics: no chances of rain. */
+  function noChances(): Met {
+    const met = forecast();
+    for (const st of met.properties.timeseries) {
+      for (const k of ['next_1_hours', 'next_6_hours'] as const) delete st.data[k]?.details?.probability_of_precipitation;
+    }
+    return met;
+  }
+
+  it('leaves the chance of rain blank where no source gives one', () => {
+    const r = buildReading(noChances(), null, NY, NOW);
+    expect(r.hourly.precipitation_probability.every((c) => c === null)).toBe(true);
+    expect(r.daily.precipitation_probability_max.every((c) => c === null)).toBe(true);
+  });
+
+  it('takes the chance of rain from OpenWeather’s three-hour steps where MET has none', () => {
+    // 15:00 UTC is 10:00 in New York: steps ending 18:00, 21:00… UTC, rising 10% each.
+    const start = Date.UTC(2026, 11, 23, 18) / 1000;
+    const list = Array.from({ length: 40 }, (_, n) => ({ dt: start + n * 3 * 3600, pop: Math.min(1, n / 10) }));
+    const r = buildReading(noChances(), null, NY, NOW, 'c', { list });
+    // 10:00, 11:00 and 12:00 fall in the three hours to 18:00 UTC; 13:00 in the next.
+    expect(r.hourly.precipitation_probability.slice(0, 5)).toEqual([0, 0, 0, 10, 10]);
+    // The 24th in New York runs 05:00 UTC on the 24th to 05:00 on the 25th: steps 4 to 12.
+    expect(r.daily.precipitation_probability_max[1]).toBe(100);
+    expect(r.daily.precipitation_probability_max[0]).toBe(40);
+    // Past OpenWeather's five days, blank again.
+    expect(r.daily.precipitation_probability_max[7]).toBeNull();
+  });
+
+  it('dims MET’s clear-sky UV under cloud', () => {
+    expect(throughCloud(0)).toBe(1);
+    expect(throughCloud(100)).toBeCloseTo(0.25);
+    expect(throughCloud(50)).toBeGreaterThan(0.9);
+    const met = forecast();
+    met.properties.timeseries[0].data.instant.details.cloud_area_fraction = 100;
+    expect(buildReading(met, null, NY, NOW).hourly.uv_index[0]).toBe(0.3);
   });
 
   it('writes Fahrenheit when asked, and night after dark', () => {

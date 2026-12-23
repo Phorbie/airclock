@@ -355,6 +355,26 @@ v2 is a rewrite. Compared with v1:
     room: a screen that's on stops pairing at once and says why, and one that's
     off does when it next opens. Stop pairing on the screen does the same from
     its end.
+  - **Weather through airclock.net** (built; screens still use Open-Meteo).
+    `/api/weather?lat&lon&tz[&units=f]` answers in the shape screens already read
+    from Open-Meteo (`worker/weather.ts`, `worker/weather-shape.ts`). The hours and
+    days come from MET Norway's forecast (no key; named in each request with our
+    contact address; each place kept 30 minutes in the Nordics and 3 hours
+    elsewhere, asking "has it changed?" after that). OpenWeather's free plan adds
+    now (every 30 minutes), the chance of rain outside the Nordics (its 5 day / 3
+    hour forecast, every 3 hours; MET gives chances only in the Nordics) and, at
+    `/api/weather/air`, the US and European air indexes worked out from its
+    pollutants (hourly). Without OpenWeather, now comes from MET and chances are
+    left blank. Places are rounded to about 1 km first, so nearby screens share
+    answers. Every call to each source is counted; refreshes stretch past 80% of
+    OpenWeather's million calls a month. Every hour (the cron in
+    `wrangler.jsonc`) the Worker asks both ours and Open-Meteo about 15 cities and
+    keeps two weeks of answers; `/stats` shows the calls and how far apart the two
+    are, city by city (`worker/weather-compare.ts`). OpenWeather needs its key as
+    the secret `OPENWEATHER_KEY` (a free key from openweathermap.org; in
+    Cloudflare, Workers & Pages → airclock → Settings → Variables and Secrets).
+    Screens switch when `OURS` turns true in `src/lib/weather-source.ts`; one
+    device can try it first with `localStorage.setItem('ac:wx-from', 'airclock')`.
 
 - **Old screens too.** The page is compiled for Chrome 69, Safari 12 and Firefox
   68, so an old iPad or a smart TV can be the clock. A few lines in the page's

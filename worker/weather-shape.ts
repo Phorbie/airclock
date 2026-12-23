@@ -89,6 +89,12 @@ export function owToWmo(id: number): number | null {
   return table[id] ?? null;
 }
 
+/** OpenWeather's 5 day / 3 hour forecast (/data/2.5/forecast), the part used: the chance of rain or snow. */
+export interface OwForecast {
+  /** dt (seconds) ends the three hours that pop (0 to 1) is for. */
+  list?: { dt?: number; pop?: number }[];
+}
+
 /** Every condition id OpenWeather documents. */
 export const OW_IDS = [
   200, 201, 202, 210, 211, 212, 221, 230, 231, 232, 300, 301, 302, 310, 311, 312, 313, 314, 321, 500, 501, 502, 503, 504,
@@ -184,13 +190,14 @@ export interface Reading {
     wind_speed_10m: number;
     wind_direction_10m: number;
   };
-  hourly: { time: string[]; temperature_2m: number[]; precipitation_probability: number[]; uv_index: number[] };
+  /** A chance is null where no source gives one (MET gives it only in the Nordics). */
+  hourly: { time: string[]; temperature_2m: number[]; precipitation_probability: (number | null)[]; uv_index: number[] };
   daily: {
     time: string[];
     weather_code: number[];
     temperature_2m_max: number[];
     temperature_2m_min: number[];
-    precipitation_probability_max: number[];
+    precipitation_probability_max: (number | null)[];
     sunrise: string[];
     sunset: string[];
   };
@@ -239,13 +246,24 @@ export function sunTimes(start: number, lat: number, lon: number): [number | nul
   return [rise, set];
 }
 
+/** How much of the clear-sky UV gets through cloud (0 to 100%): Kasten and Czeplak's factor. */
+export const throughCloud = (cover: number) => 1 - 0.75 * Math.pow(Math.min(100, Math.max(0, cover)) / 100, 3.4);
+
 /**
- * The reading for a place from MET's forecast and, when there is one,
- * OpenWeather's current conditions (fresher through the day than MET's first
- * hour): now, the next 24 hours from this hour, and 8 days from today, in the
- * place's local time. Temperatures in °C or °F; wind in km/h.
+ * The reading for a place from MET's forecast and, when there are, OpenWeather's
+ * current conditions (fresher through the day than MET's first hour) and its
+ * chances of rain (which MET gives only in the Nordics): now, the next 24 hours
+ * from this hour, and 8 days from today, in the place's local time. Temperatures
+ * in °C or °F; wind in km/h.
  */
-export function buildReading(met: Met, ow: OwCurrent | null, at: Where, now: number, units: 'c' | 'f' = 'c'): Reading {
+export function buildReading(
+  met: Met,
+  ow: OwCurrent | null,
+  at: Where,
+  now: number,
+  units: 'c' | 'f' = 'c',
+  owForecast: OwForecast | null = null,
+): Reading {
   const temp = (c: number) => one(units === 'f' ? (c * 9) / 5 + 32 : c);
   const steps = met.properties.timeseries
     .map((s) => ({ t: Date.parse(s.time), s }))
@@ -258,11 +276,19 @@ export function buildReading(met: Met, ow: OwCurrent | null, at: Where, now: num
 
   const symbolOf = (s: MetStep) =>
     metToWmo(s.data.next_1_hours?.summary?.symbol_code ?? s.data.next_6_hours?.summary?.symbol_code ?? s.data.next_12_hours?.summary?.symbol_code ?? '');
-  const chanceOf = (s: MetStep) =>
-    s.data.next_1_hours?.details?.probability_of_precipitation ??
-    s.data.next_6_hours?.details?.probability_of_precipitation ??
-    s.data.next_12_hours?.details?.probability_of_precipitation ??
-    0;
+  const pops = (owForecast?.list ?? [])
+    .filter((p) => typeof p.dt === 'number' && typeof p.pop === 'number')
+    .map((p) => ({ end: p.dt! * 1000, pop: p.pop! * 100 }));
+  /** The chance of rain or snow in the hour (or six) from `t`: MET's, else OpenWeather's three-hour ones. */
+  const chanceOf = (x: { t: number; s: MetStep }): number | null => {
+    const d = x.s.data;
+    const met = d.next_1_hours?.details?.probability_of_precipitation ?? d.next_6_hours?.details?.probability_of_precipitation;
+    if (typeof met === 'number') return met;
+    const span = d.next_1_hours ? HOUR : 6 * HOUR;
+    let best: number | null = null;
+    for (const p of pops) if (p.end > x.t && p.end - 3 * HOUR < x.t + span) best = Math.max(best ?? 0, p.pop);
+    return best;
+  };
 
   // Now: OpenWeather's when it answered properly, else MET's first hour.
   const i = first.s.data.instant.details;
@@ -285,14 +311,16 @@ export function buildReading(met: Met, ow: OwCurrent | null, at: Where, now: num
   };
 
   // The next 24 hours, one step an hour.
-  const hourly = { time: [] as string[], temperature_2m: [] as number[], precipitation_probability: [] as number[], uv_index: [] as number[] };
+  const hourly: Reading['hourly'] = { time: [], temperature_2m: [], precipitation_probability: [], uv_index: [] };
   for (const x of ahead) {
     if (hourly.time.length === 24) break;
     const d = x.s.data.instant.details;
     hourly.time.push(wall(x.t, at.tz));
     hourly.temperature_2m.push(temp(d.air_temperature ?? 0));
-    hourly.precipitation_probability.push(Math.round(chanceOf(x.s)));
-    hourly.uv_index.push(one(d.ultraviolet_index_clear_sky ?? 0));
+    const chance = chanceOf(x);
+    hourly.precipitation_probability.push(chance === null ? null : Math.round(chance));
+    // MET's UV is for a clear sky.
+    hourly.uv_index.push(one((d.ultraviolet_index_clear_sky ?? 0) * throughCloud(d.cloud_area_fraction ?? 0)));
   }
 
   // Today and the next 7 days, by the place's calendar. Today counts from this hour on.
@@ -311,7 +339,7 @@ export function buildReading(met: Met, ow: OwCurrent | null, at: Where, now: num
     const inDay = ahead.filter((x) => x.t >= start && x.t < end);
     const temps: number[] = [];
     let code = -1;
-    let chance = 0;
+    let chance: number | null = null;
     for (const x of inDay) {
       const d = x.s.data;
       if (typeof d.instant.details.air_temperature === 'number') temps.push(d.instant.details.air_temperature);
@@ -322,7 +350,8 @@ export function buildReading(met: Met, ow: OwCurrent | null, at: Where, now: num
         if (typeof lo === 'number') temps.push(lo);
       }
       code = Math.max(code, symbolOf(x.s) ?? -1);
-      chance = Math.max(chance, chanceOf(x.s));
+      const c = chanceOf(x);
+      if (c !== null) chance = Math.max(chance ?? 0, c);
     }
     if (n === 0 && !inDay.length) temps.push(nowTemp);
     if (!temps.length) break;
@@ -331,7 +360,7 @@ export function buildReading(met: Met, ow: OwCurrent | null, at: Where, now: num
     daily.weather_code.push(Math.max(code, 0));
     daily.temperature_2m_max.push(temp(Math.max(...temps)));
     daily.temperature_2m_min.push(temp(Math.min(...temps)));
-    daily.precipitation_probability_max.push(Math.round(chance));
+    daily.precipitation_probability_max.push(chance === null ? null : Math.round(chance));
     daily.sunrise.push(rise === null ? '' : wall(rise, at.tz));
     daily.sunset.push(set === null ? '' : wall(set, at.tz));
   }

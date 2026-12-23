@@ -152,6 +152,7 @@
   const SOURCE: Record<string, string> = {
     met: 'MET Norway',
     openweather: 'OpenWeather, now',
+    'openweather-forecast': 'OpenWeather, rain chances',
     'openweather-air': 'OpenWeather, air',
     'open-meteo': 'Open-Meteo, comparing',
   };
@@ -289,7 +290,7 @@
                 <div><dt>Temperature now, apart by</dt><dd>{deg(all.tempAbs)}</dd><span class="sub">ours {signed(all.temp)} on average</span></div>
                 <div><dt>Same sky now</dt><dd>{pct.format(all.sameSky)}</dd></div>
                 <div><dt>Tomorrow’s high, apart by</dt><dd>{deg(all.hiAbs)}</dd><span class="sub">low {deg(all.loAbs)}</span></div>
-                <div><dt>Same sky tomorrow</dt><dd>{pct.format(all.sameDay)}</dd><span class="sub">rain chance {all.chanceAbs} points apart</span></div>
+                <div><dt>Same sky tomorrow</dt><dd>{pct.format(all.sameDay)}</dd>{#if all.chanceAbs >= 0}<span class="sub">rain chance {all.chanceAbs} points apart</span>{/if}</div>
               </dl>
               <div class="wide">
                 <table>
@@ -305,7 +306,7 @@
                       <tr>
                         <td>{c.city}</td><td class="num">{num.format(c.hours)}</td><td class="num">{deg(c.tempAbs)}</td><td class="num">{signed(c.temp)}</td>
                         <td class="num">{deg(c.feelsAbs)}</td><td class="num">{pct.format(c.sameSky)}</td><td class="num">{deg(c.hiAbs)}</td>
-                        <td class="num">{deg(c.loAbs)}</td><td class="num">{pct.format(c.sameDay)}</td><td class="num">{c.chanceAbs}</td>
+                        <td class="num">{deg(c.loAbs)}</td><td class="num">{pct.format(c.sameDay)}</td><td class="num">{c.chanceAbs >= 0 ? c.chanceAbs : '—'}</td>
                       </tr>
                     {/each}
                   </tbody>
