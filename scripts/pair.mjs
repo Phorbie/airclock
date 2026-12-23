@@ -300,6 +300,21 @@ try {
     check('no errors on the stats page', !owner.errors.length, owner.errors.join(' | '));
     await owner.context.close();
   }
+
+  {
+    // Accounts stay off until the ACCOUNTS variable is "on", as on airclock.net today.
+    console.log('\nAccounts, switched off');
+    const config = await (await fetch(base + 'api/auth/config')).json();
+    check('the Worker says accounts are off', config.on === false && config.google === false, JSON.stringify(config));
+    const me = await fetch(base + 'api/me');
+    const start = await fetch(base + 'api/auth/email/start', { method: 'POST', headers: { origin: base.replace(/\/$/, '') }, body: '{"email":"a@example.com"}' });
+    check('and answers nothing else about them', me.status === 404 && start.status === 404);
+    const visitor = await open(base + 'account');
+    check('the Account page says they are coming', await until(() => visitor.page.getByText('Accounts are coming soon').isVisible(), 8000));
+    check('with no way to sign in', (await visitor.page.getByRole('button').count()) === 0);
+    check('no errors on the Account page', !visitor.errors.length, visitor.errors.join(' | '));
+    await visitor.context.close();
+  }
 } catch (e) {
   console.error(e);
   failed++;

@@ -37,7 +37,9 @@ export default defineConfig({
         // code on import, live outside this folder and keep their side effects.
         // Everything the clock needs at start in one chunk: fewer requests, and
         // gzip compresses one file better than ten small ones. The gallery page's
-        // own components and the pairing and stats pages' scripts stay out of it (they would run on every page), so the clock never loads them. The less
+        // own components and the pairing, stats and account pages' scripts stay out
+        // of it: anything in this chunk runs on every page, so a new page with its
+        // own script must be added to the list below. The less
         // common widget types, and the options of the faces that tell time as
         // pictures, load only when a design names one.
         output: {
@@ -46,7 +48,7 @@ export default defineConfig({
               {
                 name: 'display',
                 tags: ['$initial'],
-                test: (id) => !/[\\/]src[\\/]components[\\/](Gallery|Thumb)\.svelte|[\\/]src[\\/]lib[\\/](presets|schema-more|schema-faces|schema-ui|scenes|pair)\.ts|[\\/]src[\\/]pages[\\/](pair|stats)\.astro/.test(id),
+                test: (id) => !/[\\/]src[\\/]components[\\/](Gallery|Thumb)\.svelte|[\\/]src[\\/]lib[\\/](presets|schema-more|schema-faces|schema-ui|scenes|pair)\.ts|[\\/]src[\\/]pages[\\/](pair|stats|account)\.astro/.test(id),
               },
             ],
           },

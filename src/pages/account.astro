@@ -1,0 +1,16 @@
+---
+/**
+ * Signing in, and the account's ways in. Answers "coming soon" until the
+ * Worker's ACCOUNTS variable is "on". Not linked from anywhere yet.
+ */
+import Doc from '../layouts/Doc.astro';
+---
+
+<Doc title="Account · Air Clock" description="Sign in to Air Clock." noindex>
+  <h1>Account</h1>
+  <div id="account"></div>
+</Doc>
+
+<script>
+  void import('../components/account/mount').then((m) => m.default(document.getElementById('account')!));
+</script>

@@ -11,12 +11,18 @@
 //                   takes longer than a free Worker may spend on one request.
 //   /api/count      Open screens say they are open, with no ID (see stats.ts), and
 //   /api/stats      the owner reads the counts with the STATS_KEY secret (/stats).
+//   /api/auth/*     Accounts: signing in with a passkey, Google or an emailed code,
+//   /api/me         and the Account page's own requests (accounts.ts). Off unless
+//   /api/account/*  the ACCOUNTS variable is "on".
 
 import { DurableObject } from 'cloudflare:workers';
 import { BUDGET, hourOf, rateFor, readPing, summarize, type Ping, type Report, type Row } from './stats';
 import { calendarUrl } from './urls';
+import { accounts, type AccountEnv } from './accounts';
 
-export interface Env {
+export { Account, Directory } from './accounts';
+
+export interface Env extends AccountEnv {
   ASSETS: Fetcher;
   ROOMS: DurableObjectNamespace<Room>;
   STATS: DurableObjectNamespace<Stats>;
@@ -40,6 +46,9 @@ export default {
     if (url.pathname === '/api/ics') return ics(req, env, ctx, url);
     if (url.pathname === '/api/count') return count(req, env);
     if (url.pathname === '/api/stats') return stats(req, env);
+    if (url.pathname.startsWith('/api/auth/') || url.pathname === '/api/me' || url.pathname.startsWith('/api/account/')) {
+      return accounts(req, env, url);
+    }
     if (url.pathname.startsWith('/api/')) return text('Not found', 404);
     return env.ASSETS.fetch(req);
   },

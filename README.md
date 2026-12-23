@@ -266,6 +266,32 @@ v2 is a rewrite. Compared with v1:
   - **Contact.** `CONTACT` in the same file is the address shown in Help, on the
     privacy page and in the site pages' footers (hello@airclock.net, forwarded by
     Cloudflare Email Routing).
+  - **Accounts** (built, switched off). `/account` signs in three ways, none of
+    them a password: a **passkey**, **Sign in with Google**, or a six-digit
+    **code by email**. An account can have several of each; a Google account whose
+    verified email matches an account joins it. The Worker keeps them in two kinds
+    of Durable Object (`worker/accounts.ts`): one `Directory` that finds an account
+    by email, passkey or Google account and holds sign-in codes (hashed, 10
+    minutes, 5 tries), one-use passkey and Google challenges and rate limits (5
+    codes an hour per address, 20 per IP, 2,000 a day in all); and an `Account`
+    per account with its sessions, passkeys and Google accounts. Signing in sets
+    one cookie, `__Host-ac_s` (HttpOnly, Secure, SameSite=Lax, 400 days, renewed
+    daily), holding the account id and a secret the Account keeps only a hash of.
+    Every POST must come from this site's own origin. The page offers Sign out,
+    Sign out everywhere, removing any way in, and Delete my account. Pure helpers
+    (codes, cookies, the Google ID token, PKCE) are in `worker/auth.ts`.
+
+    Until the Worker variable `ACCOUNTS` is `on`, only `/api/auth/config` answers
+    (saying they're off) and the page says accounts are coming. Before switching
+    on:
+    1. **Email.** In Cloudflare's dashboard, onboard airclock.net for Email
+       Sending; codes come from hello@airclock.net through the `EMAIL` binding.
+    2. **Google.** In Google Cloud, make an OAuth client (Web application) with
+       the redirect URI `https://airclock.net/api/auth/google/callback`, then in
+       Cloudflare add the variable `GOOGLE_CLIENT_ID` and the secret
+       `GOOGLE_CLIENT_SECRET`. Without them the page just doesn't offer Google.
+    3. **Privacy page.** Say what signing in keeps and what Google learns.
+    4. Add `"vars": { "ACCOUNTS": "on" }` to `wrangler.jsonc` and deploy.
 
 - **Old screens too.** The page is compiled for Chrome 69, Safari 12 and Firefox
   68, so an old iPad or a smart TV can be the clock. A few lines in the page's
@@ -318,7 +344,7 @@ Node 22 or later.
 ```bash
 npm install
 npm run dev          # http://localhost:4321
-npm run verify       # typecheck, unit tests, build, JS budget, time to the clock, smoke, editor, pairing, screenshot matrix
+npm run verify       # typecheck, unit tests, build, JS budget, time to the clock, smoke, editor, pairing, accounts, screenshot matrix
 npx wrangler dev     # the built site with the Worker (pairing, calendars) on http://localhost:8787
 ```
 
@@ -326,16 +352,19 @@ npx wrangler dev     # the built site with the Worker (pairing, calendars) on ht
 calendars need `wrangler dev` (after `npm run build`). Locally, add
 `--var ALLOW_PRIVATE:1` to let `/api/ics` fetch calendars on this machine, and
 `--var STATS_KEY:<any value>` to open `/stats`. Screens are counted only in the
-built site, so `npm run dev` never pings.
+built site, so `npm run dev` never pings. Add `--var ACCOUNTS:on` to try `/account`: `wrangler dev`
+doesn't send email but prints each one, code included, when run with
+`--log-level info`.
 
 | Script | What it does |
 | --- | --- |
-| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks, counting pings, sampling rates and the stats report |
+| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks, counting pings, sampling rates, the stats report, and the sign-in helpers (codes, cookies, sessions, same-origin checks, the Google ID token, PKCE, rate limits) |
 | `npm run size` | Fails when the JS the clock page loads exceeds 48 KB gzipped; lists the lazy chunks and the old-browser runtime. A tripwire for code that should load on demand |
 | `npm run speed` | Opens seven kinds of page fresh with the processor slowed 6×, and fails when one takes over 2 s to show the time |
 | `npm run smoke` | The start screen, keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline, the gallery, the reference and help |
 | `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save; then a free layout: switching to it in place, drag, edge resize, keys, line up, a new widget in a free spot, undo, and back to Auto. `SHOTS=1` also writes `screens/editor/*.png` |
-| `npm run pair` | Starts the Worker locally (`wrangler dev`) and checks pairing with two browsers (a screen and a phone, both ways, through a reload, wrong codes, stop pairing), `/api/ics`, and the Events widget added in the editor with a calendar served locally, also offline after a reload; then counting: what an open screen sends and an hour later, refused pings, Global Privacy Control and the privacy switch, and the stats page with a wrong key and the right one |
+| `npm run pair` | Starts the Worker locally (`wrangler dev`) and checks pairing with two browsers (a screen and a phone, both ways, through a reload, wrong codes, stop pairing), `/api/ics`, and the Events widget added in the editor with a calendar served locally, also offline after a reload; then counting: what an open screen sends and an hour later, refused pings, Global Privacy Control and the privacy switch, and the stats page with a wrong key and the right one; and that accounts stay off without `ACCOUNTS` |
+| `npm run accounts` | Starts the Worker locally with accounts on, a stand-in for Google and Chromium's virtual passkey, and walks `/account`: a code by email (read from what `wrangler dev` prints), a wrong code, adding a passkey and signing in with it, adding Google and signing in with it, a second Google account joining by email, one Google account refused for two accounts, deleting an account, removing a passkey (and the device being told to forget it), Sign out everywhere; then the rules: requests from other origins, made-up sessions, five wrong tries, the hourly limit and a Google reply that wasn't started here. `SHOTS=1` also writes `screens/account-*.png` |
 | `npm run screens` | Every preset at six viewports (phone, phone landscape, tablet, Pi 800×480, TV, ultrawide) with a fixed time and mocked weather; checks for console errors, widgets off screen or overlapping, and a center that fills too little. Writes `screens/*.png`, contact sheets and `report.json` |
 | `npm run icons` | Renders the app icons |
 | `npm run card` | Draws the social card (`public/card.png`) from a preset on the built site |
@@ -410,12 +439,13 @@ src/components/pair/     pairing, both ends: the screen's sheet and the phone's 
 src/editor/              the editor (lazy): panel, overlays (slots, and the grid for
                          free layouts), controls, place search, Surprise me
 src/pages/               the clock, the gallery (presets), every option (reference),
-                         typing a pairing code (pair), privacy, stats (private)
-                         and the not-found page;
+                         typing a pairing code (pair), privacy, stats (private),
+                         account and the not-found page;
                          src/layouts/Doc.astro frames all but the clock
 worker/                  the Cloudflare Worker for /api/*: pairing rooms (a Durable
-                         Object), the calendar fetcher, and counting open screens
-                         (stats.ts: checking pings, sampling, the stats report)
+                         Object), the calendar fetcher, counting open screens
+                         (stats.ts: checking pings, sampling, the stats report),
+                         and accounts (accounts.ts, with auth.ts's helpers)
 src/legacy/              old browsers: the loader in the page's head, the runtime it
                          loads, and the build step that adds stylesheet fallbacks
 ```

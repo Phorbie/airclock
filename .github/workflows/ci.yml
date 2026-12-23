@@ -36,6 +36,8 @@ jobs:
           SHOTS: 1
       - name: Pairing and calendars, against the Worker run locally
         run: npm run pair
+      - name: Accounts (passkeys, email codes, Google), against the Worker run locally
+        run: npm run accounts
       - name: Screens at six viewports
         run: npm run screens
       - name: Keep the screenshots

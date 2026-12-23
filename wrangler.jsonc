@@ -1,7 +1,8 @@
 // airclock.net: Cloudflare serves the files Astro builds into ./dist as they are.
 // A small Worker answers /api/* only: pairing a phone with a screen, fetching
-// calendar files for the Events widget, and counting open screens. Every other
-// request is a static file and never runs it.
+// calendar files for the Events widget, counting open screens, and accounts
+// (off until "vars": { "ACCOUNTS": "on" } is added here). Every other request is
+// a static file and never runs it.
 {
   "name": "airclock",
   "main": "worker/index.ts",
@@ -16,12 +17,18 @@
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "Room" },
-      { "name": "STATS", "class_name": "Stats" }
+      { "name": "STATS", "class_name": "Stats" },
+      { "name": "ACCOUNT", "class_name": "Account" },
+      { "name": "DIRECTORY", "class_name": "Directory" }
     ]
   },
+  // Sign-in codes, from hello@airclock.net (Cloudflare Email Service; the domain
+  // must be set up for sending). wrangler dev only pretends to send them.
+  "send_email": [{ "name": "EMAIL" }],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
-    { "tag": "v2", "new_sqlite_classes": ["Stats"] }
+    { "tag": "v2", "new_sqlite_classes": ["Stats"] },
+    { "tag": "v3", "new_sqlite_classes": ["Account", "Directory"] }
   ],
   "observability": { "enabled": true }
 }
