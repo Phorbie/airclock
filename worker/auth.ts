@@ -2,6 +2,9 @@
 // unit tests can reach them (tests/accounts.test.ts). Nothing here touches storage.
 
 /** What the Account page is told about the signed-in account (/api/me). */
+/** Plus: since it was bought, or given by PLUS_EMAILS (since null); null without it. */
+export type Plus = { since: number | null; gift: boolean } | null;
+
 export interface Summary {
   id: string;
   email: string;
@@ -9,6 +12,7 @@ export interface Summary {
   created: number;
   passkeys: { id: string; device: string; synced: boolean; created: number; used: number | null }[];
   google: { sub: string; email: string; added: number }[];
+  plus: Plus;
 }
 
 export const SESSION_COOKIE = '__Host-ac_s';

@@ -67,6 +67,8 @@
   let signedIn = $state(false);
   let adding = $state(false);
   let addError = $state('');
+  /** Adding was refused because My screens needs Plus. */
+  let addPlus = $state(false);
   /** The owner: the screen's name in My screens. */
   let name = $state('');
   let conn: Connection | undefined;
@@ -194,6 +196,7 @@
     const j = await r?.json().catch(() => null);
     if (!r?.ok || !j?.screen) {
       adding = false;
+      addPlus = r?.status === 402;
       addError = j?.error ?? 'Couldn’t reach Air Clock. Try again.';
       return;
     }
@@ -304,7 +307,7 @@
       <button class="ui-btn" onclick={leave}>{role === 'owner' ? 'Done' : 'Stop'}</button>
     </div>
     {#if addError}
-      <div class="note ed" role="alert">{addError}</div>
+      <div class="note ed" role="alert">{addError}{#if addPlus}. <a href="/account#plus">Get Plus</a>{/if}</div>
     {/if}
   {/if}
 {:else}

@@ -22,6 +22,9 @@
 //                   with the account's (designs.ts, design-sync.ts).
 //   /api/screens    My screens: pairing rooms kept for good by an account, named,
 //                   shown on or off and changed from anywhere (screens.ts, room.ts).
+//   /api/plus/*     Buying Air Clock Plus through Stripe Checkout, and Stripe's
+//   /api/stripe/webhook  word that it was paid or refunded (plus.ts). Synced designs,
+//                   My screens and Your calendars need Plus.
 //   /api/weather    The forecast for a place, from MET Norway and OpenWeather, in the
 //   /api/weather/air  shape screens already read from Open-Meteo (weather.ts). Every
 //                   hour, scheduled() asks both ours and Open-Meteo about a set of
@@ -35,6 +38,7 @@ import { accounts, type AccountEnv } from './accounts';
 import { calendars } from './calendars';
 import { designs } from './designs';
 import { screens } from './screens';
+import { plus } from './plus';
 import { readingFor, weather, type Source, type WeatherEnv } from './weather';
 import { COMPARE_CITIES, openMeteoUrl, sampleOf, summarizeCompare, type Sample } from './weather-compare';
 import { CODE, OWNER_HEADER } from './room';
@@ -68,6 +72,7 @@ export default {
     if (url.pathname === '/api/calendars' || url.pathname.startsWith('/api/calendars/')) return calendars(req, env, url, ctx);
     if (url.pathname.startsWith('/api/designs/')) return designs(req, env, url);
     if (url.pathname === '/api/screens' || url.pathname.startsWith('/api/screens/')) return screens(req, env, url);
+    if (url.pathname.startsWith('/api/plus/') || url.pathname === '/api/stripe/webhook') return plus(req, env, url);
     if (url.pathname.startsWith('/api/')) return text('Not found', 404);
     return env.ASSETS.fetch(req);
   },

@@ -5,7 +5,8 @@
 //   google  calendars of a connected Google account, read with Google Calendar's
 //           read-only permission; the tokens are kept sealed too
 // /api/calendars/events reads them all on the Worker and answers one list of events.
-// Off with accounts, and without the CALENDAR_KEY secret (seal.ts).
+// Adding and reading them need Plus; without it (a refund) the list and taking
+// them out still work. Off with accounts, and without the CALENDAR_KEY secret (seal.ts).
 
 import type { CalEvent } from '../src/lib/ics';
 import { eventsBetween } from '../src/lib/ics';
@@ -18,6 +19,7 @@ import {
   current,
   fail,
   json,
+  needPlus,
   redirect,
   startFlow,
   takeFlow,
@@ -35,6 +37,7 @@ type Ctx = { waitUntil(p: Promise<unknown>): void };
 type Who = NonNullable<Awaited<ReturnType<typeof current>>>;
 
 const DAY = 86_400_000;
+const PLUS = 'Your calendars come with Air Clock Plus';
 /** The most events one answer holds. */
 const MAX_EVENTS = 200;
 
@@ -52,6 +55,7 @@ export async function calendars(req: Request, env: AccountEnv, url: URL, ctx: Ct
     const who = await current(req, env);
     if (!who) return fail('Sign in to show your calendars', 401);
     if (path === '/api/calendars') return list(who, key);
+    if (!who.plus) return needPlus(PLUS);
     if (path === '/api/calendars/events') return events(who, env, url, key, ctx);
     if (path === '/api/calendars/google/list') return googleList(who, env, url, key);
     return fail('Not found', 404);
@@ -62,9 +66,9 @@ export async function calendars(req: Request, env: AccountEnv, url: URL, ctx: Ct
   const who = await current(req, env);
   if (!who) return fail('Sign in first', 401);
   switch (path) {
-    case '/api/calendars/ics/add': return addIcs(req, who, env, key, ctx);
+    case '/api/calendars/ics/add': return who.plus ? addIcs(req, who, env, key, ctx) : needPlus(PLUS);
     case '/api/calendars/remove': return remove(req, who);
-    case '/api/calendars/google/choose': return googleChoose(req, who, env, key);
+    case '/api/calendars/google/choose': return who.plus ? googleChoose(req, who, env, key) : needPlus(PLUS);
     case '/api/calendars/google/remove': return googleRemove(req, who, env, key);
   }
   return fail('Not found', 404);
@@ -87,7 +91,7 @@ async function list(who: Who, key: string) {
       conn: r.conn,
     })),
   );
-  return json({ calendars, google: conns.map((c) => ({ sub: c.sub, email: c.email, broken: !!c.broken, added: c.added })), max: MAX_CALENDARS });
+  return json({ calendars, google: conns.map((c) => ({ sub: c.sub, email: c.email, broken: !!c.broken, added: c.added })), max: MAX_CALENDARS, plus: who.plus });
 }
 
 const hostOf = (href: string | null) => {
@@ -126,6 +130,7 @@ async function googleStart(req: Request, env: AccountEnv, url: URL) {
   if (!googleOn(env)) return redirect('/account?error=calendar-off');
   const who = await current(req, env);
   if (!who) return redirect('/account?error=signed-out');
+  if (!who.plus) return redirect('/account?error=plus');
   const flow = { kind: 'google-calendar' as const, state: token(), nonce: token(), verifier: token(), account: who.id };
   const to = new URL(googleUrls(env).auth);
   to.search = new URLSearchParams({

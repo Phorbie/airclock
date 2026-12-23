@@ -76,8 +76,8 @@ async function once(): Promise<SyncResult> {
     forget();
     return 'signed-out';
   }
-  // Accounts are off: keep the designs, as this browser's own.
-  if (res.status === 404) {
+  // Accounts are off, or the account has no Plus (refunded): keep the designs, as this browser's own.
+  if (res.status === 404 || res.status === 402) {
     detach();
     return 'off';
   }

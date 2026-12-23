@@ -304,11 +304,13 @@ v2 is a rewrite. Compared with v1:
        until Google verifies the app (a review of a week or two, with a video of
        the consent screen), at most 100 people can connect, and in Testing mode
        their tokens last 7 days.
-    4. **Privacy page.** Say what signing in keeps, what Google learns, and what
-       Your calendars keep and fetch.
-    5. Add `"vars": { "ACCOUNTS": "on" }` to `wrangler.jsonc` and deploy.
-  - **Your calendars** (built, switched off with accounts; Plus decides later who
-    gets them). The Account page keeps up to 20 calendars with the account:
+    4. **Plus.** Set up Stripe as under Air Clock Plus below. Without it the
+       Account page says Plus is coming, and only addresses in `PLUS_EMAILS`
+       have synced designs, My screens and Your calendars.
+    5. **Privacy page.** Say what signing in keeps, what Google learns, what
+       Your calendars keep and fetch, and what Stripe sees when you buy Plus.
+    6. Add `"vars": { "ACCOUNTS": "on" }` to `wrangler.jsonc` and deploy.
+  - **Your calendars** (built, switched off with accounts; needs Plus). The Account page keeps up to 20 calendars with the account:
     `.ics` or `webcal://` addresses, checked and named by the calendar's own name,
     and calendars from **Google Calendar**, connected with Google's consent
     screen for reading calendars only (`worker/calendars.ts`, `worker/google.ts`).
@@ -324,7 +326,7 @@ v2 is a rewrite. Compared with v1:
     read named. A screen not signed in shows a link to sign in instead. When
     Google stops a token, the Account page says to connect again. Disconnecting a
     Google account, or deleting the account, asks Google to revoke its token.
-  - **Synced designs** (built, switched off with accounts). A browser signed in
+  - **Synced designs** (built, switched off with accounts; needs Plus). A browser signed in
     keeps its saved designs (up to 60) in step with the account, so Your designs
     in Customize, under Start from and in the gallery are the same on every
     browser signed in to it. The browser's side (`src/lib/sync.ts`) marks a saved,
@@ -338,7 +340,7 @@ v2 is a rewrite. Compared with v1:
     page says how many. Signing out takes the account's designs off the browser;
     after Sign out everywhere, other browsers let go of them the next time they
     sync. Deleting the account leaves the browser its copy.
-  - **My screens** (built, switched off with accounts). A phone signed in and
+  - **My screens** (built, switched off with accounts; needs Plus). A phone signed in and
     editing a screen by its code offers Add to My screens; `/screens` also adds
     one by its code. Either way the screen must be on: its room (`worker/room.ts`)
     takes an owner, stops expiring, gives the screen a key of its own (kept with
@@ -355,6 +357,35 @@ v2 is a rewrite. Compared with v1:
     room: a screen that's on stops pairing at once and says why, and one that's
     off does when it next opens. Stop pairing on the screen does the same from
     its end.
+  - **Air Clock Plus** (built, switched off with accounts). $19 once, for synced
+    designs, My screens and Your calendars; everything else stays free. A
+    signed-in account without Plus sees Get Plus on the Account page, and an offer
+    where those features would be (`/screens`, Add to My screens); the Worker
+    answers their requests with 402. Get Plus asks `/api/plus/checkout`
+    (`worker/plus.ts`), which makes a Stripe Checkout Session with **Managed
+    Payments** (Stripe is the seller of record: it charges and files sales tax and
+    VAT, and handles fraud, disputes and receipts) for the Price with the lookup
+    key `air-clock-plus`, tied to the account, and sends the browser to Stripe.
+    Back on `/account?bought=…`, the page asks `/api/plus/confirm`, which reads the
+    session from Stripe, so Plus is on at once; Stripe's webhook
+    (`/api/stripe/webhook`, signature checked, `worker/plus-shape.ts`) says the same
+    and later says if a payment was refunded in full or lost to a dispute, which
+    ends Plus. A purchase counts only with the kind of key it was made with, so
+    sandbox purchases stop counting once the live key is in; sales on the Support
+    Air Clock link never count. Signing in anywhere brings Plus along; buying
+    twice is refused. Addresses in the secret `PLUS_EMAILS` (separated by commas)
+    have Plus without buying it: the owner, and Google's reviewers. To sell:
+    1. In Stripe, turn on Managed Payments (Settings → Managed Payments; Stripe
+       reviews eligibility). Test in a sandbox first.
+    2. Make a product "Air Clock Plus" with a tax category eligible for Managed
+       Payments (software, personal use) and a one-time Price of $19 with the
+       lookup key `air-clock-plus`.
+    3. Add a webhook endpoint `https://airclock.net/api/stripe/webhook` for
+       `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+       `charge.refunded` and `charge.dispute.closed`.
+    4. In Cloudflare add the secrets `STRIPE_SECRET_KEY` (a restricted key that
+       can write Checkout Sessions and read Prices is enough) and
+       `STRIPE_WEBHOOK_SECRET` (the endpoint's signing secret, `whsec_…`).
   - **Weather through airclock.net** (built; screens still use Open-Meteo).
     `/api/weather?lat&lon&tz[&units=f]` answers in the shape screens already read
     from Open-Meteo (`worker/weather.ts`, `worker/weather-shape.ts`). The hours and
@@ -441,13 +472,13 @@ doesn't send email but prints each one, code included, when run with
 
 | Script | What it does |
 | --- | --- |
-| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks, counting pings, sampling rates, the stats report, and the sign-in helpers (codes, cookies, sessions, same-origin checks, the Google ID token, PKCE, rate limits), Your calendars' helpers (sealing, Google's events and scopes, merging calendars, a calendar's name), synced designs' rules (checking a sync, the latest change winning, deletions that stay deleted, the most kept), and My screens' small rules (codes as typed, naming a new screen, design links), and weather through airclock.net (MET symbols and OpenWeather conditions to weather codes, the US and European air indexes, feels like, sunrise and sunset, the forecast in a place's time and units, the comparison with Open-Meteo) and searching the town list (first letters, regions, plain spellings) |
+| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks, counting pings, sampling rates, the stats report, and the sign-in helpers (codes, cookies, sessions, same-origin checks, the Google ID token, PKCE, rate limits), Your calendars' helpers (sealing, Google's events and scopes, merging calendars, a calendar's name), synced designs' rules (checking a sync, the latest change winning, deletions that stay deleted, the most kept), and My screens' small rules (codes as typed, naming a new screen, design links), Plus (Stripe's webhook signatures, matching Stripe's own libraries, and what each event means), and weather through airclock.net (MET symbols and OpenWeather conditions to weather codes, the US and European air indexes, feels like, sunrise and sunset, the forecast in a place's time and units, the comparison with Open-Meteo) and searching the town list (first letters, regions, plain spellings) |
 | `npm run size` | Fails when the JS the clock page loads exceeds 48 KB gzipped; lists the lazy chunks and the old-browser runtime. A tripwire for code that should load on demand |
 | `npm run speed` | Opens seven kinds of page fresh with the processor slowed 6×, and fails when one takes over 2 s to show the time |
 | `npm run smoke` | The start screen, keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline, the gallery, the reference and help |
 | `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save; then a free layout: switching to it in place, drag, edge resize, keys, line up, a new widget in a free spot, undo, and back to Auto. `SHOTS=1` also writes `screens/editor/*.png` |
 | `npm run pair` | Starts the Worker locally (`wrangler dev`) and checks pairing with two browsers (a screen and a phone, both ways, through a reload, wrong codes, stop pairing and the old code no longer working), `/api/ics`, and the Events widget added in the editor with a calendar served locally, also offline after a reload; then counting: what an open screen sends and an hour later, refused pings, Global Privacy Control and the privacy switch, and the stats page with a wrong key and the right one; and that accounts stay off without `ACCOUNTS`, and the editor doesn't offer Your calendars |
-| `npm run accounts` | Starts the Worker locally with accounts on, a stand-in for Google and Chromium's virtual passkey, and walks `/account`: a code by email (read from what `wrangler dev` prints), a wrong code, adding a passkey and signing in with it, adding Google and signing in with it, a second Google account joining by email, one Google account refused for two accounts, deleting an account, removing a passkey (and the device being told to forget it), Sign out everywhere; then the rules: requests from other origins, made-up sessions, five wrong tries, the hourly limit and a Google reply that wasn't started here; and Your calendars: adding an address (and refusing a page that isn't a calendar), connecting Google Calendar (and refused without the calendar permission), choosing calendars, one list of events with an expired token renewed, an Events widget set to Your calendars in the editor (and the same link not signed in), a token Google stopped, disconnecting and deleting (each revoking at the stand-in Google); and synced designs with three browsers: nothing sent while signed out, a browser's designs joining the account at sign-in, another browser getting them, a save and a deletion reaching the other browser and staying, signing out, Sign out everywhere, deleting the account (the browser keeps its copy), and syncs refused for another account or too big; and My screens: a phone with just the code (not offered My screens), a signed-in phone adding the screen and editing it through the account, the phone with just the code let go and new ones turned away, the screen's key kept through a reload, sockets without the key, with a wrong one or from another account refused, naming, adding by code (and a code no screen uses), one design sent to two screens, a closed screen shown off and still editable, taking screens out (one off, which stops pairing when it next opens, and one on, at once) and deleting an account letting its screens go. `SHOTS=1` also writes `screens/account-*.png` |
+| `npm run accounts` | Starts the Worker locally with accounts on, a stand-in for Google and Chromium's virtual passkey, and walks `/account`: a code by email (read from what `wrangler dev` prints), a wrong code, adding a passkey and signing in with it, adding Google and signing in with it, a second Google account joining by email, one Google account refused for two accounts, deleting an account, removing a passkey (and the device being told to forget it), Sign out everywhere; then the rules: requests from other origins, made-up sessions, five wrong tries, the hourly limit and a Google reply that wasn't started here; and Your calendars: adding an address (and refusing a page that isn't a calendar), connecting Google Calendar (and refused without the calendar permission), choosing calendars, one list of events with an expired token renewed, an Events widget set to Your calendars in the editor (and the same link not signed in), a token Google stopped, disconnecting and deleting (each revoking at the stand-in Google); and synced designs with three browsers: nothing sent while signed out, a browser's designs joining the account at sign-in, another browser getting them, a save and a deletion reaching the other browser and staying, signing out, Sign out everywhere, deleting the account (the browser keeps its copy), and syncs refused for another account or too big; and My screens: a phone with just the code (not offered My screens), a signed-in phone adding the screen and editing it through the account, the phone with just the code let go and new ones turned away, the screen's key kept through a reload, sockets without the key, with a wrong one or from another account refused, naming, adding by code (and a code no screen uses), one design sent to two screens, a closed screen shown off and still editable, taking screens out (one off, which stops pairing when it next opens, and one on, at once) and deleting an account letting its screens go; and Plus, with a stand-in for Stripe: without it, synced designs, My screens and Your calendars refused and offered; Get Plus through checkout and back, with Managed Payments, the Price by its lookup key and the account in the session; Plus on another browser; buying twice refused; another account's checkout and a cancelled one giving nothing; webhooks unsigned, wrongly signed, old, from the Support link or live mode ignored; a signed one giving Plus, once however often it comes; a partial refund and a won dispute keeping it, a full refund and a lost dispute ending it; and `PLUS_EMAILS`. `SHOTS=1` also writes `screens/account-*.png` |
 | `npm run weather` | Starts the Worker locally with stand-ins for MET Norway, OpenWeather and Open-Meteo, and checks `/api/weather`: the shape screens read, places rounded before any source sees them, MET told who is asking, now from OpenWeather and from MET without it, Fahrenheit, a nearby screen sharing the cached answers, no forecast without MET, bad requests, air quality on both scales; the hourly comparison (fired by hand) with each call counted, and the stats page showing it; and a screen reading Open-Meteo until the switch and ours once a device is switched |
 | `npm run screens` | Every preset at six viewports (phone, phone landscape, tablet, Pi 800×480, TV, ultrawide) with a fixed time and mocked weather; checks for console errors, widgets off screen or overlapping, and a center that fills too little. Writes `screens/*.png`, contact sheets and `report.json` |
 | `npm run icons` | Renders the app icons |
@@ -540,7 +571,8 @@ worker/                  the Cloudflare Worker for /api/*: pairing rooms (room.t
                          Calendar, feeds.ts for fetching .ics files, seal.ts for
                          sealing addresses and tokens), synced designs
                          (designs.ts, with design-sync.ts's rules), My screens
-                         (screens.ts) and weather (weather.ts, with weather-shape.ts
+                         (screens.ts), buying Plus (plus.ts, with plus-shape.ts
+                         checking Stripe's webhooks) and weather (weather.ts, with weather-shape.ts
                          turning MET and OpenWeather into one shape, and
                          weather-compare.ts for the hourly comparison)
 src/legacy/              old browsers: the loader in the page's head, the runtime it

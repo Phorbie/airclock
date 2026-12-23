@@ -5,13 +5,15 @@
  * virtual authenticator; and a small stand-in for Google runs on this machine
  * (GOOGLE_BASE, honored only with ALLOW_PRIVATE=1), for signing in and for Google
  * Calendar, which also serves a calendar file for adding a calendar address.
+ * Another stands in for Stripe (STRIPE_BASE): its checkout page pays at once and
+ * sends the browser back, and webhooks are signed here the way Stripe signs them.
  *
  *   npm run build && node scripts/accounts.mjs
  *   SHOTS=1 node scripts/accounts.mjs      also saves screens/account-*.png
  */
 import { chromium, devices } from 'playwright';
 import { spawn } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -138,6 +140,55 @@ const google = createServer(async (req, res) => {
 await new Promise((r) => google.listen(0, '127.0.0.1', r));
 const googleBase = `http://127.0.0.1:${google.address().port}`;
 
+// ---------------------------------------------------------------- a stand-in for Stripe
+
+const STRIPE_KEY = 'sk_test_stand_in';
+const WEBHOOK_SECRET = 'whsec_stand_in';
+const stripeSessions = new Map();
+const stripeAsked = [];
+const stripe = createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x');
+  let raw = '';
+  for await (const c of req) raw += c;
+  const form = new URLSearchParams(raw);
+  stripeAsked.push({ method: req.method, path: u.pathname, auth: req.headers.authorization, version: req.headers['stripe-version'], form });
+  if (req.method === 'GET' && u.pathname === '/v1/prices') {
+    const ok = u.searchParams.get('lookup_keys[]') === 'air-clock-plus';
+    return sendJson(res, 200, { object: 'list', data: ok ? [{ id: 'price_plus', unit_amount: 1900, currency: 'usd' }] : [] });
+  }
+  if (req.method === 'POST' && u.pathname === '/v1/checkout/sessions') {
+    const id = `cs_test_${hex()}`;
+    const s = {
+      id, object: 'checkout.session', mode: form.get('mode'), status: 'open', payment_status: 'unpaid',
+      client_reference_id: form.get('client_reference_id'), metadata: { plus: form.get('metadata[plus]'), account: form.get('metadata[account]') },
+      payment_intent: null, amount_total: 1900, currency: 'usd', created: Math.floor(Date.now() / 1000), livemode: false,
+      success_url: form.get('success_url'), cancel_url: form.get('cancel_url'), url: `${stripeBase}/pay/${id}`,
+    };
+    stripeSessions.set(id, s);
+    return sendJson(res, 200, s);
+  }
+  const read = u.pathname.match(/^\/v1\/checkout\/sessions\/(cs_test_\w+)$/);
+  if (req.method === 'GET' && read) {
+    const s = stripeSessions.get(read[1]);
+    return s ? sendJson(res, 200, s) : sendJson(res, 404, { error: { message: 'No such checkout.session' } });
+  }
+  // Stripe's checkout page: pays at once (or is cancelled) and sends the browser back.
+  const pay = u.pathname.match(/^\/pay\/(cs_test_\w+)$/);
+  const s = pay && stripeSessions.get(pay[1]);
+  if (s) {
+    if (u.searchParams.has('cancel')) return res.writeHead(303, { location: s.cancel_url }).end();
+    Object.assign(s, { status: 'complete', payment_status: 'paid', payment_intent: `pi_${hex()}` });
+    return res.writeHead(303, { location: s.success_url.replace('{CHECKOUT_SESSION_ID}', s.id) }).end();
+  }
+  res.writeHead(404).end();
+});
+await new Promise((r) => stripe.listen(0, '127.0.0.1', r));
+const stripeBase = `http://127.0.0.1:${stripe.address().port}`;
+
+// Everyone signing in here has Plus without buying it, but for PAT and NAN, who buy it.
+const GIFTED = ['ada@example.com', 'ada@gmail.example', 'bea@example.com', 'cal@example.com', 'cal@gmail.com', 'cy@gmail.example',
+  'dee@example.com', 'des@example.com', 'eve@example.com', 'keep@example.com', 'other@example.com', 'own@example.com', 'gift@gmail.example'];
+
 // ---------------------------------------------------------------- the Worker
 
 const port = await freePort();
@@ -150,7 +201,9 @@ const wrangler = spawn(
   ['wrangler', 'dev', '--port', String(port), '--log-level', 'info', '--persist-to', state,
     '--var', 'ACCOUNTS:on', '--var', 'ALLOW_PRIVATE:1',
     '--var', 'GOOGLE_CLIENT_ID:test-client', '--var', 'GOOGLE_CLIENT_SECRET:test-secret', '--var', `GOOGLE_BASE:${googleBase}`,
-    '--var', `CALENDAR_KEY:${randomBytes(32).toString('base64')}`],
+    '--var', `CALENDAR_KEY:${randomBytes(32).toString('base64')}`,
+    '--var', `STRIPE_SECRET_KEY:${STRIPE_KEY}`, '--var', `STRIPE_WEBHOOK_SECRET:${WEBHOOK_SECRET}`, '--var', `STRIPE_BASE:${stripeBase}`,
+    '--var', `PLUS_EMAILS:${GIFTED.join(' ')}`],
   { env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' }, stdio: ['ignore', 'pipe', 'inherit'], detached: true },
 );
 wrangler.stdout.on('data', (d) => (printed += d));
@@ -159,6 +212,7 @@ const stop = () => {
     process.kill(-wrangler.pid, 'SIGTERM');
   } catch {}
   google.close();
+  stripe.close();
   setTimeout(() => rmSync(state, { recursive: true, force: true }), 500).unref();
 };
 for (let i = 0; i < 60; i++) {
@@ -726,6 +780,112 @@ try {
   check('no page errors with My screens', scrErrors.length === 0, scrErrors.join('; '));
   await Promise.all([S.c.close(), S2.c.close(), X.c.close(), P.c.close(), Y.c.close()]);
 
+  // ---------------------------------------------------------------- buying Plus
+
+  // They sign in with the stand-in Google: sign-in codes from one address are limited.
+  const plusErrors = [];
+  const buyer = async (email) => {
+    const b = await fresh();
+    b.p.on('pageerror', (e) => plusErrors.push(e.message));
+    googleUser = { sub: `g-${email}`, email, name: '' };
+    await b.p.goto(base + 'account');
+    await b.p.getByRole('button', { name: 'Continue with Google' }).click();
+    await b.p.getByText('Signed in as').waitFor();
+    b.post = (path, body = {}) =>
+      b.p.evaluate(async ([path, body]) => {
+        const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        return { status: r.status, body: await r.json().catch(() => null) };
+      }, [path, body]);
+    b.get = (path) => b.p.evaluate(async (path) => {
+      const r = await fetch(path, { cache: 'no-store' });
+      return { status: r.status, body: await r.json().catch(() => null) };
+    }, path);
+    b.plus = async () => (await b.get('/api/me')).body.plus;
+    return b;
+  };
+  const PAT = 'pat@gmail.example';
+  const Q = await buyer(PAT);
+  const plusHeads = () => Q.p.locator('h2').filter({ hasText: /^(Your designs|My screens|Your calendars)$/ });
+  check('without Plus, the Account page offers it', await seen(Q.p.getByRole('button', { name: 'Get Plus' })));
+  await shot(Q.p, 'plus-offer');
+  check('and doesn’t show Your designs, My screens or Your calendars', (await plusHeads().count()) === 0);
+  check('the account has no Plus', (await Q.plus()) === null);
+  check('without Plus, syncing designs is refused', (await Q.post('/api/designs/sync', { items: [] })).status === 402);
+  check('and adding a screen', (await Q.post('/api/screens/add', { code: '7KQ2M9XD' })).status === 402);
+  check('and reading or adding calendars',
+    (await Q.get('/api/calendars/events')).status === 402 && (await Q.post('/api/calendars/ics/add', { url: `${googleBase}/cal.ics` })).status === 402);
+  await Q.p.goto(base + 'screens');
+  check('My screens offers Plus', await seen(Q.p.getByRole('link', { name: 'Get Plus' })));
+  const patId = (await Q.get('/api/me')).body.id;
+
+  await Q.p.goto(base + 'account');
+  stripeAsked.length = 0;
+  await Q.p.getByRole('button', { name: 'Get Plus' }).click();
+  check('Get Plus goes to Stripe and back, and Plus is on', await seen(Q.p.getByText('Thank you! Plus is on.'), 15000));
+  await shot(Q.p, 'plus-bought');
+  const made = stripeAsked.find((r) => r.method === 'POST' && r.path === '/v1/checkout/sessions');
+  const f = made?.form;
+  check('the checkout uses Managed Payments, for a one-time payment', f?.get('managed_payments[enabled]') === 'true' && f?.get('mode') === 'payment');
+  check('for the Price with the Plus lookup key', f?.get('line_items[0][price]') === 'price_plus' && f?.get('line_items[0][quantity]') === '1');
+  check('tied to the account, and filled in with its address',
+    f?.get('client_reference_id') === patId && f?.get('metadata[account]') === patId && f?.get('metadata[plus]') === '1' && f?.get('customer_email') === PAT);
+  check('with the secret key and a fixed API version', made?.auth === `Bearer ${STRIPE_KEY}` && /^\d{4}-\d{2}-\d{2}\.\w+$/.test(made?.version ?? ''), made?.version);
+  check('it says since when', await seen(Q.p.getByText(/^You have Plus, since/)));
+  check('the address bar is tidied', new URL(Q.p.url()).search === '');
+  check('Your designs, My screens and Your calendars appear', await until(async () => (await plusHeads().count()) === 3), String(await plusHeads().count()));
+  check('syncing designs works now', (await Q.post('/api/designs/sync', { items: [] })).status === 200);
+  check('buying it again is refused', (await Q.post('/api/plus/checkout')).status === 409);
+  const R = await buyer(PAT);
+  check('another browser signed in to the account has Plus too', await seen(R.p.getByText(/^You have Plus, since/)));
+  await R.c.close();
+
+  const NAN = 'nan@gmail.example';
+  const N = await buyer(NAN);
+  const nanId = (await N.get('/api/me')).body.id;
+  const patSession = [...stripeSessions.values()].find((x) => x.client_reference_id === patId);
+  check('coming back with another account’s checkout gives nothing', (await N.post('/api/plus/confirm', { session: patSession?.id })).body?.plus === null);
+  const { body: started } = await N.post('/api/plus/checkout');
+  await N.p.goto(`${started.url}?cancel=1`);
+  check('cancelling on Stripe comes back to say nothing was charged', await seen(N.p.getByText('Checkout was cancelled. Nothing was charged.')));
+  check('and there’s no Plus', (await N.plus()) === null);
+
+  const webhook = (event, { secret = WEBHOOK_SECRET, t = Math.floor(Date.now() / 1000) } = {}) => {
+    const raw = JSON.stringify(event);
+    const sig = createHmac('sha256', secret).update(`${t}.${raw}`).digest('hex');
+    return fetch(base + 'api/stripe/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': `t=${t},v1=${sig}` }, body: raw });
+  };
+  const paid = (o = {}, payment = 'pi_nan') => ({
+    id: `evt_${hex()}`, type: 'checkout.session.completed', livemode: false,
+    data: { object: {
+      id: `cs_test_${hex()}`, object: 'checkout.session', mode: 'payment', status: 'complete', payment_status: 'paid',
+      client_reference_id: nanId, metadata: { plus: '1', account: nanId }, payment_intent: payment, amount_total: 1900,
+      currency: 'usd', created: Math.floor(Date.now() / 1000), livemode: false, ...o,
+    } },
+  });
+  const charge = (type, object) => ({ id: `evt_${hex()}`, type, livemode: false, data: { object } });
+  check('an unsigned webhook is refused', (await fetch(base + 'api/stripe/webhook', { method: 'POST', body: JSON.stringify(paid()) })).status === 400);
+  check('and one signed with another secret', (await webhook(paid(), { secret: 'whsec_other' })).status === 400);
+  check('and an old one', (await webhook(paid(), { t: Math.floor(Date.now() / 1000) - 600 })).status === 400);
+  check('none of them gave Plus', (await N.plus()) === null);
+  check('a sale on the Support link gives nobody Plus', (await webhook(paid({ client_reference_id: null, metadata: {} }))).ok && (await N.plus()) === null);
+  check('a live sale while the test key is in is ignored', (await webhook({ ...paid(), livemode: true })).ok && (await N.plus()) === null);
+  const sale = paid();
+  check('a signed webhook for a paid checkout gives Plus', (await webhook(sale)).ok && !!(await N.plus()));
+  check('the same event twice is the same as once', (await webhook(sale)).ok && !!(await N.plus()));
+  check('a partial refund keeps it',
+    (await webhook(charge('charge.refunded', { object: 'charge', refunded: false, amount_refunded: 500, payment_intent: 'pi_nan' }))).ok && !!(await N.plus()));
+  check('a full refund ends it', (await webhook(charge('charge.refunded', { object: 'charge', refunded: true, payment_intent: 'pi_nan' }))).ok && (await N.plus()) === null);
+  check('and syncing designs is refused again', (await N.post('/api/designs/sync', { items: [] })).status === 402);
+  await webhook(paid({}, 'pi_nan2'));
+  check('buying again gives it back', !!(await N.plus()));
+  check('a won dispute keeps it', (await webhook(charge('charge.dispute.closed', { object: 'dispute', status: 'won', payment_intent: 'pi_nan2' }))).ok && !!(await N.plus()));
+  check('a lost dispute ends it', (await webhook(charge('charge.dispute.closed', { object: 'dispute', status: 'lost', payment_intent: 'pi_nan2' }))).ok && (await N.plus()) === null);
+
+  const G = await buyer('gift@gmail.example');
+  check('an address in PLUS_EMAILS has Plus without buying', await seen(G.p.getByText('Plus is on for this account.')) && (await G.plus())?.gift === true);
+  check('no page errors with Plus', plusErrors.length === 0, plusErrors.join('; '));
+  await Promise.all([Q.c.close(), N.c.close(), G.c.close()]);
+
   // ---------------------------------------------------------------- the rules, without a browser
 
   const post = (path, body, headers = {}) =>
@@ -742,6 +902,8 @@ try {
   check('and its changes this site’s Origin', (await post('/api/screens/remove', { code: '7KQ2M9XD' })).status === 403);
   check('calendars need a session', (await fetch(base + 'api/calendars')).status === 401 && (await fetch(base + 'api/calendars/events')).status === 401);
   check('and their changes this site’s Origin', (await post('/api/calendars/ics/add', { url: 'https://example.com/a.ics' })).status === 403);
+  check('buying Plus needs a session', (await post('/api/plus/checkout', {}, origin)).status === 401 && (await post('/api/plus/confirm', {}, origin)).status === 401);
+  check('and this site’s Origin', (await post('/api/plus/checkout', {})).status === 403);
   check('a made-up session is not signed in',
     (await (await fetch(base + 'api/me', { headers: { cookie: `__Host-ac_s=${'A'.repeat(22)}.${'B'.repeat(43)}` } })).json()).signedIn === false);
   check('signing out, deleting or adding a passkey need a session',

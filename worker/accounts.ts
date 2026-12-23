@@ -5,8 +5,8 @@
 //   Directory  One instance. Finds the account for an email address, a passkey or a
 //              Google account; holds sign-in codes, sign-ins in progress (a passkey
 //              challenge, Google's state) and rate limits.
-//   Account    One per account, named by its id. Its email, sessions, passkeys and
-//              Google accounts; later its purchase, designs, screens and calendars.
+//   Account    One per account, named by its id. Its email, sessions, passkeys,
+//              Google accounts, purchases of Plus, designs, screens and calendars.
 //
 // A session is a cookie holding the account id and a random secret. The account
 // keeps only the secret's hash, so its storage alone can't sign anyone in.
@@ -43,6 +43,7 @@ import {
   sameOrigin,
   sha256,
   token,
+  type Plus,
   type Summary,
 } from './auth';
 import { googleOn, googleUrls, revokeToken, tokenContext } from './google';
@@ -50,6 +51,7 @@ import { goodKey, unseal } from './seal';
 import { readCapped } from './feeds';
 import { mergeDesigns, type DesignItem, type DesignRow, type Gone } from './design-sync';
 import type { Room } from './room';
+import { keyIsLive, plusEmails, type Purchase } from './plus-shape';
 
 export interface AccountEnv {
   ACCOUNT: DurableObjectNamespace<Account>;
@@ -68,13 +70,20 @@ export interface AccountEnv {
   ALLOW_PRIVATE?: string;
   /** Seals calendar addresses and Google Calendar tokens (seal.ts). Without it, no calendars. */
   CALENDAR_KEY?: string;
+  /** Buying Plus (plus.ts): a Stripe secret or restricted key, and the webhook's signing secret. */
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  /** Local tests only (with ALLOW_PRIVATE=1): a stand-in for Stripe's API at this address. */
+  STRIPE_BASE?: string;
+  /** Addresses that have Plus without buying it (the owner, Google's reviewers), separated by commas. */
+  PLUS_EMAILS?: string;
 }
 
 const MAIL_FROM = { email: 'hello@airclock.net', name: 'Air Clock' };
 const DAY = 24 * 3600_000;
 
-const directory = (env: AccountEnv) => env.DIRECTORY.get(env.DIRECTORY.idFromName('directory'));
-const account = (env: AccountEnv, id: string) => env.ACCOUNT.get(env.ACCOUNT.idFromName(id));
+export const directory = (env: AccountEnv) => env.DIRECTORY.get(env.DIRECTORY.idFromName('directory'));
+export const account = (env: AccountEnv, id: string) => env.ACCOUNT.get(env.ACCOUNT.idFromName(id));
 
 // ---------------------------------------------------------------- answers
 
@@ -84,6 +93,8 @@ export const json = (body: unknown, status = 200, cookies: string[] = []) => {
   return new Response(JSON.stringify(body), { status, headers });
 };
 export const fail = (error: string, status: number, cookies: string[] = []) => json({ error }, status, cookies);
+/** A Plus feature asked for by an account without Plus. */
+export const needPlus = (error: string) => json({ error, plus: false }, 402);
 export const redirect = (to: string, cookies: string[] = []) => {
   const headers = new Headers({ location: to, 'cache-control': 'no-store' });
   for (const c of cookies) headers.append('set-cookie', c);
@@ -110,7 +121,8 @@ export async function accounts(req: Request, env: AccountEnv, url: URL): Promise
   const on = env.ACCOUNTS === 'on';
   if (path === '/api/auth/config') {
     const calendars = on && goodKey(env.CALENDAR_KEY);
-    return json({ on, google: on && googleOn(env), email: on && !!env.EMAIL, calendars, googleCalendar: calendars && googleOn(env) });
+    const plus = on && !!env.STRIPE_SECRET_KEY && !!env.STRIPE_WEBHOOK_SECRET;
+    return json({ on, google: on && googleOn(env), email: on && !!env.EMAIL, calendars, googleCalendar: calendars && googleOn(env), plus });
   }
   if (!on) return fail('Accounts are not open yet', 404);
 
@@ -147,7 +159,7 @@ export async function current(req: Request, env: AccountEnv) {
   const stub = account(env, s.account);
   const check = await stub.checkSession(hash, Date.now());
   if (!check.ok) return null;
-  return { id: s.account, stub, hash, value: `${s.account}.${s.secret}`, refresh: check.refresh };
+  return { id: s.account, stub, hash, value: `${s.account}.${s.secret}`, refresh: check.refresh, plus: check.plus };
 }
 
 async function me(req: Request, env: AccountEnv) {
@@ -515,6 +527,8 @@ export class Directory extends DurableObject<AccountEnv> {
         tries INTEGER NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS flows (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires INTEGER NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, start INTEGER NOT NULL, n INTEGER NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS payments (payment TEXT PRIMARY KEY, account TEXT NOT NULL) WITHOUT ROWID;
+      CREATE INDEX IF NOT EXISTS payments_account ON payments (account);
     `);
   }
 
@@ -550,6 +564,16 @@ export class Directory extends DurableObject<AccountEnv> {
   async forget(accountId: string) {
     this.sql.exec('DELETE FROM emails WHERE account = ?', accountId);
     this.sql.exec('DELETE FROM logins WHERE account = ?', accountId);
+    this.sql.exec('DELETE FROM payments WHERE account = ?', accountId);
+  }
+
+  /** Which account a Stripe payment bought Plus for, so a refund finds it. */
+  async notePayment(payment: string, accountId: string) {
+    this.sql.exec('INSERT OR IGNORE INTO payments VALUES (?, ?)', payment, accountId);
+  }
+
+  async accountForPayment(payment: string): Promise<string | null> {
+    return this.sql.exec<{ account: string }>('SELECT account FROM payments WHERE payment = ?', payment).toArray()[0]?.account ?? null;
   }
 
   /** Counts one more of something; false once it's past its limit. */
@@ -682,7 +706,34 @@ export class Account extends DurableObject<AccountEnv> {
       CREATE TABLE IF NOT EXISTS designs (id TEXT PRIMARY KEY, name TEXT NOT NULL, d TEXT NOT NULL, at INTEGER NOT NULL,
         up INTEGER NOT NULL, gone INTEGER NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS screens (code TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT, added INTEGER NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS purchases (session TEXT PRIMARY KEY, payment TEXT, amount INTEGER, currency TEXT,
+        at INTEGER NOT NULL, live INTEGER NOT NULL, ended TEXT) WITHOUT ROWID;
     `);
+  }
+
+  /**
+   * Whether the account has Plus: a purchase not refunded or lost to a dispute, made
+   * with the kind of key the Worker has now (so sandbox purchases stop counting once
+   * the live key is in), or an address in PLUS_EMAILS.
+   */
+  private plusNow(): Plus {
+    const live = keyIsLive(this.env.STRIPE_SECRET_KEY) ? 1 : 0;
+    const at = this.sql.exec<{ at: number | null }>('SELECT MIN(at) AS at FROM purchases WHERE ended IS NULL AND live = ?', live).toArray()[0]?.at;
+    if (typeof at === 'number') return { since: at, gift: false };
+    const email = this.meta('email');
+    return email && plusEmails(this.env.PLUS_EMAILS).has(email) ? { since: null, gift: true } : null;
+  }
+
+  /** Keeps a purchase of Plus. Answers false for an account that doesn't exist (deleted). */
+  async buy(p: Purchase): Promise<boolean> {
+    if (!this.meta('id')) return false;
+    this.sql.exec('INSERT OR IGNORE INTO purchases VALUES (?, ?, ?, ?, ?, ?, NULL)', p.session, p.payment, p.amount, p.currency, p.at, p.live ? 1 : 0);
+    return true;
+  }
+
+  /** A purchase refunded in full, or lost to a dispute: it no longer gives Plus. */
+  async endPurchase(payment: string, why: 'refunded' | 'lost') {
+    this.sql.exec('UPDATE purchases SET ended = ? WHERE payment = ? AND ended IS NULL', why, payment);
   }
 
   private meta(key: string): string | null {
@@ -713,6 +764,7 @@ export class Account extends DurableObject<AccountEnv> {
         .toArray()
         .map((p) => ({ ...p, synced: !!p.synced })),
       google: this.sql.exec<{ sub: string; email: string; added: number }>('SELECT sub, email, added FROM google ORDER BY added').toArray(),
+      plus: this.plusNow(),
     };
   }
 
@@ -722,17 +774,19 @@ export class Account extends DurableObject<AccountEnv> {
   }
 
   /** Whether a session is good; refresh says the cookie is due a new expiry. */
-  async checkSession(hash: string, now: number): Promise<{ ok: boolean; refresh: boolean }> {
-    if (!this.meta('id')) return { ok: false, refresh: false };
+  /** Whether a session is good; refresh says the cookie is due a new expiry; plus, whether the account has Plus. */
+  async checkSession(hash: string, now: number): Promise<{ ok: boolean; refresh: boolean; plus: boolean }> {
+    const no = { ok: false, refresh: false, plus: false };
+    if (!this.meta('id')) return no;
     const row = this.sql.exec<{ seen: number }>('SELECT seen FROM sessions WHERE hash = ?', hash).toArray()[0];
-    if (!row) return { ok: false, refresh: false };
+    if (!row) return no;
     if (now - row.seen > SESSION_DAYS * DAY) {
       this.sql.exec('DELETE FROM sessions WHERE hash = ?', hash);
-      return { ok: false, refresh: false };
+      return no;
     }
     const refresh = now - row.seen > DAY;
     if (refresh) this.sql.exec('UPDATE sessions SET seen = ? WHERE hash = ?', now, hash);
-    return { ok: true, refresh };
+    return { ok: true, refresh, plus: !!this.plusNow() };
   }
 
   async closeSession(hash: string) {

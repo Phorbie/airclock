@@ -1,7 +1,8 @@
 <!--
   The Account page: sign in with a passkey, Google or a code sent by email; then
-  the account's ways to sign in, signing out, and deleting the account. Talks to
-  the Worker's /api/auth/* and /api/me (worker/accounts.ts).
+  Air Clock Plus (buying it through Stripe, and coming back), what Plus keeps, the
+  account's ways to sign in, signing out, and deleting the account. Talks to the
+  Worker's /api/auth/*, /api/me (worker/accounts.ts) and /api/plus/* (worker/plus.ts).
 -->
 <script lang="ts">
   import {
@@ -16,7 +17,7 @@
   import { readSaved, syncedAccount } from '../../lib/saved-store';
   import { adopt, detach, forget } from '../../lib/sync';
 
-  type Config = { on: boolean; google: boolean; email: boolean; calendars?: boolean; googleCalendar?: boolean };
+  type Config = { on: boolean; google: boolean; email: boolean; calendars?: boolean; googleCalendar?: boolean; plus?: boolean };
   type Me = ({ signedIn: true } & Summary) | { signedIn: false };
 
   let config = $state<Config | null>(null);
@@ -27,6 +28,8 @@
   let designs = $state<number | null>(null);
   let screens = $state<number | null>(null);
   let busy = $state(false);
+  /** On the way to Stripe's checkout page. */
+  let leaving = $state(false);
 
   // Email sign-in: the address, then the code.
   let email = $state('');
@@ -49,6 +52,7 @@
     'google-off': 'Sign in with Google isn’t set up.',
     'google-use-code': 'An Air Clock account already uses that Google account’s address. Sign in with a code sent to it, then add Google here.',
     'signed-out': 'Sign in first.',
+    plus: 'Your calendars come with Air Clock Plus.',
     busy: 'Too many tries from here. Wait a few minutes and try again.',
   };
 
@@ -63,13 +67,43 @@
       problem = 'Couldn’t reach Air Clock. Check the connection and try again.';
       return;
     }
+    if (me?.signedIn && bought) await confirmPurchase(me);
     if (me) await keepDesigns(me);
   }
 
-  /** Signed in: this browser's designs sync with the account. Signed out: the account's leave it. */
+  /** Back from Stripe: Plus is on as soon as Stripe says the payment went through. */
+  async function confirmPurchase(m: Me & { signedIn: true }) {
+    const session = bought;
+    bought = null;
+    if (!session || m.plus) return;
+    for (let i = 0; i < 8; i++) {
+      const res = await fetch('/api/plus/confirm', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ session }),
+      }).catch(() => null);
+      const j = await res?.json().catch(() => null);
+      if (j?.plus) {
+        m.plus = j.plus;
+        notice = 'Thank you! Plus is on. Stripe has emailed your receipt.';
+        return;
+      }
+      if (res && !res.ok && res.status !== 502) break;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    notice = 'Stripe hasn’t confirmed the payment yet. Plus turns on here once it does; reload this page in a minute.';
+  }
+
+  /** Signed in with Plus: this browser's designs sync with the account. Signed out: the account's leave it. */
   async function keepDesigns(m: Me) {
     if (!m.signedIn) {
       if (syncedAccount()) forget();
+      designs = null;
+      return;
+    }
+    // Without Plus, designs stay this browser's own.
+    if (!m.plus) {
+      if (syncedAccount()) detach();
       designs = null;
       return;
     }
@@ -87,6 +121,9 @@
   if (params.get('error')) problem = MESSAGES[params.get('error')!] ?? 'Something went wrong. Try again.';
   if (params.get('added') === 'google') notice = 'Google added. You can sign in with it now.';
   if (params.get('added') === 'calendar') notice = 'Google Calendar connected. Your main calendar is in Your calendars; choose more below.';
+  if (params.get('plus') === 'cancelled') notice = 'Checkout was cancelled. Nothing was charged.';
+  /** The Checkout Session Stripe sent people back from, to confirm once signed in. */
+  let bought: string | null = params.get('bought');
   if (location.search) history.replaceState(null, '', location.pathname);
   void load();
 
@@ -191,6 +228,18 @@
       notice = everywhere ? 'Signed out on every device.' : 'Signed out.';
     });
 
+  const buy = () =>
+    run(async () => {
+      const { url } = await api<{ url: string }>('/api/plus/checkout');
+      leaving = true;
+      location.assign(url);
+    });
+
+  // Back from Stripe with the browser's back button: the page as it was, ready again.
+  addEventListener('pageshow', (e) => {
+    if (e.persisted) leaving = false;
+  });
+
   const deleteAccount = () =>
     run(async () => {
       await api('/api/account/delete');
@@ -221,7 +270,7 @@
   {:else if !me}
     <p class="say">Loading…</p>
   {:else if !me.signedIn}
-    <p class="lead">An account keeps your designs, screens and calendars in step on every device. Everything on Air Clock works without one.</p>
+    <p class="lead">An account with Air Clock Plus keeps your designs, screens and calendars in step on every device. Everything else on Air Clock is free and works without one.</p>
 
     <div class="ways">
       {#if passkeys}
@@ -270,6 +319,21 @@
       </div>
     {/if}
 
+    <section id="plus" aria-labelledby="plus-h">
+      <h2 id="plus-h">Air Clock Plus</h2>
+      {#if me.plus}
+        <p>{me.plus.since ? `You have Plus, since ${when(me.plus.since)}. Thank you for supporting Air Clock.` : 'Plus is on for this account.'}</p>
+      {:else if config.plus}
+        <p><strong>$19, once.</strong> Your designs on every browser you sign in on, screens that stay paired and change from anywhere, and your calendars kept with your account instead of in links. No subscription.</p>
+        <div class="ways">
+          <button class="primary" type="button" disabled={busy || leaving} onclick={buy}>{leaving ? 'Opening checkout…' : 'Get Plus'}</button>
+        </div>
+        <p class="hint">You pay on Stripe’s checkout page. Stripe adds sales tax or VAT where it applies and emails the receipt.</p>
+      {:else}
+        <p class="hint">Coming soon, for $19 once: your designs on every browser, screens that stay paired, and your calendars kept with your account.</p>
+      {/if}
+    </section>
+
     <section>
       <h2>Ways to sign in</h2>
       <ul class="list">
@@ -304,26 +368,28 @@
       </div>
     </section>
 
-    <section aria-labelledby="designs-h">
-      <h2 id="designs-h">Your designs</h2>
-      <p>
-        {designs === null ? 'Checking…' : designs === 0 ? 'None saved yet.' : `${designs === 1 ? 'One design' : `${designs} designs`} in your account.`}
-        {#if designs}<a href="/presets">See {designs === 1 ? 'it' : 'them'} in the gallery</a>{/if}
-      </p>
-      <p class="hint">Save a design in Customize and it appears under Your designs on every browser you sign in on.</p>
-    </section>
+    {#if me.plus}
+      <section aria-labelledby="designs-h">
+        <h2 id="designs-h">Your designs</h2>
+        <p>
+          {designs === null ? 'Checking…' : designs === 0 ? 'None saved yet.' : `${designs === 1 ? 'One design' : `${designs} designs`} in your account.`}
+          {#if designs}<a href="/presets">See {designs === 1 ? 'it' : 'them'} in the gallery</a>{/if}
+        </p>
+        <p class="hint">Save a design in Customize and it appears under Your designs on every browser you sign in on.</p>
+      </section>
 
-    <section aria-labelledby="screens-h">
-      <h2 id="screens-h">My screens</h2>
-      <p>
-        {screens === null ? 'Checking…' : screens === 0 ? 'None yet.' : `${screens === 1 ? 'One screen' : `${screens} screens`} in your account.`}
-        <a href="/screens">{screens ? 'See and change them' : 'Add a screen'}</a>
-      </p>
-      <p class="hint">Pair a screen from your phone and choose Add to My screens: it stays paired for good, and you can change it from anywhere.</p>
-    </section>
+      <section aria-labelledby="screens-h">
+        <h2 id="screens-h">My screens</h2>
+        <p>
+          {screens === null ? 'Checking…' : screens === 0 ? 'None yet.' : `${screens === 1 ? 'One screen' : `${screens} screens`} in your account.`}
+          <a href="/screens">{screens ? 'See and change them' : 'Add a screen'}</a>
+        </p>
+        <p class="hint">Pair a screen from your phone and choose Add to My screens: it stays paired for good, and you can change it from anywhere.</p>
+      </section>
 
-    {#if config.calendars}
-      <Calendars google={!!config.googleCalendar} />
+      {#if config.calendars}
+        <Calendars google={!!config.googleCalendar} />
+      {/if}
     {/if}
 
     <section>
@@ -337,7 +403,7 @@
 
     <section>
       <h2>Delete account</h2>
-      <p class="hint">Deletes the account and everything it keeps, your designs and calendars too. This browser keeps a copy of your designs.</p>
+      <p class="hint">Deletes the account and everything it keeps, your designs, calendars and Plus too. This browser keeps a copy of your designs.</p>
       {#if !confirmDelete}
         <div class="ways">
           <button type="button" disabled={busy} onclick={() => (confirmDelete = true)}>Delete my account</button>

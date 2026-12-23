@@ -13,6 +13,8 @@
 
   let screens = $state<Screen[] | null>(null);
   let max = $state(20);
+  /** Without Plus (refunded), the list shows and screens can be taken out, nothing more. */
+  let plus = $state(true);
   /** Why the list can't show: accounts are off, or signed out. */
   let closed = $state<'off' | 'out' | null>(null);
   let problem = $state('');
@@ -36,6 +38,7 @@
       closed = null;
       screens = j.screens;
       max = j.max;
+      plus = j.plus !== false;
       chosen = chosen.filter((c) => j.screens.some((s: Screen) => s.code === c));
     } catch (e) {
       problem = e instanceof Error ? e.message : String(e);
@@ -151,6 +154,9 @@
     <p class="hint">Then pair a screen from your phone and choose Add to My screens, or type its code here.</p>
   {:else if screens === null}
     <p class="lead">Checking…</p>
+  {:else if !plus && !screens.length}
+    <p class="lead">My screens comes with Air Clock Plus, $19 once: screens you pair stay paired for good, with names, and you change any of them from anywhere.</p>
+    <p><a class="button primary" href="/account#plus">Get Plus</a></p>
   {:else}
     <p class="lead">Screens here stay paired for good. Change any of them from anywhere you’re signed in.</p>
 
@@ -180,7 +186,7 @@
                   <button class="danger" disabled={busy} onclick={() => remove(s)}>Take out</button>
                   <button class="quiet" onclick={() => (removing = null)}>Keep</button>
                 {:else}
-                  {#if s.paired}<a class="button" href={ownerUrl(s.code)}>Edit</a>{/if}
+                  {#if s.paired && plus}<a class="button" href={ownerUrl(s.code)}>Edit</a>{/if}
                   <button onclick={() => startRename(s)} aria-label={`Rename ${s.name}`}>Rename</button>
                   <button class="quiet" onclick={() => (removing = s.code)} aria-label={`Take ${s.name} out`}>Take out</button>
                 {/if}
@@ -192,7 +198,9 @@
 
       <section aria-labelledby="send-h">
         <h2 id="send-h">Send a design</h2>
-        {#if !saved.length}
+        {#if !plus}
+          <p class="hint">Sending designs comes with Air Clock Plus. <a href="/account#plus">Get Plus</a></p>
+        {:else if !saved.length}
           <p class="hint">Save a design in Customize and it shows here, ready to send to several screens at once.</p>
         {:else}
           <form class="row" onsubmit={sendTo}>
@@ -212,7 +220,9 @@
 
     <section aria-labelledby="add-h">
       <h2 id="add-h">Add a screen</h2>
-      {#if screens.length >= max}
+      {#if !plus}
+        <p class="hint">My screens comes with Air Clock Plus. <a href="/account#plus">Get Plus</a></p>
+      {:else if screens.length >= max}
         <p class="hint">An account can keep {max} screens. Take one out to add another.</p>
       {:else}
         <form class="row" onsubmit={add} novalidate>

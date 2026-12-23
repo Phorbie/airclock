@@ -3,10 +3,11 @@
 // screen and this account. Screens get names, show whether they're on, and are
 // changed from anywhere: one at a time through the owner's own connection
 // (/api/screens/CODE/live, which the editor uses like a phone), or several at
-// once by sending them a design. Off with accounts.
+// once by sending them a design. Adding, changing and sending need Plus; without
+// it (a refund) the list, renaming and taking screens out still work. Off with accounts.
 
 import { sameOrigin } from './auth';
-import { MAX_SCREENS, body, current, fail, json, type AccountEnv, type ScreenRow } from './accounts';
+import { MAX_SCREENS, body, current, fail, json, needPlus, type AccountEnv, type ScreenRow } from './accounts';
 import { CODE, LINK, LINK_MAX, cleanName, readCode, screenName } from './codes';
 import { OWNER_HEADER, refuse } from './room';
 
@@ -18,6 +19,7 @@ const WHY = {
   taken: ['That screen is in someone else’s My screens.', 409],
 } as const;
 const FULL = `An account can keep ${MAX_SCREENS} screens.`;
+const PLUS = 'My screens comes with Air Clock Plus';
 const room = (env: AccountEnv, code: string) => env.ROOMS.get(env.ROOMS.idFromName(code));
 
 export async function screens(req: Request, env: AccountEnv, url: URL): Promise<Response> {
@@ -37,10 +39,10 @@ export async function screens(req: Request, env: AccountEnv, url: URL): Promise<
   const who = await current(req, env);
   if (!who) return fail('Sign in to change your screens', 401);
   switch (path) {
-    case '/api/screens/add': return add(req, who, env);
+    case '/api/screens/add': return who.plus ? add(req, who, env) : needPlus(PLUS);
     case '/api/screens/rename': return rename(req, who);
     case '/api/screens/remove': return remove(req, who, env);
-    case '/api/screens/send': return sendDesign(req, who, env);
+    case '/api/screens/send': return who.plus ? sendDesign(req, who, env) : needPlus(PLUS);
   }
   return fail('Not found', 404);
 }
@@ -55,6 +57,7 @@ async function list(who: Who, env: AccountEnv) {
       return { code: r.code, name: r.name, kind: r.kind, added: r.added, paired: mine, on: mine && s.online, seen: mine ? s.seen : null };
     }),
     max: MAX_SCREENS,
+    plus: who.plus,
   });
 }
 
@@ -108,6 +111,7 @@ async function liveSocket(req: Request, env: AccountEnv, code: string) {
   if (!CODE.test(code)) return refuse('That isn’t a screen.');
   const who = await current(req, env);
   if (!who) return refuse('Sign in to Air Clock to change your screens.');
+  if (!who.plus) return refuse(`${PLUS}.`);
   if (!(await who.stub.screenRows()).some((r) => r.code === code)) return refuse('That screen isn’t in your My screens.');
   const headers = new Headers(req.headers);
   headers.set(OWNER_HEADER, who.id);

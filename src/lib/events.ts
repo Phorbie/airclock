@@ -75,10 +75,11 @@ async function loadMine(tz: string, days: number): Promise<Feed> {
     throw new LoadError('Offline');
   }
   const j = (await res.json().catch(() => null)) as { name?: string; count?: number; events?: CalEvent[]; problems?: { error: string }[]; error?: string } | null;
-  if (res.status === 401) {
+  if (res.status === 401 || res.status === 402) {
     try {
       localStorage.removeItem(key(MINE, tz, days));
     } catch {}
+    if (res.status === 402) throw new LoadError(j?.error ?? 'Your calendars come with Air Clock Plus');
     throw new LoadError('Sign in to Air Clock on this screen to show your calendars', true);
   }
   if (!res.ok || !j) throw new LoadError(res.status === 404 ? 'Your calendars need an Air Clock account' : (j?.error ?? `Error ${res.status}`));

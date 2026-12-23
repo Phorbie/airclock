@@ -1,9 +1,9 @@
 // Synced designs: /api/designs/sync merges a signed-in browser's saved designs
 // with the ones its account keeps and answers the whole list. The browser's side
-// is src/lib/sync.ts; the merge rules are in design-sync.ts. Off with accounts.
+// is src/lib/sync.ts; the merge rules are in design-sync.ts. Needs Plus; off with accounts.
 
 import { sameOrigin } from './auth';
-import { body, current, fail, json, type AccountEnv } from './accounts';
+import { body, current, fail, json, needPlus, type AccountEnv } from './accounts';
 import { MAX_SYNC_BYTES, cleanSync } from './design-sync';
 
 export async function designs(req: Request, env: AccountEnv, url: URL): Promise<Response> {
@@ -13,6 +13,7 @@ export async function designs(req: Request, env: AccountEnv, url: URL): Promise<
   if (!sameOrigin(req)) return fail('Forbidden', 403);
   const who = await current(req, env);
   if (!who) return fail('Sign in to keep your designs in your account', 401);
+  if (!who.plus) return needPlus('Your designs on every browser come with Air Clock Plus');
   const now = Date.now();
   const b = cleanSync(await body(req, MAX_SYNC_BYTES), now);
   if (!b) return fail('That isn’t a list of designs', 400);
