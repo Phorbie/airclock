@@ -2,11 +2,12 @@
  * The Worker's features end to end, against it running on this machine (wrangler
  * dev, which also serves dist/): a screen pairs, a phone types its code and edits
  * it, and each sees the other's changes, also after the screen reloads. Then the
- * Events widget reads a calendar this script serves, through /api/ics.
+ * Events widget reads a calendar this script serves, through /api/ics. Last, an
+ * open screen is counted (/api/count) and the count read back (/api/stats).
  *
  *   npm run build && node scripts/pair.mjs        starts wrangler dev on a free port
  *   BASE=http://localhost:8787/ node scripts/pair.mjs    uses one already running
- *                                                        (with --var ALLOW_PRIVATE:1)
+ *                     (with --var ALLOW_PRIVATE:1 --var STATS_KEY:test-key)
  */
 import { chromium, devices } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -31,7 +32,7 @@ let wrangler;
 let base = process.env.BASE;
 if (!base) {
   const port = await freePort();
-  wrangler = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--var', 'ALLOW_PRIVATE:1', '--log-level', 'error'], {
+  wrangler = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--var', 'ALLOW_PRIVATE:1', '--var', 'STATS_KEY:test-key', '--log-level', 'error'], {
     env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' },
     stdio: ['ignore', 'ignore', 'inherit'],
     detached: true,
@@ -206,6 +207,90 @@ try {
   check('a reloaded clock shows the kept list, even offline', await until(() => list.getByText('Piano lesson').isVisible(), 8000));
   check('no errors on the calendar clock', !clock.errors.filter((e) => !/api\/ics/.test(e)).length, clock.errors.join(' | '));
   await clock.context.close();
+
+  // ---- counting open screens
+  {
+    const origin = new URL(base).origin;
+    const ping = { k: 'open', d: 'tv', l: 'desk', h: 0, r: 1, v: 0 };
+    const post = (body, from = origin) =>
+      fetch(new URL('api/count', base), { method: 'POST', headers: { 'content-type': 'application/json', origin: from }, body: JSON.stringify(body) });
+    check('a ping from another site is refused', (await post(ping, 'https://example.com')).status === 403);
+    check('a ping that makes no sense is refused', (await post({ ...ping, k: 'visit' })).status === 400);
+    check('the stats need their key', (await fetch(new URL('api/stats', base))).status === 401);
+    // A person's browser: automated ones are not counted, so this one pretends.
+    const person = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 720 } });
+    await person.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
+      localStorage.setItem('ac:seen', '1');
+    });
+    const sp = await person.newPage();
+    await sp.clock.install();
+    const opened = sp.waitForRequest((r) => r.url().endsWith('/api/count'), { timeout: 8000 }).catch(() => null);
+    await sp.goto(new URL('?p=railway', base).href, { waitUntil: 'load' });
+    const first = await opened;
+    const sent = first?.postDataJSON() ?? {};
+    check('an open screen says so: its kind, look and time open, nothing else', sent.k === 'open' && sent.d === 'computer' && sent.l === 'railway' && Object.keys(sent).sort().join() === 'd,h,k,l,r,v', JSON.stringify(sent));
+    check('and hears how often to ping', (await (await first?.response())?.json())?.rate === 1);
+    const hourly = sp.waitForRequest((r) => r.url().endsWith('/api/count'), { timeout: 8000 }).catch(() => null);
+    await sp.clock.fastForward('01:00:01');
+    const again = (await hourly)?.postDataJSON() ?? {};
+    check('an hour later, still open and in view, it says so again', again.k === 'hour' && again.h === 1, JSON.stringify(again));
+    await (await hourly)?.response();
+    await person.close();
+    // Asking not to be tracked: no ping at all.
+    const gpc = await browser.newContext({ serviceWorkers: 'block' });
+    await gpc.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
+      Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true });
+      localStorage.setItem('ac:seen', '1');
+    });
+    const gp = await gpc.newPage();
+    let pinged = false;
+    gp.on('request', (r) => (pinged ||= r.url().endsWith('/api/count')));
+    await gp.goto(new URL('?p=railway', base).href, { waitUntil: 'load' });
+    await wait(2500);
+    check('a browser with Global Privacy Control is never counted', !pinged);
+    await gpc.close();
+    // Turned off on the privacy page: no ping either.
+    const quiet = await browser.newContext({ serviceWorkers: 'block' });
+    await quiet.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
+      localStorage.setItem('ac:seen', '1');
+    });
+    const qp = await quiet.newPage();
+    await qp.goto(new URL('privacy', base).href, { waitUntil: 'load' });
+    const toggle = qp.getByRole('switch', { name: 'Count this screen' });
+    check('the privacy page says this screen is counted', (await toggle.isChecked()) && (await qp.getByText('Screens in this browser are counted.').isVisible()));
+    await toggle.click();
+    check('and its switch turns that off', await qp.getByText('Screens in this browser are not counted.').isVisible());
+    let quietPing = false;
+    qp.on('request', (r) => (quietPing ||= r.url().endsWith('/api/count')));
+    await qp.goto(new URL('?p=railway', base).href, { waitUntil: 'load' });
+    await wait(2500);
+    check('then the clock in that browser is never counted', !quietPing);
+    await qp.goto(new URL('privacy', base).href, { waitUntil: 'load' });
+    check('and the page remembers', !(await qp.getByRole('switch', { name: 'Count this screen' }).isChecked()));
+    await quiet.close();
+    const key = process.env.STATS_KEY ?? 'test-key';
+    const report = await (await fetch(new URL('api/stats', base), { headers: { authorization: `Bearer ${key}` } })).json();
+    check('the stats count the screen and its look', report.week.opens >= 1 && report.week.hours >= 1 && report.week.look.some((l) => l.key === 'railway'), JSON.stringify(report.week));
+    check('and the hour it ran', report.hours.slice(-2).some((h) => h.screens >= 1), JSON.stringify(report.hours.slice(-2)));
+    // The stats page, with a wrong key and then the right one.
+    const owner = await open('stats');
+    const op = owner.page;
+    await op.getByLabel('Stats key').fill('not-the-key');
+    await op.getByRole('button', { name: 'Show stats' }).click();
+    check('the stats page refuses a wrong key', await until(() => op.getByText('That key is wrong.').isVisible()));
+    await op.getByLabel('Stats key').fill(key);
+    await op.getByRole('button', { name: 'Show stats' }).click();
+    check('and with the key shows the screens', await until(() => op.getByText('Screens open in the last hour').isVisible(), 8000));
+    check('with both charts and their tables', (await op.getByRole('slider').count()) === 2 && (await op.getByText('Show as a table').count()) >= 4);
+    check('and the look the screen had', await op.locator('.meters').getByText('Railway', { exact: true }).isVisible());
+    await op.reload({ waitUntil: 'load' });
+    check('and keeps the key on this device', await until(() => op.getByText('Screens open in the last hour').isVisible(), 8000));
+    check('no errors on the stats page', !owner.errors.length, owner.errors.join(' | '));
+    await owner.context.close();
+  }
 } catch (e) {
   console.error(e);
   failed++;

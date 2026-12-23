@@ -1,0 +1,120 @@
+---
+/**
+ * What leaves a screen running Air Clock, and the switch that stops it being
+ * counted. Keep this page in step with lib/count.ts, worker/stats.ts and the
+ * Worker's routes whenever they change.
+ */
+import Doc from '../layouts/Doc.astro';
+import { OFF } from '../lib/count';
+---
+
+<Doc title="Privacy · Air Clock" description="Air Clock has no accounts, cookies, ads or tracking. Here is everything that leaves your screen, and why.">
+  <h1>Privacy</h1>
+  <p class="lead">Air Clock has no accounts, no cookies, no ads and no tracking. Here is everything that leaves your screen, and why.</p>
+
+  <section class="prose">
+    <h2 id="counting">Counting open screens</h2>
+    <p>To learn how many people use Air Clock, and on what, a clock tells airclock.net when it opens, then once an hour while it
+      stays open and in view. Each time it says only:</p>
+    <ul>
+      <li>what kind of screen it is: a TV, computer, tablet or phone;</li>
+      <li>its starting look: a look’s name from the link, such as <code>desk</code>, or simply “custom” for a design of your own,
+        never the design, its text or its places;</li>
+      <li>how many hours it has been open;</li>
+      <li>whether the browser needs the older-browser build.</li>
+    </ul>
+    <p>The country is read from the connection; the connection’s address is not kept. There are no cookies and no IDs, so
+      nothing tells one screen from another: each check-in only adds to a total for that hour, and the totals are deleted
+      after 400 days. A phone editing a paired screen is counted once, as a phone editing.</p>
+    <p>Browsers with Global Privacy Control or Do Not Track turned on are never counted, and neither are automated ones.</p>
+    <div class="count">
+      <p class="refused" hidden><strong>This browser asks sites not to track it, so its screens are never counted.</strong></p>
+      <div class="choice">
+        <label><input type="checkbox" role="switch" checked /><span>Count this screen</span></label>
+        <p class="state" aria-live="polite"><span class="on">Screens in this browser are counted.</span><span class="off" hidden>Screens in this browser are not counted.</span>{' '}
+          The choice is kept in this browser only; set it on each screen.</p>
+      </div>
+    </div>
+
+    <h2>What else leaves your screen</h2>
+    <dl>
+      <dt>Weather</dt>
+      <dd>A weather widget or background asks <a href="https://open-meteo.com">Open-Meteo</a> for the forecast at the place
+        you chose, or at this device’s location if you allow it. Searching for a place in Customize asks Open-Meteo too.</dd>
+      <dt>Fonts</dt>
+      <dd>A font that isn’t built in comes from Google Fonts.</dd>
+      <dt>Your calendar</dt>
+      <dd>An Events widget fetches your calendar through airclock.net, which passes it straight on and keeps nothing. The
+        calendar’s address is part of the clock’s link, so share that link only with people who may see your events.</dd>
+      <dt>Pairing</dt>
+      <dd>Editing a screen from your phone passes through airclock.net, which keeps only the paired screen’s latest design,
+        and deletes it 30 days after the screen and phone are last connected.</dd>
+      <dt>A picture from a link</dt>
+      <dd>A background picture given as a web address is loaded from that address.</dd>
+    </dl>
+
+    <h2>What stays on this device</h2>
+    <p>Photos for the photo frame, alarms, saved designs and Keep this screen on stay in this browser and are never part of a
+      link or sent anywhere. Designs themselves live in their links: whoever has a link can open that design.</p>
+
+    <h2>Where it runs</h2>
+    <p>airclock.net is served by Cloudflare, which handles every request on its way.</p>
+
+    <p class="updated">Last changed December 23, 2026.</p>
+  </section>
+</Doc>
+
+<!-- The choice lives in localStorage, where the clock reads it before it ever pings (lib/count.ts). -->
+<script is:inline define:vars={{ OFF }}>
+  (function () {
+    var box = document.querySelector('.count');
+    var input = box.querySelector('input');
+    var gpc = navigator.globalPrivacyControl === true || navigator.doNotTrack === '1';
+    if (gpc) {
+      box.querySelector('.refused').hidden = false;
+      box.querySelector('.choice').hidden = true;
+      return;
+    }
+    function show(on) {
+      input.checked = on;
+      box.querySelector('.on').hidden = !on;
+      box.querySelector('.off').hidden = on;
+    }
+    try {
+      show(localStorage.getItem(OFF) !== 'off');
+    } catch (e) {}
+    input.addEventListener('change', function () {
+      try {
+        if (input.checked) localStorage.removeItem(OFF);
+        else localStorage.setItem(OFF, 'off');
+      } catch (e) {}
+      show(input.checked);
+    });
+  })();
+</script>
+
+<style>
+  .count { margin: 16px 0 8px; padding: 14px 16px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+  .count p { margin: 0; }
+  .count [hidden] { display: none; }
+  .count label { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+  .count input {
+    appearance: none; -webkit-appearance: none; margin: 0; width: 40px; height: 24px; border-radius: 12px; position: relative;
+    cursor: pointer; background: var(--faint); transition: background 0.15s;
+  }
+  .count input::after {
+    content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--paper); transition: transform 0.15s;
+  }
+  .count input:checked { background: var(--ink); }
+  .count input:checked::after { transform: translateX(16px); }
+  .count input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .count .state { margin-top: 6px; color: var(--muted); font-size: 14px; }
+  .prose { max-width: 66ch; }
+  h2 { font-size: 22px; font-weight: 600; margin: 40px 0 8px; }
+  ul { padding-left: 1.2em; }
+  li { margin: 4px 0; }
+  dt { font-weight: 600; margin-top: 14px; }
+  dd { margin: 2px 0 0; }
+  .updated { margin-top: 40px; color: var(--muted); font-size: 14px; }
+</style>

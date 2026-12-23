@@ -219,8 +219,9 @@ v2 is a rewrite. Compared with v1:
   wrong address gets a page that leads back, and shared links show a card image
   (`npm run card` draws it).
 
-- **A phone for a remote, and your calendar.** The only parts with a server, a
-  small Cloudflare Worker (`worker/index.ts`) that answers `/api/*` and nothing else:
+- **A phone for a remote, your calendar, and a count of open screens.** The only
+  parts with a server, a small Cloudflare Worker (`worker/index.ts`) that answers
+  `/api/*` and nothing else:
   - **Edit from your phone.** The phone button beside Customize (or Pair a phone
     under Share, or Set it up from your phone on the start screen) shows a QR code
     and an eight-character code. Scan it or type it at `/pair`, and the phone opens
@@ -239,6 +240,28 @@ v2 is a rewrite. Compared with v1:
     exceptions and moved instances), refreshes every 15 minutes and keeps the list
     for a reload or an outage. Until an address is set it shows sample events. The
     address is part of the link, and Share says so.
+  - **Counting open screens.** To learn how many screens run Air Clock and on what,
+    the built clock (`src/lib/count.ts`) posts to `/api/count` when it opens and
+    once an hour while it is open and in view: the kind of screen (TV, computer,
+    tablet, phone), its starting look (a preset id, `custom` or `default`), hours
+    open, and whether it is an old browser. No cookies, no IDs; the Worker adds the
+    country and adds each ping to an hourly total in a Durable Object's SQLite
+    (`worker/stats.ts`), kept 400 days. Screens with Global Privacy Control or Do
+    Not Track, automated browsers, and screens switched off on `/privacy` never
+    ping. To stay inside the free Worker plan, pings are sampled once screens are
+    many: each answer says how often to ping (1, 1/2, 1/4…, aiming at 1,500 pings
+    an hour), and each ping counts for 1/rate.
+  - **Stats** at `/stats` (unlinked, not indexed): screens open each hour over two
+    weeks, opens each day over 30 days, and the last week by kind of screen, look,
+    country, time open and browser. It needs the `STATS_KEY` secret: in Cloudflare,
+    Workers & Pages → airclock → Settings → Variables and Secrets, add a secret
+    named `STATS_KEY`, then enter the same value on the page (kept in that browser).
+    Until the secret exists, `/api/stats` answers 404.
+  - **Privacy** at `/privacy` says all of this in plain words and has the switch
+    that stops counting a screen. Linked from Help and every site page's footer.
+  - **Support Air Clock.** Set `SUPPORT_URL` in `src/lib/support.ts` and a quiet
+    link appears in Help and the site pages' footers; never on the clock itself.
+    Empty, it shows nowhere.
 
 - **Old screens too.** The page is compiled for Chrome 69, Safari 12 and Firefox
   68, so an old iPad or a smart TV can be the clock. A few lines in the page's
@@ -297,16 +320,18 @@ npx wrangler dev     # the built site with the Worker (pairing, calendars) on ht
 
 `npm run dev` serves the site without the Worker: pairing and the Events widget's
 calendars need `wrangler dev` (after `npm run build`). Locally, add
-`--var ALLOW_PRIVATE:1` to let `/api/ics` fetch calendars on this machine.
+`--var ALLOW_PRIVATE:1` to let `/api/ics` fetch calendars on this machine, and
+`--var STATS_KEY:<any value>` to open `/stats`. Screens are counted only in the
+built site, so `npm run dev` never pings.
 
 | Script | What it does |
 | --- | --- |
-| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks |
+| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks, counting pings, sampling rates and the stats report |
 | `npm run size` | Fails when the JS the clock page loads exceeds 48 KB gzipped; lists the lazy chunks and the old-browser runtime. A tripwire for code that should load on demand |
 | `npm run speed` | Opens seven kinds of page fresh with the processor slowed 6×, and fails when one takes over 2 s to show the time |
 | `npm run smoke` | The start screen, keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline, the gallery, the reference and help |
 | `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save; then a free layout: switching to it in place, drag, edge resize, keys, line up, a new widget in a free spot, undo, and back to Auto. `SHOTS=1` also writes `screens/editor/*.png` |
-| `npm run pair` | Starts the Worker locally (`wrangler dev`) and checks pairing with two browsers (a screen and a phone, both ways, through a reload, wrong codes, stop pairing), `/api/ics`, and the Events widget added in the editor with a calendar served locally, also offline after a reload |
+| `npm run pair` | Starts the Worker locally (`wrangler dev`) and checks pairing with two browsers (a screen and a phone, both ways, through a reload, wrong codes, stop pairing), `/api/ics`, and the Events widget added in the editor with a calendar served locally, also offline after a reload; then counting: what an open screen sends and an hour later, refused pings, Global Privacy Control and the privacy switch, and the stats page with a wrong key and the right one |
 | `npm run screens` | Every preset at six viewports (phone, phone landscape, tablet, Pi 800×480, TV, ultrawide) with a fixed time and mocked weather; checks for console errors, widgets off screen or overlapping, and a center that fills too little. Writes `screens/*.png`, contact sheets and `report.json` |
 | `npm run icons` | Renders the app icons |
 | `npm run card` | Draws the social card (`public/card.png`) from a preset on the built site |
@@ -381,10 +406,12 @@ src/components/pair/     pairing, both ends: the screen's sheet and the phone's 
 src/editor/              the editor (lazy): panel, overlays (slots, and the grid for
                          free layouts), controls, place search, Surprise me
 src/pages/               the clock, the gallery (presets), every option (reference),
-                         typing a pairing code (pair) and the not-found page;
+                         typing a pairing code (pair), privacy, stats (private)
+                         and the not-found page;
                          src/layouts/Doc.astro frames all but the clock
 worker/                  the Cloudflare Worker for /api/*: pairing rooms (a Durable
-                         Object) and the calendar fetcher
+                         Object), the calendar fetcher, and counting open screens
+                         (stats.ts: checking pings, sampling, the stats report)
 src/legacy/              old browsers: the loader in the page's head, the runtime it
                          loads, and the build step that adds stylesheet fallbacks
 ```

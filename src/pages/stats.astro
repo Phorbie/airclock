@@ -1,0 +1,16 @@
+---
+/**
+ * Private: how many screens are open, read with the Worker's STATS_KEY. Not
+ * linked from anywhere and kept out of search engines.
+ */
+import Doc from '../layouts/Doc.astro';
+---
+
+<Doc title="Stats · Air Clock" description="How many Air Clock screens are open." noindex>
+  <h1>Stats</h1>
+  <div id="stats"></div>
+</Doc>
+
+<script>
+  void import('../components/stats/mount').then((m) => m.default(document.getElementById('stats')!));
+</script>

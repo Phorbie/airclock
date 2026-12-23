@@ -190,15 +190,21 @@
     addEventListener('popstate', onNav);
     addEventListener('hashchange', onNav);
 
-    // The offline cache, and new deploys on screens that stay open for weeks.
+    // The offline cache, new deploys on screens that stay open for weeks, and
+    // counting open screens (no cookies, no ID: lib/count.ts).
     let stopUpdates: (() => void) | undefined;
-    if (import.meta.env.PROD) void import('../lib/updates').then((u) => (stopUpdates = u.watchUpdates()));
+    let stopCount: (() => void) | undefined;
+    if (import.meta.env.PROD) {
+      void import('../lib/updates').then((u) => (stopUpdates = u.watchUpdates()));
+      void import('../lib/count').then((c) => (stopCount = c.countScreen(remote)));
+    }
     return () => {
       removeEventListener('ac:place', onPlace);
       removeEventListener('ac:pair', onPair);
       removeEventListener('popstate', onNav);
       removeEventListener('hashchange', onNav);
       stopUpdates?.();
+      stopCount?.();
     };
   });
 </script>

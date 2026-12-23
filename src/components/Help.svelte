@@ -8,6 +8,7 @@
   import '../editor/editor.css';
   import Icon from '../editor/Icon.svelte';
   import { installArrows } from '../lib/spatial';
+  import { SUPPORT_URL } from '../lib/support';
 
   let { onclose }: { onclose: () => void } = $props();
   type Tab = 'basics' | 'keys' | 'guides';
@@ -100,7 +101,7 @@
           <dt>Your calendar</dt>
           <dd>Add an <strong>Events</strong> widget and give it your calendar’s .ics address (Google, iCloud and Outlook all have one) to see what’s next. The address is part of the clock’s link, so share that link only with people who may see your events.</dd>
           <dt>Nothing to sign up for</dt>
-          <dd>Designs travel in their links. Alarms, photos and Keep this screen on stay on this device and are never part of a link. Pairing passes through airclock.net, which keeps only the paired screen’s latest design.</dd>
+          <dd>Designs travel in their links. Alarms, photos and Keep this screen on stay on this device and are never part of a link. Pairing passes through airclock.net, which keeps only the paired screen’s latest design. Open screens are counted, without cookies or IDs; <a href="/privacy">Privacy</a> says how, and turns it off.</dd>
           <dt>Changes through the day</dt>
           <dd>Scenes, near the end of Customize, give one design other looks by time, weekday, sunrise and sunset, or screen shape: a dim red clock after dark, a calendar at weekends.</dd>
           <dt>By the bed</dt>
@@ -111,6 +112,8 @@
         <p class="links">
           <a href="/presets">All the looks</a>
           <a href="/reference">Every option</a>
+          <a href="/privacy">Privacy</a>
+          {#if SUPPORT_URL}<a href={SUPPORT_URL}>Support Air Clock</a>{/if}
         </p>
       {:else if tab === 'keys'}
         <h3>On the clock</h3>
@@ -193,8 +196,8 @@
   .facts dt { font-weight: 600; margin-top: 8px; }
   .facts dt:first-child { margin-top: 0; }
   .facts dd { margin: 0; color: var(--ui-muted); }
-  .links { display: flex; gap: 16px; margin: 14px 0 0; }
-  .links a { color: var(--ui-accent); }
+  .links { display: flex; flex-wrap: wrap; gap: 16px; margin: 14px 0 0; }
+  .links a, dd a { color: var(--ui-accent); }
   .keys { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; align-items: baseline; }
   .keys dd { margin: 0; color: var(--ui-muted); }
   kbd {

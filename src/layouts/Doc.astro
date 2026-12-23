@@ -5,6 +5,7 @@
  * theme and the live previews.
  */
 import { LOADER } from '../legacy/loader';
+import { SUPPORT_URL } from '../lib/support';
 import '../styles/fonts.css';
 import '../styles/global.css';
 
@@ -12,8 +13,10 @@ interface Props {
   title: string;
   description: string;
   here?: 'gallery' | 'reference' | '';
+  /** Kept out of search engines (the private stats page). */
+  noindex?: boolean;
 }
-const { title, description, here = '' } = Astro.props;
+const { title, description, here = '', noindex = false } = Astro.props;
 ---
 
 <!doctype html>
@@ -24,6 +27,7 @@ const { title, description, here = '' } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <meta name="color-scheme" content="dark light" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta property="og:title" content={title} />
@@ -45,6 +49,10 @@ const { title, description, here = '' } = Astro.props;
           Frohn). Coastlines and city locations from <a href="https://www.naturalearthdata.com">Natural Earth</a>. The
           sun, moon and planets, Mars time and star time are worked out on your device.{' '}
           <a href="/third-party.txt">Notices</a>.</p>
+        <p class="more">
+          <a href="/privacy">Privacy</a>
+          {SUPPORT_URL && <a href={SUPPORT_URL}>Support Air Clock</a>}
+        </p>
       </footer>
     </main>
   </body>
@@ -70,5 +78,6 @@ const { title, description, here = '' } = Astro.props;
   .top a:hover, .top a[aria-current] { text-decoration-color: currentColor; }
   .brand { margin-right: auto; font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; text-decoration: none; }
   .brand span { color: var(--accent); padding: 0 0.06em; }
+  .more { display: flex; gap: 18px; }
   footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--faint); color: var(--muted); font-size: 14px; }
 </style>

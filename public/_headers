@@ -14,3 +14,7 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(self), screen-wake-lock=(self), fullscreen=(self)
+
+/stats
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-cache

@@ -1,6 +1,6 @@
 // The airclock.net Worker. The site itself is static files that Cloudflare serves
 // without running this code; only /api/* reaches it (see run_worker_first in
-// wrangler.jsonc). Two jobs:
+// wrangler.jsonc). Three jobs:
 //
 //   /api/pair/CODE  A phone edits a wall screen. Both open a WebSocket to the same
 //                   room, a Durable Object, which passes the design link between them.
@@ -9,15 +9,21 @@
 //                   fetches it, checks it is a calendar, and caches it for 5 minutes.
 //                   The clock reads the file on the device: parsing a big calendar
 //                   takes longer than a free Worker may spend on one request.
+//   /api/count      Open screens say they are open, with no ID (see stats.ts), and
+//   /api/stats      the owner reads the counts with the STATS_KEY secret (/stats).
 
 import { DurableObject } from 'cloudflare:workers';
+import { BUDGET, hourOf, rateFor, readPing, summarize, type Ping, type Report, type Row } from './stats';
 import { calendarUrl } from './urls';
 
 export interface Env {
   ASSETS: Fetcher;
   ROOMS: DurableObjectNamespace<Room>;
+  STATS: DurableObjectNamespace<Stats>;
   /** '1' lets /api/ics fetch localhost and private addresses: only for local tests. */
   ALLOW_PRIVATE?: string;
+  /** The password for /api/stats, set as a secret in Cloudflare. Without it the stats stay closed. */
+  STATS_KEY?: string;
 }
 
 /** Pairing codes: 8 characters of Crockford base 32 (no I, L, O or U). */
@@ -32,6 +38,8 @@ export default {
     const pair = url.pathname.match(/^\/api\/pair\/([^/]+)$/);
     if (pair) return room(req, env, pair[1].toUpperCase());
     if (url.pathname === '/api/ics') return ics(req, env, ctx, url);
+    if (url.pathname === '/api/count') return count(req, env);
+    if (url.pathname === '/api/stats') return stats(req, env);
     if (url.pathname.startsWith('/api/')) return text('Not found', 404);
     return env.ASSETS.fetch(req);
   },
@@ -59,6 +67,107 @@ function sameSite(origin: string, url: string) {
     return a.host === b.host || a.hostname === 'localhost' || a.hostname === '127.0.0.1';
   } catch {
     return false;
+  }
+}
+
+// ---------------------------------------------------------------- counts
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+
+const stats1 = (env: Env) => env.STATS.get(env.STATS.idFromName('all'));
+
+async function count(req: Request, env: Env) {
+  if (req.method !== 'POST') return text('Method not allowed', 405);
+  const origin = req.headers.get('origin');
+  if (!origin || !sameSite(origin, req.url)) return text('Forbidden', 403);
+  const raw = await req.text();
+  if (raw.length > 512) return text('Too big', 413);
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return text('Expected JSON', 400);
+  }
+  const ping = readPing(body);
+  if (typeof ping === 'string') return text(ping, 400);
+  const country = (req as Request & { cf?: { country?: string } }).cf?.country;
+  const rate = await stats1(env).count(ping, typeof country === 'string' && /^[A-Z]{2}$/.test(country) ? country : 'XX');
+  return json({ rate });
+}
+
+async function stats(req: Request, env: Env) {
+  if (req.method !== 'GET') return text('Method not allowed', 405);
+  if (!env.STATS_KEY) return text('Stats are not set up: add a STATS_KEY secret to the Worker', 404);
+  const given = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+  if (!(await same(given, env.STATS_KEY))) return text('Wrong key', 401);
+  return json(await stats1(env).report(Date.now()));
+}
+
+/** Compares two strings in constant time, by their hashes. */
+async function same(a: string, b: string) {
+  const enc = new TextEncoder();
+  const [x, y] = await Promise.all([a, b].map((s) => crypto.subtle.digest('SHA-256', enc.encode(s))));
+  return crypto.subtle.timingSafeEqual(x, y);
+}
+
+const KEEP_DAYS = 400;
+
+/**
+ * The counts: one row per hour and kind of ping, in this object's SQLite. One
+ * instance holds them all, which is plenty: the rate keeps pings to about 1,500 an
+ * hour. Rows older than KEEP_DAYS are dropped once a day.
+ */
+export class Stats extends DurableObject<Env> {
+  private hour = '';
+  /** Counted pings this hour and last hour, for the rate. */
+  private now = 0;
+  private last = 0;
+  private alarmSet = false;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS counts (
+      hour TEXT NOT NULL, kind TEXT NOT NULL, device TEXT NOT NULL, look TEXT NOT NULL,
+      country TEXT NOT NULL, open TEXT NOT NULL, legacy INTEGER NOT NULL,
+      pings INTEGER NOT NULL, weight REAL NOT NULL,
+      PRIMARY KEY (hour, kind, device, look, country, open, legacy)
+    ) WITHOUT ROWID`);
+  }
+
+  /** Counts a ping; answers the rate screens should ping at from now on. */
+  async count(p: Ping, country: string, at = Date.now()): Promise<number> {
+    const hour = hourOf(at);
+    if (hour !== this.hour) {
+      // A new hour, or a fresh start: read the totals back rather than trust memory.
+      const sum = (h: string) =>
+        (this.ctx.storage.sql.exec<{ w: number | null }>('SELECT SUM(weight) AS w FROM counts WHERE hour = ?', h).one().w ?? 0);
+      this.last = sum(hourOf(at - 3600_000));
+      this.now = sum(hour);
+      this.hour = hour;
+    }
+    this.ctx.storage.sql.exec(
+      `INSERT INTO counts VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+       ON CONFLICT DO UPDATE SET pings = pings + 1, weight = weight + excluded.weight`,
+      hour, p.kind, p.device, p.look, country, p.open, p.legacy, p.weight,
+    );
+    this.now += p.weight;
+    if (!this.alarmSet) {
+      if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(at + 24 * 3600_000);
+      this.alarmSet = true;
+    }
+    return rateFor(this.now, this.last, (at % 3600_000) / 3600_000, BUDGET);
+  }
+
+  async report(at: number): Promise<Report> {
+    const since = hourOf(at - 31 * 24 * 3600_000);
+    const rows = this.ctx.storage.sql.exec<Row & Record<string, SqlStorageValue>>('SELECT * FROM counts WHERE hour >= ?', since).toArray();
+    return summarize(rows, at);
+  }
+
+  async alarm() {
+    this.ctx.storage.sql.exec('DELETE FROM counts WHERE hour < ?', hourOf(Date.now() - KEEP_DAYS * 24 * 3600_000));
+    await this.ctx.storage.setAlarm(Date.now() + 24 * 3600_000);
   }
 }
 
