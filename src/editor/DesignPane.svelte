@@ -135,6 +135,7 @@
       case 'earth':
         return p.lights ? 'With city lights' : 'Day and night';
       case 'events':
+        if (p.from === 'account') return 'Your calendars';
         return p.url ? String(p.url).replace(/^\w+:\/\/(?:www\.)?([^/]+).*$/, '$1') : 'Sample events';
       default:
         return '';

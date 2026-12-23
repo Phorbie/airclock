@@ -1,6 +1,6 @@
 <!--
-  What's next on a calendar: the coming events from its .ics address, grouped by
-  day, with what's under way now marked. Refreshes every 15 minutes and keeps the
+  What's next on a calendar: the coming events from its .ics address, or from
+  your calendars (the signed-in account's), grouped by day, with what's under way now marked. Refreshes every 15 minutes and keeps the
   last list for a reload or an outage (lib/events). Until an address is set it
   shows sample events and says where to add one.
 -->
@@ -8,7 +8,7 @@
   import { onMount } from 'svelte';
   import { useTicker } from '../../lib/ticker.svelte';
   import { fmt, parts, zoneTz } from '../../lib/time';
-  import { cached, load, REFRESH, sample, upcoming, type CalEvent, type Feed } from '../../lib/events';
+  import { cached, load, LoadError, MINE, REFRESH, sample, upcoming, type CalEvent, type Feed } from '../../lib/events';
   import type { Zone } from '../../lib/schema';
   import type { EventsProps } from '../../lib/schema-more';
   const ticker = useTicker();
@@ -18,7 +18,9 @@
   onMount(() => ticker.use());
 
   const tz = $derived(zoneTz(p.zone === 'clock' ? firstZone : p.zone) ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const url = $derived(p.url.trim());
+  const mine = $derived(p.from === 'account');
+  const url = $derived(mine ? MINE : p.url.trim());
+  let signedOut = $state(false);
   // Once a minute is plenty for a list of events.
   const minute = $derived(Math.floor(ticker.now / 60_000) * 60_000);
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -34,6 +36,7 @@
   $effect(() => {
     const u = url, zone = tz, days = p.days;
     error = '';
+    signedOut = false;
     if (!u) {
       feed = null;
       return;
@@ -45,7 +48,12 @@
     const go = () =>
       load(u, zone, days).then(
         (f) => gone || ((feed = f), (error = '')),
-        (e: Error) => gone || (error = e.message),
+        (e: Error) => {
+          if (gone) return;
+          error = e.message;
+          // Signed out: stop showing the account's events on this screen.
+          if (e instanceof LoadError && e.signedOut) (feed = null), (signedOut = true);
+        },
       );
     // A list fresh from the cache waits out its 15 minutes; a new address waits for typing to stop.
     const age = kept ? Date.now() - kept.at : Infinity;
@@ -120,8 +128,10 @@
   {/if}
   {#if !url}
     <button class="note" onclick={place}>Sample events. Add your calendar’s address</button>
+  {:else if signedOut}
+    <a class="note" href="/account">{error}</a>
   {:else if error && !feed}
-    <p class="note">Couldn’t load the calendar: {error}</p>
+    <p class="note">{mine ? error : `Couldn’t load the calendar: ${error}`}</p>
   {/if}
 </div>
 
@@ -150,5 +160,5 @@
     text-align: left;
     cursor: pointer;
   }
-  button.note { text-decoration: underline; text-underline-offset: 0.2em; }
+  button.note, a.note { text-decoration: underline; text-underline-offset: 0.2em; }
 </style>

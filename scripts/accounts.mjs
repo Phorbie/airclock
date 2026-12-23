@@ -3,7 +3,8 @@
  * which also serves dist/) with ACCOUNTS on. Sign-in codes are read from what
  * wrangler dev prints instead of sending email; a passkey comes from Chromium's
  * virtual authenticator; and a small stand-in for Google runs on this machine
- * (GOOGLE_BASE, honored only with ALLOW_PRIVATE=1).
+ * (GOOGLE_BASE, honored only with ALLOW_PRIVATE=1), for signing in and for Google
+ * Calendar, which also serves a calendar file for adding a calendar address.
  *
  *   npm run build && node scripts/accounts.mjs
  *   SHOTS=1 node scripts/accounts.mjs      also saves screens/account-*.png
@@ -35,14 +36,49 @@ async function freePort() {
 // ---------------------------------------------------------------- a stand-in for Google
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const hex = () => randomBytes(12).toString('hex');
+const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
 /** Who "Google" says is signing in next. */
 let googleUser = { sub: 'g-100', email: 'ada@gmail.example', name: 'Ada' };
+/** false: the person unticks seeing calendars on Google's screen. */
+let calendarAllowed = true;
 const grants = new Map();
+// Calendar tokens: refresh and access token to whose calendars they read.
+const refreshTokens = new Map();
+const accessTokens = new Map();
+const revoked = [];
+let refreshes = 0;
+
+// Each Google account's calendars, and their events, from now.
+const HOUR = 3600_000;
+const iso = (ms) => new Date(ms).toISOString();
+const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const calendarsOf = (email) => [
+  { id: email, summary: email, primary: true, backgroundColor: '#4285f4' },
+  { id: 'family@group.calendar.google.com', summary: 'Family', backgroundColor: '#0b8043' },
+];
+const eventsOf = (id) =>
+  id === 'family@group.calendar.google.com'
+    ? [{ summary: 'Dinner at Grandma’s', start: { date: day(1) }, end: { date: day(2) } }]
+    : [
+        { summary: 'Standup', location: 'Room 4', start: { dateTime: iso(Date.now() + 2 * HOUR) }, end: { dateTime: iso(Date.now() + 2.25 * HOUR) } },
+        { summary: 'Skipped meeting', start: { dateTime: iso(Date.now() + 3 * HOUR) }, end: { dateTime: iso(Date.now() + 4 * HOUR) }, attendees: [{ self: true, responseStatus: 'declined' }] },
+        { status: 'cancelled', summary: 'Called off', start: { dateTime: iso(Date.now() + 5 * HOUR) }, end: { dateTime: iso(Date.now() + 6 * HOUR) } },
+      ];
+const stamp = (ms) => iso(ms).replace(/[-:]/g, '').replace(/\.\d+/, '');
+const ICS = () =>
+  ['BEGIN:VCALENDAR', 'VERSION:2.0', 'X-WR-CALNAME:Book club', 'BEGIN:VEVENT', 'UID:book-1',
+    `DTSTART:${stamp(Date.now() + 3 * 86_400_000)}`, `DTEND:${stamp(Date.now() + 3 * 86_400_000 + 2 * HOUR)}`,
+    'SUMMARY:Book club meets', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+
+const sendJson = (res, status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
 const google = createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
+  let raw = '';
+  for await (const c of req) raw += c;
   if (u.pathname === '/auth') {
-    const code = randomBytes(12).toString('hex');
-    grants.set(code, { ...googleUser, nonce: u.searchParams.get('nonce'), challenge: u.searchParams.get('code_challenge'), client: u.searchParams.get('client_id') });
+    const code = hex();
+    grants.set(code, { ...googleUser, scope: u.searchParams.get('scope') ?? '', nonce: u.searchParams.get('nonce'), challenge: u.searchParams.get('code_challenge'), client: u.searchParams.get('client_id') });
     const back = new URL(u.searchParams.get('redirect_uri'));
     back.searchParams.set('code', code);
     back.searchParams.set('state', u.searchParams.get('state'));
@@ -50,20 +86,45 @@ const google = createServer(async (req, res) => {
     return;
   }
   if (u.pathname === '/token' && req.method === 'POST') {
-    let raw = '';
-    for await (const c of req) raw += c;
     const f = new URLSearchParams(raw);
+    if (f.get('grant_type') === 'refresh_token') {
+      const email = refreshTokens.get(f.get('refresh_token'));
+      if (!email || f.get('client_secret') !== 'test-secret') return sendJson(res, 400, { error: 'invalid_grant' });
+      refreshes++;
+      const access = hex();
+      accessTokens.set(access, email);
+      return sendJson(res, 200, { access_token: access, expires_in: 3600, token_type: 'Bearer' });
+    }
     const g = grants.get(f.get('code'));
     grants.delete(f.get('code'));
     const pkce = g && createHash('sha256').update(f.get('code_verifier') ?? '').digest('base64url') === g.challenge;
-    if (!g || !pkce || f.get('client_secret') !== 'test-secret' || g.client !== 'test-client') {
-      res.writeHead(400, { 'content-type': 'application/json' }).end('{"error":"invalid_grant"}');
-      return;
-    }
+    if (!g || !pkce || f.get('client_secret') !== 'test-secret' || g.client !== 'test-client') return sendJson(res, 400, { error: 'invalid_grant' });
     const idToken = [b64({ alg: 'none' }), b64({ iss: googleBase, aud: 'test-client', sub: g.sub, email: g.email, email_verified: true, hd: g.hd, name: g.name, nonce: g.nonce, exp: Math.floor(Date.now() / 1000) + 600 }), 'x'].join('.');
-    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id_token: idToken }));
-    return;
+    const body = { id_token: idToken };
+    if (g.scope.split(' ').includes(CALENDAR_SCOPE)) {
+      const access = hex(), refresh = hex();
+      accessTokens.set(access, g.email);
+      refreshTokens.set(refresh, g.email);
+      // Already all but expired, so the first read must refresh it.
+      Object.assign(body, { access_token: access, refresh_token: refresh, expires_in: 1, scope: calendarAllowed ? `openid email ${CALENDAR_SCOPE}` : 'openid email' });
+    }
+    return sendJson(res, 200, body);
   }
+  if (u.pathname === '/revoke' && req.method === 'POST') {
+    const t = new URLSearchParams(raw).get('token');
+    revoked.push(t);
+    refreshTokens.delete(t);
+    return sendJson(res, 200, {});
+  }
+  if (u.pathname.startsWith('/calendar/v3/')) {
+    const email = accessTokens.get((req.headers.authorization ?? '').replace(/^Bearer /, ''));
+    if (!email) return sendJson(res, 401, { error: { code: 401 } });
+    if (u.pathname === '/calendar/v3/users/me/calendarList') return sendJson(res, 200, { items: calendarsOf(email) });
+    const m = u.pathname.match(/^\/calendar\/v3\/calendars\/([^/]+)\/events$/);
+    if (m) return sendJson(res, 200, { items: eventsOf(decodeURIComponent(m[1])) });
+  }
+  if (u.pathname === '/cal.ics') return res.writeHead(200, { 'content-type': 'text/calendar' }).end(ICS());
+  if (u.pathname === '/page.html') return res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><p>Not a calendar');
   res.writeHead(404).end();
 });
 await new Promise((r) => google.listen(0, '127.0.0.1', r));
@@ -80,7 +141,8 @@ const wrangler = spawn(
   'npx',
   ['wrangler', 'dev', '--port', String(port), '--log-level', 'info', '--persist-to', state,
     '--var', 'ACCOUNTS:on', '--var', 'ALLOW_PRIVATE:1',
-    '--var', 'GOOGLE_CLIENT_ID:test-client', '--var', 'GOOGLE_CLIENT_SECRET:test-secret', '--var', `GOOGLE_BASE:${googleBase}`],
+    '--var', 'GOOGLE_CLIENT_ID:test-client', '--var', 'GOOGLE_CLIENT_SECRET:test-secret', '--var', `GOOGLE_BASE:${googleBase}`,
+    '--var', `CALENDAR_KEY:${randomBytes(32).toString('base64')}`],
   { env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' }, stdio: ['ignore', 'pipe', 'inherit'], detached: true },
 );
 wrangler.stdout.on('data', (d) => (printed += d));
@@ -277,6 +339,131 @@ try {
   check('no page errors', errors.length === 0, errors.join('; '));
   await Promise.all([ctx.close(), other.close(), ada2.close()]);
 
+  // ---------------------------------------------------------------- your calendars
+
+  const seen = (loc, ms = 8000) => loc.waitFor({ timeout: ms }).then(() => true, () => false);
+  const calx = await browser.newContext({ locale: 'en-US', timezoneId: 'UTC', serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
+  await calx.addInitScript(() => localStorage.setItem('ac:seen', '1'));
+  await calx.route('https://api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: '{"current":{}}' }));
+  const cp = await calx.newPage();
+  const calErrors = [];
+  cp.on('pageerror', (e) => calErrors.push(e.message));
+  const CAL = 'cal@example.com';
+  await cp.goto(base + 'account');
+  mark = printed.length;
+  await cp.getByLabel(/code by email/).fill(CAL);
+  await cp.getByRole('button', { name: 'Email me a code' }).click();
+  await cp.getByLabel(/Enter the code/).fill((await codeFor(CAL, mark)) ?? '');
+  await cp.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const yours = cp.getByRole('region', { name: 'Your calendars' });
+  check('the Account page has Your calendars, empty at first', await seen(yours.getByText('No calendars yet')));
+
+  const address = yours.getByLabel(/Add a calendar address/);
+  await address.fill(`${googleBase}/page.html`);
+  await yours.getByRole('button', { name: 'Add', exact: true }).click();
+  check('an address that isn’t a calendar is turned away', await seen(yours.getByText('isn’t a calendar file')));
+  await address.fill(`${googleBase}/cal.ics`);
+  await yours.getByRole('button', { name: 'Add', exact: true }).click();
+  const book = yours.locator('li', { hasText: 'Book club' });
+  check('a calendar address is kept, named by the calendar itself', (await seen(book)) && (await book.textContent()).includes('Calendar address · 127.0.0.1'));
+  const listed = await (await cp.request.get(base + 'api/calendars')).text();
+  check('its address never comes back, only its host', !listed.includes('cal.ics') && listed.includes('127.0.0.1'), listed);
+
+  googleUser = { sub: 'g-cal', email: 'cal@gmail.com', name: 'Cal' };
+  calendarAllowed = false;
+  await yours.getByRole('button', { name: 'Connect Google Calendar' }).click();
+  check('Google Calendar without permission to see calendars says so', await seen(cp.getByText('Google didn’t share your calendars')));
+  calendarAllowed = true;
+  await yours.getByRole('button', { name: 'Connect Google Calendar' }).click();
+  await seen(cp.getByText('Google Calendar connected'));
+  const fromGoogle = yours.locator('li', { hasText: 'Google Calendar · cal@gmail.com' });
+  check('connecting Google Calendar adds its main calendar', (await seen(fromGoogle)) && (await fromGoogle.count()) === 1);
+  await yours.getByRole('button', { name: 'Choose calendars' }).click();
+  await yours.getByLabel('Family').waitFor();
+  check('choosing shows its calendars, the main one ticked', await yours.getByLabel(/cal@gmail.com \(main\)/).isChecked());
+  await yours.getByLabel('Family').check();
+  await yours.getByRole('button', { name: 'Save' }).click();
+  await yours.getByRole('button', { name: 'Save' }).waitFor({ state: 'detached' });
+  await fromGoogle.nth(1).waitFor({ timeout: 5000 }).catch(() => {});
+  check('more of them can be chosen', (await fromGoogle.count()) === 2);
+  await shot(cp, 'calendars');
+
+  const ev = await (await cp.request.get(base + 'api/calendars/events?days=14&tz=UTC')).json();
+  const titles = (ev.events ?? []).map((e) => e.title);
+  check('all of them come back as one list of events', ['Standup', 'Dinner at Grandma’s', 'Book club meets'].every((t) => titles.includes(t)) && ev.count === 3 && !ev.problems.length, JSON.stringify(ev));
+  check('in order', titles.indexOf('Standup') < titles.indexOf('Book club meets') && titles.indexOf('Dinner at Grandma’s') < titles.indexOf('Book club meets'), titles.join(', '));
+  check('without declined or cancelled events', !titles.includes('Skipped meeting') && !titles.includes('Called off'));
+  check('an expired Google token is renewed', refreshes >= 1, String(refreshes));
+
+  // An Events widget set to Your calendars.
+  await cp.goto(base, { waitUntil: 'load' });
+  await cp.locator('.screen [data-wid]').first().waitFor();
+  await cp.keyboard.press('e');
+  await cp.getByRole('complementary', { name: 'Editor' }).waitFor();
+  await cp.getByRole('button', { name: 'Add', exact: true }).click();
+  await cp.getByRole('button', { name: /^Events sample/ }).click();
+  const widget = cp.locator('.screen .events');
+  await widget.getByText('Dentist').waitFor();
+  const mine = cp.getByRole('radio', { name: 'Your calendars' });
+  if (!(await mine.isVisible())) await cp.getByRole('button', { name: /^Events/ }).first().click();
+  check('the editor offers Your calendars', await seen(mine));
+  await mine.click();
+  check('an Events widget shows Your calendars', await seen(widget.getByText('Book club meets')));
+  check('Google’s events among them', (await widget.getByText('Standup').isVisible()) && (await widget.getByText('Dinner at Grandma’s').isVisible()));
+  check('and no calendar address field', !(await cp.getByLabel('Calendar address').count()));
+  await cp.getByRole('button', { name: 'Share' }).click();
+  await cp.getByRole('dialog', { name: 'Share' }).waitFor();
+  await wait(300);
+  check('Share doesn’t warn about a calendar in the link', !(await cp.getByText(/Anyone with this link can see/).count()));
+  await cp.getByRole('dialog', { name: 'Share' }).getByRole('button', { name: 'Close' }).click();
+  await cp.getByRole('button', { name: 'Done' }).click();
+  await wait(500);
+  const designUrl = cp.url();
+  await shot(cp, 'calendar-clock');
+
+  const strangers = await browser.newContext({ locale: 'en-US', serviceWorkers: 'block' });
+  await strangers.addInitScript(() => localStorage.setItem('ac:seen', '1'));
+  await strangers.route('https://api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: '{"current":{}}' }));
+  const sp = await strangers.newPage();
+  await sp.goto(designUrl, { waitUntil: 'load' });
+  check('the same link on a screen not signed in asks to sign in', await seen(sp.locator('.screen .events').getByText('Sign in to Air Clock on this screen')));
+  check('and shows none of the events', !(await sp.getByText('Standup').count()) && !(await sp.getByText('Book club meets').count()));
+  await strangers.close();
+
+  // Google revokes the token behind Air Clock's back.
+  refreshTokens.clear();
+  accessTokens.clear();
+  await calx.clearCookies().catch(() => {});
+  await cp.goto(base + 'account');
+  check('signing out clears the session', await seen(cp.getByRole('button', { name: 'Email me a code' })));
+  mark = printed.length;
+  await cp.getByLabel(/code by email/).fill(CAL);
+  await cp.getByRole('button', { name: 'Email me a code' }).click();
+  await cp.getByLabel(/Enter the code/).fill((await codeFor(CAL, mark)) ?? '');
+  await cp.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await cp.getByText('Signed in as').waitFor();
+  const after = await (await cp.request.get(base + 'api/calendars/events?days=14&tz=UTC')).json();
+  check('a revoked Google token is named as a problem, the rest still show',
+    after.problems.length === 2 && /Connect Google Calendar again/.test(after.problems[0].error) && after.events.some((e) => e.title === 'Book club meets'), JSON.stringify(after));
+  await cp.reload();
+  check('and the Account page says to connect again', await seen(yours.getByText('Google stopped letting Air Clock read these calendars')));
+
+  await yours.getByRole('button', { name: /Disconnect Google Calendar/ }).click();
+  await fromGoogle.first().waitFor({ state: 'detached' });
+  check('disconnecting removes its calendars', (await yours.locator('li', { hasText: 'Google Calendar' }).count()) === 0);
+  check('and tells Google to forget the token', revoked.length === 1, String(revoked.length));
+  await book.getByRole('button', { name: 'Remove' }).click();
+  check('a calendar address can be removed', await seen(yours.getByText('No calendars yet')));
+
+  await yours.getByRole('button', { name: 'Connect Google Calendar' }).click();
+  await seen(cp.getByText('Google Calendar connected'));
+  await cp.getByRole('button', { name: 'Delete my account' }).click();
+  await cp.getByRole('button', { name: 'Delete for good' }).click();
+  await cp.getByText('Your account is deleted').waitFor();
+  check('deleting the account tells Google to forget its calendar tokens', revoked.length === 2, String(revoked.length));
+  check('no page errors with calendars', calErrors.length === 0, calErrors.join('; '));
+  await calx.close();
+
   // ---------------------------------------------------------------- the rules, without a browser
 
   const post = (path, body, headers = {}) =>
@@ -286,6 +473,8 @@ try {
       (await post('/api/account/delete', {}, { origin: 'https://evil.example' })).status === 403 &&
       (await post('/api/auth/email/start', { email: ADA }, { origin: 'http://127.0.0.1:' + port })).status === 403);
   const origin = { origin: base.replace(/\/$/, '') };
+  check('calendars need a session', (await fetch(base + 'api/calendars')).status === 401 && (await fetch(base + 'api/calendars/events')).status === 401);
+  check('and their changes this site’s Origin', (await post('/api/calendars/ics/add', { url: 'https://example.com/a.ics' })).status === 403);
   check('a made-up session is not signed in',
     (await (await fetch(base + 'api/me', { headers: { cookie: `__Host-ac_s=${'A'.repeat(22)}.${'B'.repeat(43)}` } })).json()).signedIn === false);
   check('signing out, deleting or adding a passkey need a session',

@@ -15,6 +15,7 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
   mode: { auto: 'Auto', dark: 'Dark', light: 'Light', sun: 'Sun', timer: 'Timer', pomodoro: 'Pomodoro', stopwatch: 'Stopwatch' },
   after: { up: 'Count up', message: 'Message' },
   source: { mine: 'My text', quotes: 'Quotes' },
+  from: { link: 'An address', account: 'Your calendars' },
   every: { '20s': '20 s', '1m': '1 min', '5m': '5 min', '15m': '15 min', '1h': 'Hourly' },
   rotate: { off: 'Off', '10s': '10 s', '30s': '30 s', '1m': '1 min', '5m': '5 min', '1h': 'Hourly', day: 'Daily' },
   dim: { off: 'Off', night: 'At night', hours: 'Set hours' },

@@ -3,6 +3,8 @@
  * (/api/ics: most calendar servers don't let a web page read them, and it caches
  * them for five minutes), read on this device with lib/ics, and the coming events
  * kept in localStorage so a reloaded or offline screen still shows them.
+ * Your calendars (MINE) come ready-read from the Worker (/api/calendars/events),
+ * for whoever is signed in on this screen.
  * Loaded only with an Events widget.
  */
 import { eventsBetween, type CalEvent } from './ics';
@@ -19,6 +21,16 @@ export interface Feed {
 
 const DAY = 86_400_000;
 export const REFRESH = 15 * 60_000;
+
+/** Stands for the signed-in account's own calendars where an address would go. */
+export const MINE = 'account:';
+
+/** A reason the list can't show; `signedOut` means forget any list kept on this screen. */
+export class LoadError extends Error {
+  constructor(message: string, readonly signedOut = false) {
+    super(message);
+  }
+}
 
 const key = (url: string, tz: string, days: number) => {
   let h = 5381;
@@ -37,6 +49,7 @@ export function cached(url: string, tz: string, days: number): Feed | null {
 
 /** Fetches and reads the calendar: the events from now until `days` ahead. Throws a sentence to show. */
 export async function load(url: string, tz: string, days: number): Promise<Feed> {
+  if (url === MINE) return loadMine(tz, days);
   let res: Response;
   try {
     res = await fetch(`/api/ics?url=${encodeURIComponent(url)}`);
@@ -50,6 +63,31 @@ export async function load(url: string, tz: string, days: number): Promise<Feed>
   const feed: Feed = { name, events, at: now };
   try {
     localStorage.setItem(key(url, tz, days), JSON.stringify(feed));
+  } catch {}
+  return feed;
+}
+
+async function loadMine(tz: string, days: number): Promise<Feed> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/calendars/events?days=${days}&tz=${encodeURIComponent(tz)}`, { cache: 'no-store' });
+  } catch {
+    throw new LoadError('Offline');
+  }
+  const j = (await res.json().catch(() => null)) as { name?: string; count?: number; events?: CalEvent[]; problems?: { error: string }[]; error?: string } | null;
+  if (res.status === 401) {
+    try {
+      localStorage.removeItem(key(MINE, tz, days));
+    } catch {}
+    throw new LoadError('Sign in to Air Clock on this screen to show your calendars', true);
+  }
+  if (!res.ok || !j) throw new LoadError(res.status === 404 ? 'Your calendars need an Air Clock account' : (j?.error ?? `Error ${res.status}`));
+  if (!j.count) throw new LoadError('No calendars yet. Add them on your Account page');
+  const events = j.events ?? [];
+  if (!events.length && j.problems?.length) throw new LoadError(j.problems[0].error);
+  const feed: Feed = { name: j.name || undefined, events, at: Date.now() };
+  try {
+    localStorage.setItem(key(MINE, tz, days), JSON.stringify(feed));
   } catch {}
   return feed;
 }

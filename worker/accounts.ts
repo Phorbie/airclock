@@ -45,6 +45,8 @@ import {
   token,
   type Summary,
 } from './auth';
+import { googleOn, googleUrls, revokeToken, tokenContext } from './google';
+import { goodKey, unseal } from './seal';
 
 export interface AccountEnv {
   ACCOUNT: DurableObjectNamespace<Account>;
@@ -59,6 +61,8 @@ export interface AccountEnv {
   /** Local tests only (with ALLOW_PRIVATE=1): a stand-in for Google at this address. */
   GOOGLE_BASE?: string;
   ALLOW_PRIVATE?: string;
+  /** Seals calendar addresses and Google Calendar tokens (seal.ts). Without it, no calendars. */
+  CALENDAR_KEY?: string;
 }
 
 const MAIL_FROM = { email: 'hello@airclock.net', name: 'Air Clock' };
@@ -69,21 +73,21 @@ const account = (env: AccountEnv, id: string) => env.ACCOUNT.get(env.ACCOUNT.idF
 
 // ---------------------------------------------------------------- answers
 
-const json = (body: unknown, status = 200, cookies: string[] = []) => {
+export const json = (body: unknown, status = 200, cookies: string[] = []) => {
   const headers = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
   for (const c of cookies) headers.append('set-cookie', c);
   return new Response(JSON.stringify(body), { status, headers });
 };
-const fail = (error: string, status: number, cookies: string[] = []) => json({ error }, status, cookies);
-const redirect = (to: string, cookies: string[] = []) => {
+export const fail = (error: string, status: number, cookies: string[] = []) => json({ error }, status, cookies);
+export const redirect = (to: string, cookies: string[] = []) => {
   const headers = new Headers({ location: to, 'cache-control': 'no-store' });
   for (const c of cookies) headers.append('set-cookie', c);
   return new Response(null, { status: 303, headers });
 };
 const clearSession = () => cookie(SESSION_COOKIE, '', 0);
-const clearFlow = () => cookie(FLOW_COOKIE, '', 0);
+export const clearFlow = () => cookie(FLOW_COOKIE, '', 0);
 
-async function body<T>(req: Request): Promise<T | null> {
+export async function body<T>(req: Request): Promise<T | null> {
   const raw = await req.text();
   if (raw.length > 32_768) return null;
   try {
@@ -93,22 +97,14 @@ async function body<T>(req: Request): Promise<T | null> {
   }
 }
 
-function googleUrls(env: AccountEnv) {
-  if (env.ALLOW_PRIVATE === '1' && env.GOOGLE_BASE) {
-    return { auth: `${env.GOOGLE_BASE}/auth`, token: `${env.GOOGLE_BASE}/token`, issuers: [env.GOOGLE_BASE] };
-  }
-  return { auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', issuers: undefined };
-}
-
-const googleOn = (env: AccountEnv) => !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
-
 // ---------------------------------------------------------------- routes
 
 export async function accounts(req: Request, env: AccountEnv, url: URL): Promise<Response> {
   const path = url.pathname;
   const on = env.ACCOUNTS === 'on';
   if (path === '/api/auth/config') {
-    return json({ on, google: on && googleOn(env), email: on && !!env.EMAIL });
+    const calendars = on && goodKey(env.CALENDAR_KEY);
+    return json({ on, google: on && googleOn(env), email: on && !!env.EMAIL, calendars, googleCalendar: calendars && googleOn(env) });
   }
   if (!on) return fail('Accounts are not open yet', 404);
 
@@ -138,7 +134,7 @@ export async function accounts(req: Request, env: AccountEnv, url: URL): Promise
 }
 
 /** The signed-in account, from the session cookie, or null. */
-async function current(req: Request, env: AccountEnv) {
+export async function current(req: Request, env: AccountEnv) {
   const s = readSession(readCookies(req.headers.get('cookie'))[SESSION_COOKIE]);
   if (!s) return null;
   const hash = await sha256(s.secret);
@@ -235,23 +231,24 @@ async function emailFinish(req: Request, env: AccountEnv) {
 
 // ---------------------------------------------------------------- passkeys
 
-type Flow =
+export type Flow =
   | { kind: 'passkey-login'; challenge: string }
   | { kind: 'passkey-add'; challenge: string; account: string }
-  | { kind: 'google'; state: string; nonce: string; verifier: string; link: string | null };
+  | { kind: 'google'; state: string; nonce: string; verifier: string; link: string | null }
+  | { kind: 'google-calendar'; state: string; nonce: string; verifier: string; account: string };
 
-const ipOf = (req: Request) => req.headers.get('cf-connecting-ip') ?? 'local';
-const BUSY = 'Too many tries from here. Wait a few minutes and try again.';
+export const ipOf = (req: Request) => req.headers.get('cf-connecting-ip') ?? 'local';
+export const BUSY = 'Too many tries from here. Wait a few minutes and try again.';
 
 /** Starts a sign-in step, or null when this network address has started too many. */
-async function startFlow(req: Request, env: AccountEnv, flow: Flow) {
+export async function startFlow(req: Request, env: AccountEnv, flow: Flow) {
   const id = token();
   const ok = await directory(env).putFlow(id, JSON.stringify(flow), ipOf(req), Date.now());
   return ok ? cookie(FLOW_COOKIE, id, FLOW_MINUTES * 60) : null;
 }
 
 /** The sign-in in progress named by the flow cookie, used up by reading it. */
-async function takeFlow<K extends Flow['kind']>(req: Request, env: AccountEnv, kind: K) {
+export async function takeFlow<K extends Flow['kind']>(req: Request, env: AccountEnv, kind: K) {
   const id = readCookies(req.headers.get('cookie'))[FLOW_COOKIE];
   if (!id || !/^[A-Za-z0-9_-]{43}$/.test(id)) return null;
   const raw = await directory(env).takeFlow(id, Date.now());
@@ -467,6 +464,14 @@ async function signOut(req: Request, env: AccountEnv) {
 async function deleteAccount(req: Request, env: AccountEnv) {
   const who = await current(req, env);
   if (!who) return fail('Sign in first', 401);
+  // Tell Google to forget Air Clock's calendar tokens for this account.
+  if (goodKey(env.CALENDAR_KEY)) {
+    const key = env.CALENDAR_KEY;
+    const tokens = await Promise.all(
+      (await who.stub.calendarConnections()).map((c) => unseal(key, c.refresh, tokenContext(who.id, c.sub, 'refresh'))),
+    );
+    await Promise.allSettled(tokens.filter((t): t is string => !!t).map((t) => revokeToken(env, t)));
+  }
   // The directory first, so nothing can sign in to it while it goes.
   await directory(env).forget(who.id);
   await who.stub.destroy();
@@ -608,6 +613,33 @@ export class Directory extends DurableObject<AccountEnv> {
 
 // ---------------------------------------------------------------- one account
 
+/** The most calendars one account may keep. */
+export const MAX_CALENDARS = 20;
+
+export type CalendarRow = {
+  id: string;
+  kind: 'ics' | 'google';
+  name: string;
+  /** ics: the sealed address. */
+  url: string | null;
+  /** google: the Google account (sub) and the calendar's own id there. */
+  conn: string | null;
+  gid: string | null;
+  color: string | null;
+  added: number;
+};
+
+export type ConnectionRow = {
+  sub: string;
+  email: string;
+  /** Sealed tokens. */
+  refresh: string;
+  access: string | null;
+  expires: number;
+  broken: number;
+  added: number;
+};
+
 export interface PasskeyRecord {
   id: string;
   publicKey: Uint8Array;
@@ -632,6 +664,10 @@ export class Account extends DurableObject<AccountEnv> {
         transports TEXT NOT NULL, device TEXT NOT NULL, synced INTEGER NOT NULL, created INTEGER NOT NULL,
         used INTEGER) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS google (sub TEXT PRIMARY KEY, email TEXT NOT NULL, added INTEGER NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS calendars (id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, url TEXT,
+        conn TEXT, gid TEXT, color TEXT, added INTEGER NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS gcal (sub TEXT PRIMARY KEY, email TEXT NOT NULL, refresh TEXT NOT NULL, access TEXT,
+        expires INTEGER NOT NULL, broken INTEGER NOT NULL, added INTEGER NOT NULL) WITHOUT ROWID;
     `);
   }
 
@@ -728,6 +764,76 @@ export class Account extends DurableObject<AccountEnv> {
 
   async removeGoogle(sub: string): Promise<boolean> {
     return this.sql.exec('DELETE FROM google WHERE sub = ?', sub).rowsWritten > 0;
+  }
+
+  // ---- calendars (calendars.ts). Addresses and tokens arrive sealed.
+
+  async calendarRows(): Promise<CalendarRow[]> {
+    return this.sql.exec<CalendarRow>('SELECT id, kind, name, url, conn, gid, color, added FROM calendars ORDER BY added, id').toArray();
+  }
+
+  /** Adds a calendar; false when the account already has the most it may. */
+  async addCalendar(row: CalendarRow): Promise<boolean> {
+    const n = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM calendars').one().n;
+    if (n >= MAX_CALENDARS) return false;
+    this.sql.exec('INSERT INTO calendars VALUES (?, ?, ?, ?, ?, ?, ?, ?)', row.id, row.kind, row.name, row.url, row.conn, row.gid, row.color, row.added);
+    return true;
+  }
+
+  async removeCalendar(id: string): Promise<boolean> {
+    return this.sql.exec("DELETE FROM calendars WHERE id = ? AND kind = 'ics'", id).rowsWritten > 0;
+  }
+
+  async calendarConnections(): Promise<ConnectionRow[]> {
+    return this.sql.exec<ConnectionRow>('SELECT sub, email, refresh, access, expires, broken, added FROM gcal ORDER BY added').toArray();
+  }
+
+  /** A Google account's calendars, connected (or connected again with a new token). */
+  async connectCalendars(c: Omit<ConnectionRow, 'broken'>) {
+    this.sql.exec(
+      `INSERT INTO gcal VALUES (?, ?, ?, ?, ?, 0, ?) ON CONFLICT (sub) DO UPDATE SET email = excluded.email,
+        refresh = excluded.refresh, access = excluded.access, expires = excluded.expires, broken = 0`,
+      c.sub, c.email, c.refresh, c.access, c.expires, c.added,
+    );
+  }
+
+  async saveAccess(sub: string, access: string, expires: number) {
+    this.sql.exec('UPDATE gcal SET access = ?, expires = ?, broken = 0 WHERE sub = ?', access, expires, sub);
+  }
+
+  /** Google said no to the token: it was revoked, or expired. Connecting again mends it. */
+  async markBroken(sub: string) {
+    this.sql.exec('UPDATE gcal SET broken = 1, access = NULL, expires = 0 WHERE sub = ?', sub);
+  }
+
+  /**
+   * Which of a Google account's calendars to show: these, and no others. Keeps the
+   * ids of those already chosen. False when that would be more than the most allowed.
+   */
+  async chooseCalendars(sub: string, chosen: { id: string; gid: string; name: string; color: string | null }[], now: number): Promise<boolean> {
+    if (!this.sql.exec('SELECT 1 FROM gcal WHERE sub = ?', sub).toArray().length) return false;
+    const others = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM calendars WHERE conn IS NOT ? ', sub).one().n;
+    if (others + chosen.length > MAX_CALENDARS) return false;
+    const had = new Map(
+      this.sql.exec<{ id: string; gid: string; added: number }>('SELECT id, gid, added FROM calendars WHERE conn = ?', sub).toArray().map((r) => [r.gid, r]),
+    );
+    this.sql.exec('DELETE FROM calendars WHERE conn = ?', sub);
+    chosen.forEach((c, i) => {
+      const old = had.get(c.gid);
+      this.sql.exec(
+        "INSERT INTO calendars VALUES (?, 'google', ?, NULL, ?, ?, ?, ?)",
+        old?.id ?? c.id, c.name, sub, c.gid, c.color, old?.added ?? now + i,
+      );
+    });
+    return true;
+  }
+
+  /** Forgets a Google account's calendars; gives back its sealed token to revoke. */
+  async disconnectCalendars(sub: string): Promise<string | null> {
+    const row = this.sql.exec<{ refresh: string }>('SELECT refresh FROM gcal WHERE sub = ?', sub).toArray()[0];
+    this.sql.exec('DELETE FROM calendars WHERE conn = ?', sub);
+    this.sql.exec('DELETE FROM gcal WHERE sub = ?', sub);
+    return row?.refresh ?? null;
   }
 
   /** Deletes everything this account holds. */

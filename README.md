@@ -239,7 +239,9 @@ v2 is a rewrite. Compared with v1:
     time zones, Windows zone names, repeats with BYDAY, BYSETPOS, COUNT and UNTIL,
     exceptions and moved instances), refreshes every 15 minutes and keeps the list
     for a reload or an outage. Until an address is set it shows sample events. The
-    address is part of the link, and Share says so.
+    address is part of the link, and Share says so. With accounts on, the widget
+    can show **Your calendars** instead (below), which keeps no address in the
+    link.
   - **Counting open screens.** To learn how many screens run Air Clock and on what,
     the built clock (`src/lib/count.ts`) posts to `/api/count` when it opens and
     once an hour while it is open and in view: the kind of screen (TV, computer,
@@ -290,8 +292,35 @@ v2 is a rewrite. Compared with v1:
        the redirect URI `https://airclock.net/api/auth/google/callback`, then in
        Cloudflare add the variable `GOOGLE_CLIENT_ID` and the secret
        `GOOGLE_CLIENT_SECRET`. Without them the page just doesn't offer Google.
-    3. **Privacy page.** Say what signing in keeps and what Google learns.
-    4. Add `"vars": { "ACCOUNTS": "on" }` to `wrangler.jsonc` and deploy.
+    3. **Calendars.** Add the secret `CALENDAR_KEY`, 32 random bytes in base64
+       (`openssl rand -base64 32 | npx wrangler secret put CALENDAR_KEY`). Without
+       it Your calendars stay off. For Google Calendar, also add the redirect URI
+       `https://airclock.net/api/calendars/google/callback` to the same OAuth
+       client and the **Google Calendar API** to the project, and add the scope
+       `calendar.readonly` to the consent screen. Google treats it as sensitive:
+       until Google verifies the app (a review of a week or two, with a video of
+       the consent screen), at most 100 people can connect, and in Testing mode
+       their tokens last 7 days.
+    4. **Privacy page.** Say what signing in keeps, what Google learns, and what
+       Your calendars keep and fetch.
+    5. Add `"vars": { "ACCOUNTS": "on" }` to `wrangler.jsonc` and deploy.
+  - **Your calendars** (built, switched off with accounts; Plus decides later who
+    gets them). The Account page keeps up to 20 calendars with the account:
+    `.ics` or `webcal://` addresses, checked and named by the calendar's own name,
+    and calendars from **Google Calendar**, connected with Google's consent
+    screen for reading calendars only (`worker/calendars.ts`, `worker/google.ts`).
+    A connected Google account's main calendar is shown at first; Choose calendars
+    lists the rest. Addresses and Google's tokens are sealed with AES-GCM under
+    `CALENDAR_KEY`, each bound to its account and use (`worker/seal.ts`), and never
+    sent back to a page: the list shows only an address's host. An Events widget
+    set to Your calendars asks `/api/calendars/events`, which fetches every
+    calendar (addresses through the same cache as `/api/ics`, `worker/feeds.ts`;
+    Google's events through the Calendar API, renewing its token as needed and
+    retrying once with a new one, `worker/gcal.ts`), drops cancelled and declined
+    events, and answers one list in time order, with any calendar it couldn't
+    read named. A screen not signed in shows a link to sign in instead. When
+    Google stops a token, the Account page says to connect again. Disconnecting a
+    Google account, or deleting the account, asks Google to revoke its token.
 
 - **Old screens too.** The page is compiled for Chrome 69, Safari 12 and Firefox
   68, so an old iPad or a smart TV can be the clock. A few lines in the page's
@@ -358,13 +387,13 @@ doesn't send email but prints each one, code included, when run with
 
 | Script | What it does |
 | --- | --- |
-| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks, counting pings, sampling rates, the stats report, and the sign-in helpers (codes, cookies, sessions, same-origin checks, the Google ID token, PKCE, rate limits) |
+| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks, counting pings, sampling rates, the stats report, and the sign-in helpers (codes, cookies, sessions, same-origin checks, the Google ID token, PKCE, rate limits), and Your calendars' helpers (sealing, Google's events and scopes, merging calendars, a calendar's name) |
 | `npm run size` | Fails when the JS the clock page loads exceeds 48 KB gzipped; lists the lazy chunks and the old-browser runtime. A tripwire for code that should load on demand |
 | `npm run speed` | Opens seven kinds of page fresh with the processor slowed 6×, and fails when one takes over 2 s to show the time |
 | `npm run smoke` | The start screen, keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline, the gallery, the reference and help |
 | `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save; then a free layout: switching to it in place, drag, edge resize, keys, line up, a new widget in a free spot, undo, and back to Auto. `SHOTS=1` also writes `screens/editor/*.png` |
-| `npm run pair` | Starts the Worker locally (`wrangler dev`) and checks pairing with two browsers (a screen and a phone, both ways, through a reload, wrong codes, stop pairing), `/api/ics`, and the Events widget added in the editor with a calendar served locally, also offline after a reload; then counting: what an open screen sends and an hour later, refused pings, Global Privacy Control and the privacy switch, and the stats page with a wrong key and the right one; and that accounts stay off without `ACCOUNTS` |
-| `npm run accounts` | Starts the Worker locally with accounts on, a stand-in for Google and Chromium's virtual passkey, and walks `/account`: a code by email (read from what `wrangler dev` prints), a wrong code, adding a passkey and signing in with it, adding Google and signing in with it, a second Google account joining by email, one Google account refused for two accounts, deleting an account, removing a passkey (and the device being told to forget it), Sign out everywhere; then the rules: requests from other origins, made-up sessions, five wrong tries, the hourly limit and a Google reply that wasn't started here. `SHOTS=1` also writes `screens/account-*.png` |
+| `npm run pair` | Starts the Worker locally (`wrangler dev`) and checks pairing with two browsers (a screen and a phone, both ways, through a reload, wrong codes, stop pairing), `/api/ics`, and the Events widget added in the editor with a calendar served locally, also offline after a reload; then counting: what an open screen sends and an hour later, refused pings, Global Privacy Control and the privacy switch, and the stats page with a wrong key and the right one; and that accounts stay off without `ACCOUNTS`, and the editor doesn't offer Your calendars |
+| `npm run accounts` | Starts the Worker locally with accounts on, a stand-in for Google and Chromium's virtual passkey, and walks `/account`: a code by email (read from what `wrangler dev` prints), a wrong code, adding a passkey and signing in with it, adding Google and signing in with it, a second Google account joining by email, one Google account refused for two accounts, deleting an account, removing a passkey (and the device being told to forget it), Sign out everywhere; then the rules: requests from other origins, made-up sessions, five wrong tries, the hourly limit and a Google reply that wasn't started here; and Your calendars: adding an address (and refusing a page that isn't a calendar), connecting Google Calendar (and refused without the calendar permission), choosing calendars, one list of events with an expired token renewed, an Events widget set to Your calendars in the editor (and the same link not signed in), a token Google stopped, disconnecting and deleting (each revoking at the stand-in Google). `SHOTS=1` also writes `screens/account-*.png` |
 | `npm run screens` | Every preset at six viewports (phone, phone landscape, tablet, Pi 800×480, TV, ultrawide) with a fixed time and mocked weather; checks for console errors, widgets off screen or overlapping, and a center that fills too little. Writes `screens/*.png`, contact sheets and `report.json` |
 | `npm run icons` | Renders the app icons |
 | `npm run card` | Draws the social card (`public/card.png`) from a preset on the built site |
@@ -445,7 +474,10 @@ src/pages/               the clock, the gallery (presets), every option (referen
 worker/                  the Cloudflare Worker for /api/*: pairing rooms (a Durable
                          Object), the calendar fetcher, counting open screens
                          (stats.ts: checking pings, sampling, the stats report),
-                         and accounts (accounts.ts, with auth.ts's helpers)
+                         accounts (accounts.ts, with auth.ts's helpers) and your
+                         calendars (calendars.ts; google.ts and gcal.ts for Google
+                         Calendar, feeds.ts for fetching .ics files, seal.ts for
+                         sealing addresses and tokens)
 src/legacy/              old browsers: the loader in the page's head, the runtime it
                          loads, and the build step that adds stylesheet fallbacks
 ```

@@ -12,8 +12,9 @@
     type PublicKeyCredentialRequestOptionsJSON,
   } from '@simplewebauthn/browser';
   import type { Summary } from '../../../worker/auth';
+  import Calendars from './Calendars.svelte';
 
-  type Config = { on: boolean; google: boolean; email: boolean };
+  type Config = { on: boolean; google: boolean; email: boolean; calendars?: boolean; googleCalendar?: boolean };
   type Me = ({ signedIn: true } & Summary) | { signedIn: false };
 
   let config = $state<Config | null>(null);
@@ -35,6 +36,11 @@
     'google-failed': 'Google sign-in didn’t work. Try again.',
     'google-expired': 'That took too long. Try again.',
     'google-taken': 'That Google account already signs in to another Air Clock account.',
+    'calendar-cancelled': 'Connecting Google Calendar was cancelled.',
+    'calendar-failed': 'Connecting Google Calendar didn’t work. Try again.',
+    'calendar-expired': 'That took too long. Try again.',
+    'calendar-scope': 'Google didn’t share your calendars. Connect again, and allow Air Clock to see them.',
+    'calendar-off': 'Google Calendar isn’t set up.',
     'google-off': 'Sign in with Google isn’t set up.',
     'google-use-code': 'An Air Clock account already uses that Google account’s address. Sign in with a code sent to it, then add Google here.',
     'signed-out': 'Sign in first.',
@@ -55,6 +61,7 @@
   const params = new URLSearchParams(location.search);
   if (params.get('error')) problem = MESSAGES[params.get('error')!] ?? 'Something went wrong. Try again.';
   if (params.get('added') === 'google') notice = 'Google added. You can sign in with it now.';
+  if (params.get('added') === 'calendar') notice = 'Google Calendar connected. Your main calendar is in Your calendars; choose more below.';
   if (location.search) history.replaceState(null, '', location.pathname);
   void load();
 
@@ -268,6 +275,10 @@
         {/if}
       </div>
     </section>
+
+    {#if config.calendars}
+      <Calendars google={!!config.googleCalendar} />
+    {/if}
 
     <section>
       <h2>Signing out</h2>

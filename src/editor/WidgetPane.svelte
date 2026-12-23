@@ -1,5 +1,6 @@
 <!-- The inspector for one widget: where it sits, its size, and its own options. -->
 <script lang="ts">
+  import { askOffers, offers } from './offers.svelte';
   import { docFor } from '../lib/docs';
   import { GRID, WIDGETS, validate, type Design, type PropDef, type Widget, type Zone } from '../lib/schema';
   import { typeLabel } from '../lib/schema-ui';
@@ -37,7 +38,12 @@
   const touch = matchMedia('(pointer: coarse)').matches;
 
   const defs = $derived(Object.entries(WIDGETS[w.type].props as Record<string, PropDef>));
-  const visible = $derived(defs.filter(([, def]) => !def.when || def.when(w.props)));
+  // Your calendars only where the site has them (or the design already uses them).
+  $effect(() => {
+    if (w.type === 'events') askOffers();
+  });
+  const offered = (k: string) => k !== 'from' || w.type !== 'events' || offers.calendars || w.props.from === 'account';
+  const visible = $derived(defs.filter(([k, def]) => (!def.when || def.when(w.props)) && offered(k)));
   const more = $derived(visible.filter(([k]) => MORE[w.type]?.includes(k)));
   const style = $derived(visible.filter(([k]) => STYLE.includes(k)));
   const main = $derived(visible.filter(([k]) => !MORE[w.type]?.includes(k) && !STYLE.includes(k)));
@@ -180,7 +186,12 @@
           placeholder={k === 'label' ? labelPlaceholder : k === 'url' ? 'https://…/basic.ics' : ''}
           tokens={k === 'text' ? tokens : undefined}
           swatches={SWATCHES.fg}
-          onchange={(v) => apply(setProp(design, w.id, k, v), def.kind === 'text' || def.kind === 'number' ? `${w.id}:${k}` : undefined)}
+          onchange={(v) => {
+            let next = setProp(design, w.id, k, v);
+            // Your calendars keep their addresses with the account: drop the one in the link.
+            if (w.type === 'events' && k === 'from' && v === 'account') next = setProp(next, w.id, 'url', '');
+            apply(next, def.kind === 'text' || def.kind === 'number' ? `${w.id}:${k}` : undefined);
+          }}
         />
       {/if}
     {/each}

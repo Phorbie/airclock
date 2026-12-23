@@ -197,6 +197,8 @@ try {
   check('and says where to add a calendar', await list.getByRole('button', { name: /Add your calendar/ }).isVisible());
   const address = cp.getByLabel('Calendar address');
   if (!(await address.isVisible())) await cp.getByRole('button', { name: /^Events/ }).first().click();
+  await address.waitFor();
+  check('with accounts off, the editor doesn’t offer Your calendars', !(await cp.getByRole('radio', { name: 'Your calendars' }).count()));
   await address.fill(calendar);
   check('a calendar address loads its events', await until(() => list.getByText('Piano lesson').isVisible(), 8000));
   check('with all-day events', await list.getByText('Cousins visit').isVisible());

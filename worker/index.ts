@@ -14,11 +14,16 @@
 //   /api/auth/*     Accounts: signing in with a passkey, Google or an emailed code,
 //   /api/me         and the Account page's own requests (accounts.ts). Off unless
 //   /api/account/*  the ACCOUNTS variable is "on".
+//   /api/calendars  Your calendars: .ics addresses and Google Calendar kept with an
+//                   account, read here into one list for the Events widget
+//                   (calendars.ts). Also needs the CALENDAR_KEY secret.
 
 import { DurableObject } from 'cloudflare:workers';
 import { BUDGET, hourOf, rateFor, readPing, summarize, type Ping, type Report, type Row } from './stats';
 import { calendarUrl } from './urls';
+import { fetchIcs, icsResponse } from './feeds';
 import { accounts, type AccountEnv } from './accounts';
+import { calendars } from './calendars';
 
 export { Account, Directory } from './accounts';
 
@@ -35,8 +40,6 @@ export interface Env extends AccountEnv {
 /** Pairing codes: 8 characters of Crockford base 32 (no I, L, O or U). */
 export const CODE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 
-const ICS_MAX = 5 * 1024 * 1024;
-const ICS_TTL = 300;
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -49,6 +52,7 @@ export default {
     if (url.pathname.startsWith('/api/auth/') || url.pathname === '/api/me' || url.pathname.startsWith('/api/account/')) {
       return accounts(req, env, url);
     }
+    if (url.pathname === '/api/calendars' || url.pathname.startsWith('/api/calendars/')) return calendars(req, env, url, ctx);
     if (url.pathname.startsWith('/api/')) return text('Not found', 404);
     return env.ASSETS.fetch(req);
   },
@@ -186,66 +190,8 @@ async function ics(req: Request, env: Env, ctx: ExecutionContext, url: URL) {
   if (req.method !== 'GET') return text('Method not allowed', 405);
   const target = calendarUrl(url.searchParams.get('url') ?? '', env.ALLOW_PRIVATE === '1');
   if (typeof target === 'string') return text(target, 400);
-
-  // The cache is keyed by the calendar's address, not by this request.
-  const key = new Request(`https://ics.cache/${encodeURIComponent(target.href)}`);
-  const cache = (caches as unknown as { default: Cache }).default;
-  const hit = await cache.match(key);
-  if (hit) return hit;
-
-  let res: Response;
-  try {
-    res = await fetch(target.href, {
-      headers: { accept: 'text/calendar, text/plain;q=0.9, */*;q=0.1', 'user-agent': 'AirClock/2 (+https://airclock.net)' },
-      redirect: 'follow',
-      signal: AbortSignal.timeout(10_000),
-    });
-  } catch {
-    return text('Couldn’t reach that calendar', 502);
-  }
-  if (!res.ok) return text(`The calendar answered ${res.status}`, 502);
-  if (Number(res.headers.get('content-length') ?? 0) > ICS_MAX) return text('That calendar is too big', 413);
-
-  const body = await readCapped(res, ICS_MAX);
-  if (body === null) return text('That calendar is too big', 413);
-  if (!/^\s*BEGIN:VCALENDAR/i.test(body.slice(0, 512).replace(/^\uFEFF/, ''))) {
-    return text('That address isn’t a calendar file (.ics)', 422);
-  }
-
-  // text/plain rather than text/calendar: Cloudflare compresses it on the way out.
-  const out = new Response(body, {
-    headers: {
-      'content-type': 'text/plain; charset=utf-8',
-      'cache-control': `public, max-age=${ICS_TTL}`,
-      'x-content-type-options': 'nosniff',
-    },
-  });
-  ctx.waitUntil(cache.put(key, out.clone()));
-  return out;
-}
-
-async function readCapped(res: Response, max: number): Promise<string | null> {
-  if (!res.body) return '';
-  const reader = res.body.getReader();
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      return null;
-    }
-    parts.push(value);
-  }
-  const all = new Uint8Array(size);
-  let at = 0;
-  for (const p of parts) {
-    all.set(p, at);
-    at += p.byteLength;
-  }
-  return new TextDecoder().decode(all);
+  const got = await fetchIcs(target, ctx);
+  return got.ok ? icsResponse(got.body) : text(got.error, got.status);
 }
 
 // ---------------------------------------------------------------- pairing

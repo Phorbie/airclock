@@ -105,7 +105,8 @@ export const MORE = {
   events: {
     label: 'Events',
     props: {
-      url: { kind: 'text', max: 1000, default: '', label: 'Calendar address' },
+      from: { kind: 'enum', options: ['link', 'account'], default: 'link', label: 'Calendar' },
+      url: { kind: 'text', max: 1000, default: '', label: 'Calendar address', when: (p) => p.from !== 'account' },
       count: { kind: 'number', min: 1, max: 10, step: 1, default: 4, label: 'How many' },
       place: { kind: 'bool', default: false, label: 'Places' },
       days: { kind: 'number', min: 1, max: 60, step: 1, default: 14, label: 'Days ahead' },

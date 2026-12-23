@@ -53,6 +53,8 @@ export const DOCS: Record<string, string> = {
   'calendar.weekStart': 'Auto follows the browser language.',
   'events.url':
     'Your calendar’s .ics or webcal:// address. Google Calendar: Settings, your calendar, Secret address in iCal format. iCloud: share the calendar as a Public Calendar. Outlook: Settings, Shared calendars, Publish, ICS. The address is part of this clock’s link: anyone you share the link with can see these events.',
+  'events.from':
+    'Your calendars are the ones kept with your Air Clock account, on the Account page: Google Calendar, and calendar addresses. Their addresses stay with the account, never in this clock’s link. The screen showing them must be signed in.',
   'events.count': 'The first ones from now; an event under way counts.',
   'events.days': 'Events further ahead are left out.',
   'events.place': 'Where each event is, when the calendar says.',
