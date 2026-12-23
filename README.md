@@ -271,7 +271,10 @@ v2 is a rewrite. Compared with v1:
   - **Contact.** `CONTACT` in the same file is the address shown in Help, on the
     privacy page and in the site pages' footers (hello@airclock.net, forwarded by
     Cloudflare Email Routing).
-  - **Accounts** (built, switched off). `/account` signs in three ways, none of
+  - **Accounts** (built, parked). Air Clock is staying a free clock with no
+    accounts, so accounts and everything below that needs them (Your calendars,
+    synced designs, My screens and Air Clock Plus) stay switched off. The code
+    and its checks are kept in case any of it comes back. `/account` signs in three ways, none of
     them a password: a **passkey**, **Sign in with Google**, or a six-digit
     **code by email**. An account can have several of each; a Google account whose
     verified email matches an account joins it. The Worker keeps them in two kinds
