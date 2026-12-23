@@ -8,7 +8,7 @@
   import '../editor/editor.css';
   import Icon from '../editor/Icon.svelte';
   import { installArrows } from '../lib/spatial';
-  import { SUPPORT_URL } from '../lib/support';
+  import { CONTACT, SUPPORT_URL } from '../lib/support';
 
   let { onclose }: { onclose: () => void } = $props();
   type Tab = 'basics' | 'keys' | 'guides';
@@ -114,6 +114,7 @@
           <a href="/reference">Every option</a>
           <a href="/privacy">Privacy</a>
           {#if SUPPORT_URL}<a href={SUPPORT_URL}>Support Air Clock</a>{/if}
+          <a href="mailto:{CONTACT}">{CONTACT}</a>
         </p>
       {:else if tab === 'keys'}
         <h3>On the clock</h3>

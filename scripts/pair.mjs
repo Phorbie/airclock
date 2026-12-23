@@ -276,6 +276,7 @@ try {
     await wait(2500);
     check('then the clock in that browser is never counted', !quietPing);
     await qp.goto(new URL('privacy', base).href, { waitUntil: 'load' });
+    check('the privacy page gives the contact address', (await qp.locator('a[href="mailto:hello@airclock.net"]').count()) >= 2);
     check('and the page remembers', !(await qp.getByRole('switch', { name: 'Count this screen' }).isChecked()));
     await quiet.close();
     const key = process.env.STATS_KEY ?? 'test-key';

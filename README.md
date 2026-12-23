@@ -262,6 +262,9 @@ v2 is a rewrite. Compared with v1:
   - **Support Air Clock.** Set `SUPPORT_URL` in `src/lib/support.ts` and a quiet
     link appears in Help and the site pages' footers; never on the clock itself.
     Empty, it shows nowhere.
+  - **Contact.** `CONTACT` in the same file is the address shown in Help, on the
+    privacy page and in the site pages' footers (hello@airclock.net, forwarded by
+    Cloudflare Email Routing).
 
 - **Old screens too.** The page is compiled for Chrome 69, Safari 12 and Firefox
   68, so an old iPad or a smart TV can be the clock. A few lines in the page's

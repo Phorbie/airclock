@@ -6,6 +6,7 @@
  */
 import Doc from '../layouts/Doc.astro';
 import { OFF } from '../lib/count';
+import { CONTACT } from '../lib/support';
 ---
 
 <Doc title="Privacy · Air Clock" description="Air Clock has no accounts, cookies, ads or tracking. Here is everything that leaves your screen, and why.">
@@ -59,6 +60,9 @@ import { OFF } from '../lib/count';
 
     <h2>Where it runs</h2>
     <p>airclock.net is served by Cloudflare, which handles every request on its way.</p>
+
+    <h2 id="contact">Questions</h2>
+    <p>Write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a> about anything on this page.</p>
 
     <p class="updated">Last changed December 23, 2026.</p>
   </section>
