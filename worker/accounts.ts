@@ -49,10 +49,13 @@ import { googleOn, googleUrls, revokeToken, tokenContext } from './google';
 import { goodKey, unseal } from './seal';
 import { readCapped } from './feeds';
 import { mergeDesigns, type DesignItem, type DesignRow, type Gone } from './design-sync';
+import type { Room } from './room';
 
 export interface AccountEnv {
   ACCOUNT: DurableObjectNamespace<Account>;
   DIRECTORY: DurableObjectNamespace<Directory>;
+  /** Pairing rooms (room.ts): My screens are rooms an account owns. */
+  ROOMS: DurableObjectNamespace<Room>;
   /** Cloudflare Email Service, for sign-in codes. Simulated by wrangler dev. */
   EMAIL?: SendEmail;
   /** "on" turns accounts on. Anything else and only /api/auth/config answers. */
@@ -475,6 +478,8 @@ async function deleteAccount(req: Request, env: AccountEnv) {
     );
     await Promise.allSettled(tokens.filter((t): t is string => !!t).map((t) => revokeToken(env, t)));
   }
+  // Its screens leave My screens: each stops pairing.
+  await Promise.allSettled((await who.stub.screenRows()).map((s) => env.ROOMS.get(env.ROOMS.idFromName(s.code)).release(who.id)));
   // The directory first, so nothing can sign in to it while it goes.
   await directory(env).forget(who.id);
   await who.stub.destroy();
@@ -618,6 +623,9 @@ export class Directory extends DurableObject<AccountEnv> {
 
 /** The most calendars one account may keep. */
 export const MAX_CALENDARS = 20;
+export const MAX_SCREENS = 20;
+
+export type ScreenRow = { code: string; name: string; kind: string | null; added: number };
 
 export type CalendarRow = {
   id: string;
@@ -673,6 +681,7 @@ export class Account extends DurableObject<AccountEnv> {
         expires INTEGER NOT NULL, broken INTEGER NOT NULL, added INTEGER NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS designs (id TEXT PRIMARY KEY, name TEXT NOT NULL, d TEXT NOT NULL, at INTEGER NOT NULL,
         up INTEGER NOT NULL, gone INTEGER NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS screens (code TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT, added INTEGER NOT NULL) WITHOUT ROWID;
     `);
   }
 
@@ -769,6 +778,29 @@ export class Account extends DurableObject<AccountEnv> {
 
   async removeGoogle(sub: string): Promise<boolean> {
     return this.sql.exec('DELETE FROM google WHERE sub = ?', sub).rowsWritten > 0;
+  }
+
+  // ---- My screens (screens.ts): the codes of rooms this account owns
+
+  async screenRows(): Promise<ScreenRow[]> {
+    return this.sql.exec<ScreenRow>('SELECT code, name, kind, added FROM screens ORDER BY added, code').toArray();
+  }
+
+  /** Adds a screen, or keeps the one already here; false when the account has the most it may. */
+  async addScreen(row: ScreenRow): Promise<ScreenRow | null> {
+    const had = this.sql.exec<ScreenRow>('SELECT code, name, kind, added FROM screens WHERE code = ?', row.code).toArray()[0];
+    if (had) return had;
+    if (this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM screens').one().n >= MAX_SCREENS) return null;
+    this.sql.exec('INSERT INTO screens VALUES (?, ?, ?, ?)', row.code, row.name, row.kind, row.added);
+    return row;
+  }
+
+  async renameScreen(code: string, name: string): Promise<boolean> {
+    return this.sql.exec('UPDATE screens SET name = ? WHERE code = ?', name, code).rowsWritten > 0;
+  }
+
+  async removeScreen(code: string): Promise<boolean> {
+    return this.sql.exec('DELETE FROM screens WHERE code = ?', code).rowsWritten > 0;
   }
 
   // ---- synced designs (designs.ts, with design-sync.ts's rules)

@@ -9,7 +9,7 @@
  *   npm run build && node scripts/accounts.mjs
  *   SHOTS=1 node scripts/accounts.mjs      also saves screens/account-*.png
  */
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -578,6 +578,154 @@ try {
   check('no page errors with synced designs', calErrors.length === 0, calErrors.join('; '));
   await Promise.all([A.c.close(), B.c.close(), C.c.close()]);
 
+  // ---------------------------------------------------------------- my screens
+
+  const scrErrors = [];
+  const device = async (opts = {}) => {
+    const c = await browser.newContext({ locale: 'en-US', serviceWorkers: 'block', viewport: { width: 1280, height: 720 }, ...opts });
+    await c.addInitScript(() => localStorage.setItem('ac:seen', '1'));
+    await c.route('https://api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: '{"current":{}}' }));
+    const p = await c.newPage();
+    p.on('pageerror', (e) => scrErrors.push(e.message));
+    return { c, p };
+  };
+  const linkOf = (p) => p.evaluate(() => location.search + location.hash);
+  const pairing = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('ac:pair') ?? 'null'));
+  /** Opens a screen, pairs it, and returns its code. */
+  const pairScreen = async (p, look) => {
+    await p.goto(base + `?p=${look}`, { waitUntil: 'load' });
+    const button = p.getByRole('button', { name: 'Edit from your phone' });
+    let n = 0;
+    await until(async () => {
+      await p.mouse.move(600 + (n % 2) * 40, 300 + (n++ % 2) * 20);
+      return button.isVisible();
+    }, 20000);
+    await button.click();
+    const sheet = p.getByRole('dialog', { name: 'Edit from your phone' });
+    await sheet.getByText('Waiting for a phone').waitFor();
+    const code = (await sheet.locator('.code').textContent()).trim().replace('-', '');
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    return code;
+  };
+  const OWN = 'own@example.com';
+  const phone = devices['iPhone 13'];
+
+  const S = await device();
+  const code1 = await pairScreen(S.p, 'desk');
+  const X = await device(phone);
+  await X.p.goto(base + `?remote=${code1}`);
+  check('a phone with just the code edits a screen', await until(() => X.p.getByText('Editing the screen').isVisible(), 10000));
+  check('signed out, it isn’t offered My screens', !(await X.p.getByRole('button', { name: 'Add to My screens' }).count()));
+
+  const P = await device(phone);
+  await signIn(P.p, OWN);
+  check('the Account page offers My screens', await seen(P.p.getByRole('link', { name: 'Add a screen' })));
+  await P.p.goto(base + `?remote=${code1}`);
+  await until(() => P.p.getByText('Editing the screen').isVisible(), 10000);
+  const addButton = P.p.getByRole('button', { name: 'Add to My screens' });
+  check('signed in, the phone offers Add to My screens', await until(() => addButton.isVisible()));
+  await shot(P.p, 'phone-add');
+  await addButton.click();
+  check('adding names the screen by its kind', await until(() => P.p.getByText('Added to My screens as Computer').isVisible()));
+  check('and the phone edits it through the account', (await until(async () => (await linkOf(P.p)) === `?screen=${code1}`)) && (await until(() => P.p.getByText('Editing Computer').isVisible())), await linkOf(P.p));
+  check('the phone with just the code is let go', await until(() => X.p.getByText('This code doesn’t change the screen').isVisible()));
+  check('the screen keeps a key of its own', await until(async () => typeof (await pairing(S.p))?.key === 'string'));
+  if (process.env.SHOTS) {
+    await S.p.evaluate(() => dispatchEvent(new Event('ac:pair')));
+    await S.p.getByText('This screen is in My screens.').waitFor();
+    await shot(S.p, 'screen-linked');
+    await S.p.keyboard.press('Escape');
+  }
+  await P.p.getByRole('button', { name: 'Preview of Flip' }).click();
+  check('the owner’s changes show on the screen', await until(async () => (await linkOf(S.p)) === '?p=flip'), await linkOf(S.p));
+  await S.p.reload({ waitUntil: 'load' });
+  await wait(1200);
+  await P.p.getByRole('button', { name: 'Preview of Desk' }).click();
+  check('a screen in My screens comes back after a reload', await until(async () => (await linkOf(S.p)) === '?p=desk'), await linkOf(S.p));
+
+  const Y = await device(phone);
+  await signIn(Y.p, 'other@example.com');
+  await Y.p.goto(base + `?remote=${code1}`);
+  check('a phone that types the code now is turned away', await until(() => Y.p.getByText('This code doesn’t change the screen').isVisible(), 10000));
+  const sock = (path) =>
+    Y.p.evaluate(
+      (u) =>
+        new Promise((done) => {
+          const ws = new WebSocket(u.replace(/^http/, 'ws'));
+          let first = null;
+          ws.onmessage = (e) => (first ??= JSON.parse(e.data));
+          ws.onclose = () => done(first?.t ?? 'closed');
+          setTimeout(() => done(first?.t ?? 'timeout'), 4000);
+        }),
+      base + path,
+    );
+  check('a screen without its key is turned away', (await sock(`api/pair/${code1}?as=screen`)) === 'refused');
+  check('and one with the wrong key', (await sock(`api/pair/${code1}?as=screen&key=${'x'.repeat(32)}`)) === 'refused');
+  check('and another account', (await sock(`api/screens/${code1}/live`)) === 'refused');
+  const theirs = await Y.p.request.post(base + 'api/screens/add', { headers: { origin: base.slice(0, -1) }, data: { code: code1 } });
+  check('which can’t add it to theirs', theirs.status() === 409, String(theirs.status()));
+
+  await P.p.goto(base + 'screens');
+  const row = (name) => P.p.getByRole('listitem').filter({ has: P.p.locator('b', { hasText: new RegExp(`^${name}$`) }) });
+  check('My screens lists it, on', await until(() => row('Computer').getByText('On now').isVisible()));
+  await P.p.getByRole('button', { name: 'Rename Computer' }).click();
+  await P.p.getByLabel('Name').fill('Kitchen TV');
+  await P.p.getByRole('button', { name: 'Save', exact: true }).click();
+  check('a screen takes a name', await until(() => row('Kitchen TV').isVisible()));
+  await shot(P.p, 'screens');
+
+  await P.p.getByLabel('Code on the screen').fill('ZZZZ0000');
+  await P.p.getByRole('button', { name: 'Add screen' }).click();
+  check('a code no screen uses is turned away', await until(() => P.p.getByText('No screen uses that code').isVisible()));
+  const S2 = await device();
+  const code2 = await pairScreen(S2.p, 'flip');
+  await P.p.getByLabel('Code on the screen').fill(`${code2.slice(0, 4)}-${code2.slice(4)}`.toLowerCase());
+  await P.p.getByRole('button', { name: 'Add screen' }).click();
+  check('a screen can be added by typing its code', await until(() => P.p.getByText('Added Computer.').isVisible()));
+  check('and it gets its key', await until(async () => typeof (await pairing(S2.p))?.key === 'string'));
+
+  // Several at once: one of Your designs, to both.
+  await P.p.request.post(base + 'api/designs/sync', {
+    headers: { origin: base.slice(0, -1) },
+    data: { items: [{ id: 'splain1', name: 'Plain', d: {}, at: Date.now(), up: Date.now() }] },
+  });
+  await P.p.reload();
+  await row('Kitchen TV').getByRole('checkbox').check();
+  await row('Computer').getByRole('checkbox').check();
+  await P.p.getByLabel('Design', { exact: true }).selectOption({ label: 'Plain' });
+  const sending = P.p.waitForRequest((r) => r.url().includes('/api/screens/send'));
+  await P.p.getByRole('button', { name: 'Send to 2 screens' }).click();
+  const sentLink = JSON.parse((await sending).postData()).link;
+  check('a design goes to several screens at once',
+    (await until(async () => (await linkOf(S.p)) === sentLink && (await linkOf(S2.p)) === sentLink, 8000)) && (await seen(P.p.getByText('Sent Plain to 2 screens.'))),
+    `${sentLink} ${await linkOf(S.p)} ${await linkOf(S2.p)}`);
+
+  await S2.p.close();
+  await P.p.reload();
+  check('a screen that’s closed shows as off', await until(() => row('Computer').getByText(/^Off since/).isVisible(), 8000));
+  await P.p.goto(base + `?screen=${code2}`);
+  check('and the owner can still change it', await until(() => P.p.getByText('Computer is off. It changes when it’s on.').isVisible(), 10000));
+  await P.p.goto(base + 'screens');
+  await P.p.getByRole('button', { name: 'Take Computer out' }).click();
+  await P.p.getByRole('button', { name: 'Take out', exact: true }).click();
+  check('a screen can be taken out', await until(async () => !(await row('Computer').count())));
+  const back = await S2.c.newPage();
+  await back.goto(base, { waitUntil: 'load' });
+  check('and when it next opens, it stops pairing', await until(async () => (await pairing(back)) === null, 10000));
+
+  await P.p.getByRole('button', { name: 'Take Kitchen TV out' }).click();
+  await P.p.getByRole('button', { name: 'Take out', exact: true }).click();
+  check('one that’s on stops pairing at once', await until(async () => (await pairing(S.p)) === null, 8000));
+  check('and says why', await seen(S.p.getByText('This screen was taken out of My screens.')));
+
+  const code3 = await pairScreen(S.p, 'desk');
+  const ours = await Y.p.request.post(base + 'api/screens/add', { headers: { origin: base.slice(0, -1) }, data: { code: code3 } });
+  check('another account can add it once it pairs again', ours.ok() && (await until(async () => !!(await pairing(S.p))?.key)), String(ours.status()));
+  await Y.p.request.post(base + 'api/account/delete', { headers: { origin: base.slice(0, -1) } });
+  check('deleting that account lets its screens go', await until(async () => (await pairing(S.p)) === null, 8000));
+  check('no page errors with My screens', scrErrors.length === 0, scrErrors.join('; '));
+  await Promise.all([S.c.close(), S2.c.close(), X.c.close(), P.c.close(), Y.c.close()]);
+
   // ---------------------------------------------------------------- the rules, without a browser
 
   const post = (path, body, headers = {}) =>
@@ -590,6 +738,8 @@ try {
   const design = { id: 'sabcd1', name: 'X', d: { v: 2 }, at: Date.now(), up: Date.now() };
   check('syncing designs needs a session', (await post('/api/designs/sync', { items: [design] }, { origin: base.slice(0, -1) })).status === 401);
   check('and this site’s Origin', (await post('/api/designs/sync', { items: [design] })).status === 403);
+  check('My screens needs a session', (await fetch(base + 'api/screens')).status === 401 && (await post('/api/screens/add', { code: '7KQ2M9XD' }, origin)).status === 401);
+  check('and its changes this site’s Origin', (await post('/api/screens/remove', { code: '7KQ2M9XD' })).status === 403);
   check('calendars need a session', (await fetch(base + 'api/calendars')).status === 401 && (await fetch(base + 'api/calendars/events')).status === 401);
   check('and their changes this site’s Origin', (await post('/api/calendars/ics/add', { url: 'https://example.com/a.ics' })).status === 403);
   check('a made-up session is not signed in',

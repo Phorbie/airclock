@@ -28,9 +28,10 @@
   // Alarms, sleep sounds and brightness: loaded on first touch, or at once when set.
   let bedside = $state(false);
   let night = $state(false);
-  // Pairing (components/pair): this is the phone editing a screen (?remote=CODE),
-  // or a screen that phones edit. 0: neither, 1: paired, 2: and its sheet opens.
-  const remote = new URLSearchParams(location.search).has('remote');
+  // Pairing (components/pair): this is the phone editing a screen (?remote=CODE,
+  // or ?screen=CODE for one in My screens), or a screen that phones edit.
+  // 0: neither, 1: paired, 2: and its sheet opens.
+  const remote = /[?&](remote|screen)=/.test(location.search);
   let pair = $state(remote ? 1 : 0);
   const wantLauncher = () => (launcher = true);
   const openPair = () => dispatchEvent(new Event('ac:pair'));
@@ -65,7 +66,7 @@
   function setDesign(next: Design) {
     design = next;
     clearTimeout(writeTimer);
-    // The phone editing a screen keeps ?remote= in its address.
+    // The phone editing a screen keeps ?remote= (or ?screen=) in its address.
     if (remote) return;
     writeTimer = setTimeout(async () => {
       const { toUrl } = await import('../lib/link');

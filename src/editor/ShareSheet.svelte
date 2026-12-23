@@ -25,8 +25,8 @@
 
   // An Events widget's calendar address travels in the link.
   const private_ = $derived(/"url":"[^"]/.test(JSON.stringify($state.snapshot(design))));
-  // The phone editing a screen (?remote=) doesn't pair another.
-  const remote = new URLSearchParams(location.search).has('remote');
+  // The phone editing a screen (?remote= or ?screen=) doesn't pair another.
+  const remote = /[?&](remote|screen)=/.test(location.search);
   function pairUp() {
     dialog?.close();
     dispatchEvent(new Event('ac:pair'));

@@ -1,0 +1,16 @@
+---
+/**
+ * My screens: the screens an account keeps for good, with their names, whether
+ * they're on, and ways to change them from anywhere (worker/screens.ts).
+ */
+import Doc from '../layouts/Doc.astro';
+---
+
+<Doc title="My screens · Air Clock" description="The screens in your Air Clock account: name them, see which are on, and change them from anywhere." noindex>
+  <h1>My screens</h1>
+  <div id="screens"></div>
+</Doc>
+
+<script>
+  void import('../components/screens/mount').then((m) => m.default(document.getElementById('screens')!));
+</script>

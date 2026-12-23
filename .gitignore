@@ -12,7 +12,7 @@ dist/
 .claude/settings.local.json
 
 # Screenshot matrix output (npm run screens)
-screens/
+/screens/
 scripts/.scratch/
 
 # wrangler dev: local Durable Object state and caches

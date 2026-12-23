@@ -168,7 +168,10 @@ try {
   await (await phoneButton(sp)).click();
   await sp.getByRole('button', { name: 'Stop pairing' }).click();
   check('stop pairing forgets the code', (await sp.evaluate(() => localStorage.getItem('ac:pair'))) === null);
-  check('and the phone sees the screen go', await until(() => pp.getByText('The screen is offline').isVisible()));
+  check('and the phone hears pairing stopped', await until(() => pp.getByText('The screen stopped pairing').isVisible()));
+  const again = await open(`?remote=${code}`, devices['iPhone 13']);
+  check('and the old code no longer reaches a screen', await until(() => again.page.getByText(`No screen uses ${shown}`).isVisible()));
+  await again.context.close();
 
   check('no errors on the screen', !screen.errors.length, screen.errors.join(' | '));
   check('no errors on the phone', !phone.errors.length, phone.errors.join(' | '));

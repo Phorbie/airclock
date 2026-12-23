@@ -230,7 +230,8 @@ v2 is a rewrite. Compared with v1:
     Durable Object named by the code, which keeps only the latest design link
     (forgotten after 30 days unused) and says who is connected. Each side
     remembers the last design they agreed on, so after a reload or an outage the
-    side that changed something wins. The screen stays paired until Stop pairing.
+    side that changed something wins. The screen stays paired until Stop pairing,
+    which ends the room for everyone, so the old code stops working (`worker/room.ts`).
   - **Events.** A widget with what's next on any calendar that has an `.ics` or
     `webcal://` address (Google, iCloud, Outlook): Today, Tomorrow, weekdays,
     all-day events, what's on now, and places. The Worker fetches the file (most
@@ -335,6 +336,23 @@ v2 is a rewrite. Compared with v1:
     page says how many. Signing out takes the account's designs off the browser;
     after Sign out everywhere, other browsers let go of them the next time they
     sync. Deleting the account leaves the browser its copy.
+  - **My screens** (built, switched off with accounts). A phone signed in and
+    editing a screen by its code offers Add to My screens; `/screens` also adds
+    one by its code. Either way the screen must be on: its room (`worker/room.ts`)
+    takes an owner, stops expiring, gives the screen a key of its own (kept with
+    its pairing in the browser, only a hash in the room), lets go of phones that
+    came with the code and turns new ones away. From then on only that screen,
+    with its key, and the owner's account reach it: the owner edits through
+    `/api/screens/CODE/live`, a connection the Worker opens for the account
+    (`/?screen=CODE` in the browser), from anywhere, also while the screen is off
+    (it shows the change when it's back). `/screens` lists them (up to 20) with
+    names (a new one is named by its kind: TV, Computer, Tablet or Phone), whether
+    each is on or when it was last on, Edit, Rename and Take out, and sends one of
+    Your designs to several at once (`worker/screens.ts`; the account keeps only
+    codes and names). Taking a screen out, or deleting the account, ends its
+    room: a screen that's on stops pairing at once and says why, and one that's
+    off does when it next opens. Stop pairing on the screen does the same from
+    its end.
 
 - **Old screens too.** The page is compiled for Chrome 69, Safari 12 and Firefox
   68, so an old iPad or a smart TV can be the clock. A few lines in the page's
@@ -401,13 +419,13 @@ doesn't send email but prints each one, code included, when run with
 
 | Script | What it does |
 | --- | --- |
-| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks, counting pings, sampling rates, the stats report, and the sign-in helpers (codes, cookies, sessions, same-origin checks, the Google ID token, PKCE, rate limits), Your calendars' helpers (sealing, Google's events and scopes, merging calendars, a calendar's name), and synced designs' rules (checking a sync, the latest change winning, deletions that stay deleted, the most kept) |
+| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks, counting pings, sampling rates, the stats report, and the sign-in helpers (codes, cookies, sessions, same-origin checks, the Google ID token, PKCE, rate limits), Your calendars' helpers (sealing, Google's events and scopes, merging calendars, a calendar's name), synced designs' rules (checking a sync, the latest change winning, deletions that stay deleted, the most kept), and My screens' small rules (codes as typed, naming a new screen, design links) |
 | `npm run size` | Fails when the JS the clock page loads exceeds 48 KB gzipped; lists the lazy chunks and the old-browser runtime. A tripwire for code that should load on demand |
 | `npm run speed` | Opens seven kinds of page fresh with the processor slowed 6×, and fails when one takes over 2 s to show the time |
 | `npm run smoke` | The start screen, keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline, the gallery, the reference and help |
 | `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save; then a free layout: switching to it in place, drag, edge resize, keys, line up, a new widget in a free spot, undo, and back to Auto. `SHOTS=1` also writes `screens/editor/*.png` |
-| `npm run pair` | Starts the Worker locally (`wrangler dev`) and checks pairing with two browsers (a screen and a phone, both ways, through a reload, wrong codes, stop pairing), `/api/ics`, and the Events widget added in the editor with a calendar served locally, also offline after a reload; then counting: what an open screen sends and an hour later, refused pings, Global Privacy Control and the privacy switch, and the stats page with a wrong key and the right one; and that accounts stay off without `ACCOUNTS`, and the editor doesn't offer Your calendars |
-| `npm run accounts` | Starts the Worker locally with accounts on, a stand-in for Google and Chromium's virtual passkey, and walks `/account`: a code by email (read from what `wrangler dev` prints), a wrong code, adding a passkey and signing in with it, adding Google and signing in with it, a second Google account joining by email, one Google account refused for two accounts, deleting an account, removing a passkey (and the device being told to forget it), Sign out everywhere; then the rules: requests from other origins, made-up sessions, five wrong tries, the hourly limit and a Google reply that wasn't started here; and Your calendars: adding an address (and refusing a page that isn't a calendar), connecting Google Calendar (and refused without the calendar permission), choosing calendars, one list of events with an expired token renewed, an Events widget set to Your calendars in the editor (and the same link not signed in), a token Google stopped, disconnecting and deleting (each revoking at the stand-in Google); and synced designs with three browsers: nothing sent while signed out, a browser's designs joining the account at sign-in, another browser getting them, a save and a deletion reaching the other browser and staying, signing out, Sign out everywhere, deleting the account (the browser keeps its copy), and syncs refused for another account or too big. `SHOTS=1` also writes `screens/account-*.png` |
+| `npm run pair` | Starts the Worker locally (`wrangler dev`) and checks pairing with two browsers (a screen and a phone, both ways, through a reload, wrong codes, stop pairing and the old code no longer working), `/api/ics`, and the Events widget added in the editor with a calendar served locally, also offline after a reload; then counting: what an open screen sends and an hour later, refused pings, Global Privacy Control and the privacy switch, and the stats page with a wrong key and the right one; and that accounts stay off without `ACCOUNTS`, and the editor doesn't offer Your calendars |
+| `npm run accounts` | Starts the Worker locally with accounts on, a stand-in for Google and Chromium's virtual passkey, and walks `/account`: a code by email (read from what `wrangler dev` prints), a wrong code, adding a passkey and signing in with it, adding Google and signing in with it, a second Google account joining by email, one Google account refused for two accounts, deleting an account, removing a passkey (and the device being told to forget it), Sign out everywhere; then the rules: requests from other origins, made-up sessions, five wrong tries, the hourly limit and a Google reply that wasn't started here; and Your calendars: adding an address (and refusing a page that isn't a calendar), connecting Google Calendar (and refused without the calendar permission), choosing calendars, one list of events with an expired token renewed, an Events widget set to Your calendars in the editor (and the same link not signed in), a token Google stopped, disconnecting and deleting (each revoking at the stand-in Google); and synced designs with three browsers: nothing sent while signed out, a browser's designs joining the account at sign-in, another browser getting them, a save and a deletion reaching the other browser and staying, signing out, Sign out everywhere, deleting the account (the browser keeps its copy), and syncs refused for another account or too big; and My screens: a phone with just the code (not offered My screens), a signed-in phone adding the screen and editing it through the account, the phone with just the code let go and new ones turned away, the screen's key kept through a reload, sockets without the key, with a wrong one or from another account refused, naming, adding by code (and a code no screen uses), one design sent to two screens, a closed screen shown off and still editable, taking screens out (one off, which stops pairing when it next opens, and one on, at once) and deleting an account letting its screens go. `SHOTS=1` also writes `screens/account-*.png` |
 | `npm run screens` | Every preset at six viewports (phone, phone landscape, tablet, Pi 800×480, TV, ultrawide) with a fixed time and mocked weather; checks for console errors, widgets off screen or overlapping, and a center that fills too little. Writes `screens/*.png`, contact sheets and `report.json` |
 | `npm run icons` | Renders the app icons |
 | `npm run card` | Draws the social card (`public/card.png`) from a preset on the built site |
@@ -465,7 +483,8 @@ src/lib/awake.ts         Keep this screen on: the wake lock, also held by kiosk 
 src/lib/kiosk.ts         kiosk mode: cursor hiding, fullscreen gestures
 src/lib/keys.ts          the one-letter shortcuts that change the design (lazy)
 src/lib/updates.ts       the offline cache and reloading for new deploys (lazy)
-src/lib/pair.ts          pairing: codes, and a WebSocket that reconnects (lazy)
+src/lib/pair.ts          pairing: codes, and a WebSocket that reconnects, as the
+                         screen (with its key), a phone or the owner (lazy)
 src/lib/ics.ts           reading iCalendar files: zones, repeats, exceptions (lazy)
 src/lib/events.ts        the Events widget's calendar: fetch, cache, sample (lazy)
 src/lib/edit.ts          editor operations, undo history, contrast
@@ -480,20 +499,23 @@ src/components/          App, Stage (nine slots), Free (the grid, lazy), Fit
 src/components/ambient/  weather, generative backgrounds (WebGL) and the photo frame
 src/components/night/    the bedside mode: alarms, sunrise, sleep sounds, its sheet
 src/components/pair/     pairing, both ends: the screen's sheet and the phone's bar
+                         (Add to My screens, and editing one through the account)
+src/components/screens/  My screens (/screens): on or off, names, sending designs
 src/editor/              the editor (lazy): panel, overlays (slots, and the grid for
                          free layouts), controls, place search, Surprise me
 src/pages/               the clock, the gallery (presets), every option (reference),
                          typing a pairing code (pair), privacy, stats (private),
-                         account and the not-found page;
+                         account, My screens and the not-found page;
                          src/layouts/Doc.astro frames all but the clock
-worker/                  the Cloudflare Worker for /api/*: pairing rooms (a Durable
-                         Object), the calendar fetcher, counting open screens
+worker/                  the Cloudflare Worker for /api/*: pairing rooms (room.ts, a
+                         Durable Object; codes.ts has the small rules), the calendar fetcher, counting open screens
                          (stats.ts: checking pings, sampling, the stats report),
                          accounts (accounts.ts, with auth.ts's helpers) and your
                          calendars (calendars.ts; google.ts and gcal.ts for Google
                          Calendar, feeds.ts for fetching .ics files, seal.ts for
-                         sealing addresses and tokens) and synced designs
-                         (designs.ts, with design-sync.ts's rules)
+                         sealing addresses and tokens), synced designs
+                         (designs.ts, with design-sync.ts's rules) and My screens
+                         (screens.ts)
 src/legacy/              old browsers: the loader in the page's head, the runtime it
                          loads, and the build step that adds stylesheet fallbacks
 ```

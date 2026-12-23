@@ -25,6 +25,7 @@
   let notice = $state('');
   /** How many designs the account keeps, once synced. */
   let designs = $state<number | null>(null);
+  let screens = $state<number | null>(null);
   let busy = $state(false);
 
   // Email sign-in: the address, then the code.
@@ -72,6 +73,10 @@
       designs = null;
       return;
     }
+    void fetch('/api/screens', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => (screens = j ? j.screens.length : null))
+      .catch(() => {});
     const { joined } = await adopt(m.id);
     designs = readSaved().length;
     if (joined) notice = `${joined === 1 ? 'One design' : `${joined} designs`} saved in this browser ${joined === 1 ? 'is' : 'are'} now in your account.`;
@@ -306,6 +311,15 @@
         {#if designs}<a href="/presets">See {designs === 1 ? 'it' : 'them'} in the gallery</a>{/if}
       </p>
       <p class="hint">Save a design in Customize and it appears under Your designs on every browser you sign in on.</p>
+    </section>
+
+    <section aria-labelledby="screens-h">
+      <h2 id="screens-h">My screens</h2>
+      <p>
+        {screens === null ? 'Checking…' : screens === 0 ? 'None yet.' : `${screens === 1 ? 'One screen' : `${screens} screens`} in your account.`}
+        <a href="/screens">{screens ? 'See and change them' : 'Add a screen'}</a>
+      </p>
+      <p class="hint">Pair a screen from your phone and choose Add to My screens: it stays paired for good, and you can change it from anywhere.</p>
     </section>
 
     {#if config.calendars}

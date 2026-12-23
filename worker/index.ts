@@ -3,7 +3,8 @@
 // wrangler.jsonc). Three jobs:
 //
 //   /api/pair/CODE  A phone edits a wall screen. Both open a WebSocket to the same
-//                   room, a Durable Object, which passes the design link between them.
+//                   room, a Durable Object, which passes the design link between them
+//                   (room.ts).
 //   /api/ics?url=   Fetches a calendar file for the Events widget. Browsers can't
 //                   read most calendar feeds themselves (no CORS headers), so this
 //                   fetches it, checks it is a calendar, and caches it for 5 minutes.
@@ -19,6 +20,8 @@
 //                   (calendars.ts). Also needs the CALENDAR_KEY secret.
 //   /api/designs/sync  Synced designs: a signed-in browser's saved designs merged
 //                   with the account's (designs.ts, design-sync.ts).
+//   /api/screens    My screens: pairing rooms kept for good by an account, named,
+//                   shown on or off and changed from anywhere (screens.ts, room.ts).
 
 import { DurableObject } from 'cloudflare:workers';
 import { BUDGET, hourOf, rateFor, readPing, summarize, type Ping, type Report, type Row } from './stats';
@@ -27,12 +30,14 @@ import { fetchIcs, icsResponse } from './feeds';
 import { accounts, type AccountEnv } from './accounts';
 import { calendars } from './calendars';
 import { designs } from './designs';
+import { screens } from './screens';
+import { CODE, OWNER_HEADER } from './room';
 
 export { Account, Directory } from './accounts';
+export { Room } from './room';
 
 export interface Env extends AccountEnv {
   ASSETS: Fetcher;
-  ROOMS: DurableObjectNamespace<Room>;
   STATS: DurableObjectNamespace<Stats>;
   /** '1' lets /api/ics fetch localhost and private addresses: only for local tests. */
   ALLOW_PRIVATE?: string;
@@ -40,8 +45,6 @@ export interface Env extends AccountEnv {
   STATS_KEY?: string;
 }
 
-/** Pairing codes: 8 characters of Crockford base 32 (no I, L, O or U). */
-export const CODE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 
 
 export default {
@@ -57,6 +60,7 @@ export default {
     }
     if (url.pathname === '/api/calendars' || url.pathname.startsWith('/api/calendars/')) return calendars(req, env, url, ctx);
     if (url.pathname.startsWith('/api/designs/')) return designs(req, env, url);
+    if (url.pathname === '/api/screens' || url.pathname.startsWith('/api/screens/')) return screens(req, env, url);
     if (url.pathname.startsWith('/api/')) return text('Not found', 404);
     return env.ASSETS.fetch(req);
   },
@@ -74,7 +78,14 @@ async function room(req: Request, env: Env, code: string) {
   if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return text('Expected a WebSocket', 426);
   const origin = req.headers.get('origin');
   if (origin && !sameSite(origin, req.url)) return text('Forbidden', 403);
-  return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
+  // Only the room's own parameters reach it, and never the owner header: that one
+  // the Worker sets itself, for the owner's connection (screens.ts).
+  const from = new URL(req.url).searchParams;
+  const to = new URL('https://room/');
+  for (const k of ['as', 'key', 'kind']) if (from.has(k)) to.searchParams.set(k, from.get(k)!.slice(0, 64));
+  const headers = new Headers(req.headers);
+  headers.delete(OWNER_HEADER);
+  return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(new Request(to, { headers }));
 }
 
 function sameSite(origin: string, url: string) {
@@ -196,92 +207,4 @@ async function ics(req: Request, env: Env, ctx: ExecutionContext, url: URL) {
   if (typeof target === 'string') return text(target, 400);
   const got = await fetchIcs(target, ctx);
   return got.ok ? icsResponse(got.body) : text(got.error, got.status);
-}
-
-// ---------------------------------------------------------------- pairing
-
-type Role = 'screen' | 'remote';
-type Message = { t: 'design'; link: string } | { t: string };
-
-const LINK_MAX = 64 * 1024;
-const IDLE = 30 * 24 * 3600_000;
-
-/**
- * One pairing room. The screen and any phones hold a WebSocket each; the room keeps
- * the latest design link so a phone that joins (or a screen that reloads) catches up.
- * Hibernation keeps it free while nobody is talking: the sockets stay open but the
- * object sleeps between messages.
- */
-export class Room extends DurableObject<Env> {
-  constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, env);
-    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
-  }
-
-  async fetch(req: Request): Promise<Response> {
-    const role: Role = new URL(req.url).searchParams.get('as') === 'screen' ? 'screen' : 'remote';
-    if (this.ctx.getWebSockets().length >= 12) return text('This screen has too many phones connected', 429);
-    const { 0: client, 1: server } = new WebSocketPair();
-    this.ctx.acceptWebSocket(server, [role]);
-
-    // Welcome: the room's latest design, and whether a screen has ever joined (a phone
-    // that typed a wrong code finds an empty room). Each side then decides whether its
-    // own design or the room's is newer (components/pair/Pair.svelte).
-    if (role === 'screen') await this.ctx.storage.put('screen', true);
-    const link = (await this.ctx.storage.get<string>('link')) ?? null;
-    const known = role === 'screen' || !!(await this.ctx.storage.get('screen'));
-    server.send(JSON.stringify({ t: 'welcome', link, known }));
-    this.peers();
-    await this.ctx.storage.setAlarm(Date.now() + IDLE);
-    return new Response(null, { status: 101, webSocket: client });
-  }
-
-  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
-    if (typeof raw !== 'string' || raw.length > LINK_MAX + 100) return;
-    let msg: Message;
-    try {
-      msg = JSON.parse(raw);
-    } catch {
-      return;
-    }
-    if (msg.t === 'design' && 'link' in msg && typeof msg.link === 'string' && msg.link.length <= LINK_MAX) {
-      const out = JSON.stringify({ t: 'design', link: msg.link });
-      await this.ctx.storage.put('link', msg.link);
-      for (const other of this.ctx.getWebSockets()) if (other !== ws) send(other, out);
-    }
-  }
-
-  async webSocketClose(ws: WebSocket, code: number) {
-    try {
-      ws.close(code === 1005 || code === 1006 ? 1000 : code, 'bye');
-    } catch {
-      // already closed
-    }
-    this.peers(ws);
-  }
-
-  async webSocketError(ws: WebSocket) {
-    this.peers(ws);
-  }
-
-  async alarm() {
-    if (this.ctx.getWebSockets().length) await this.ctx.storage.setAlarm(Date.now() + IDLE);
-    else await this.ctx.storage.deleteAll();
-  }
-
-  /** Tells everyone how many screens and phones are in the room. */
-  private peers(leaving?: WebSocket) {
-    const all = this.ctx.getWebSockets().filter((w) => w !== leaving && w.readyState === WebSocket.OPEN);
-    const screens = all.filter((w) => this.ctx.getTags(w).includes('screen')).length;
-    const msg = JSON.stringify({ t: 'peers', screens, remotes: all.length - screens });
-    for (const w of all) send(w, msg);
-  }
-}
-
-function send(ws: WebSocket, msg: string) {
-  try {
-    ws.send(msg);
-  } catch {
-    // closing
-  }
 }

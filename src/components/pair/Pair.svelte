@@ -2,7 +2,9 @@
   Pairing, both ends. On a screen: the sheet with a QR code and a code to type,
   and a short note when a phone connects. On the phone (?remote=CODE): a cover
   while it reaches the screen, then a small bar while the editor sends every
-  change. The connection is lib/pair; the room is worker/index.ts.
+  change, and Add to My screens when it's signed in. The owner of a screen in My
+  screens edits it the same way, through their account (?screen=CODE). The
+  connection is lib/pair; the room is worker/room.ts.
 
   Which design wins when the two meet: each side remembers the last design it
   and the room agreed on (`last`). On joining, a side that changed nothing since
@@ -13,12 +15,13 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { fromUrl } from '../../lib/codec';
+  import { deviceOf } from '../../lib/count';
   import { toUrl } from '../../lib/link';
   import type { Design } from '../../lib/schema';
   import { installArrows, first } from '../../lib/spatial';
   import {
-    connect, forgetPairing, newCode, readCode, remoteUrl, savedPairing, savePairing, showCode, splitLink,
-    type Connection, type Status,
+    connect, forgetPairing, newCode, ownerUrl, readCode, remoteUrl, savedPairing, savePairing, showCode, splitLink,
+    type Connection, type Handlers, type Role, type Status,
   } from '../../lib/pair';
   import Qr from '../Qr.svelte';
 
@@ -41,21 +44,36 @@
 
   // Which end this is, and the code, are fixed for the component's life.
   const isRemote = untrack(() => remote);
+  const params = new URLSearchParams(location.search);
   const saved = isRemote ? null : savedPairing();
-  const code = isRemote ? readCode(new URLSearchParams(location.search).get('remote') ?? '') : (saved?.code ?? newCode());
+  const code = isRemote
+    ? readCode(params.get('screen') ?? params.get('remote') ?? '')
+    : (saved?.code ?? newCode());
+  // A phone with the code, or the owner through My screens (a phone that adds the screen becomes it).
+  let role = $state<Role>(isRemote ? (params.has('screen') ? 'owner' : 'remote') : 'screen');
   let open = $state(untrack(() => opening));
   let last: string | null = saved?.last ?? null;
+  /** The screen's key, once it's in My screens. */
+  let key = $state(saved?.key ?? null);
   let got = $state(!isRemote);
   let known = $state(true);
   let status = $state<Status>('connecting');
   let screens = $state(0);
   let remotes = $state(0);
   let note = $state('');
+  /** Why the room won't have this phone, or that pairing ended. */
+  let gone = $state<{ title: string; text: string } | null>(null);
+  /** The phone: signed in, so it can add the screen to My screens. */
+  let signedIn = $state(false);
+  let adding = $state(false);
+  let addError = $state('');
+  /** The owner: the screen's name in My screens. */
+  let name = $state('');
   let conn: Connection | undefined;
   let dialog = $state<HTMLDialogElement>();
 
   const snap = () => $state.snapshot(design) as Design;
-  const remember = () => code && !remote && savePairing(code, last);
+  const remember = () => code && !isRemote && savePairing({ code, last, ...(key ? { key } : {}) });
 
   function send(link: string) {
     if (conn?.send(link)) {
@@ -72,11 +90,13 @@
     last = canon;
     remember();
     got = true;
-    if (firstOne || canon !== (await toUrl(snap()))) apply(d, firstOne && remote);
+    if (firstOne || canon !== (await toUrl(snap()))) apply(d, firstOne && isRemote);
   }
 
-  async function welcome(link: string | null, k: boolean) {
+  async function welcome(link: string | null, k: boolean, linked: boolean) {
     known = k;
+    // Taken out of My screens while it was off: the room it just made goes too.
+    if (!isRemote && key && !linked) return left('This screen was taken out of My screens.', true);
     if (!got) {
       if (link) await take(link);
       return;
@@ -109,12 +129,87 @@
     noteTimer = setTimeout(() => (note = ''), 4000);
   }
 
+  /** The screen: Stop pairing, for everyone (and out of My screens). */
   function end() {
-    conn?.close();
+    conn?.stop();
     conn = undefined;
-    if (!remote) forgetPairing();
+    forgetPairing();
     open = false;
     stop();
+  }
+
+  /** The screen's pairing ended elsewhere: say so, then carry on unpaired. */
+  function left(text: string, tidy = false) {
+    if (tidy) conn?.stop();
+    else conn?.close();
+    conn = undefined;
+    forgetPairing();
+    dialog?.close();
+    say(text);
+    setTimeout(stop, 4000);
+  }
+
+  function handlers(): Handlers {
+    return {
+      welcome: (link, k, linked) => void welcome(link, k, linked),
+      design: (link) => void take(link),
+      status: (s) => (status = s),
+      peers: (p) => {
+        if (!isRemote && p.remotes > remotes) {
+          say(p.remotes > 1 ? `${p.remotes} phones are connected` : 'A phone is connected');
+          if (open && !key) setTimeout(() => dialog?.close(), 1200);
+        }
+        screens = p.screens;
+        remotes = p.remotes;
+      },
+      linked: (k) => {
+        key = k;
+        remember();
+        say('This screen is in My screens now');
+      },
+      unlinked: () => {
+        if (!isRemote) return left(key ? 'This screen was taken out of My screens.' : 'Pairing stopped.');
+        gone = role === 'owner'
+          ? { title: 'This screen left My screens', text: 'It stopped pairing, or it was taken out of My screens.' }
+          : { title: 'The screen stopped pairing', text: 'Its code doesn’t work any more. When it pairs again, it shows a new one.' };
+      },
+      refused: (error) => {
+        if (adding) return;
+        if (!isRemote) return left('This screen was taken out of My screens. Pair it again to edit it from a phone.');
+        gone = { title: role === 'owner' ? 'Can’t change this screen' : 'This code doesn’t change the screen', text: error };
+      },
+    };
+  }
+
+  /** The phone adds the screen to My screens, then edits it through the account. */
+  async function addToMine() {
+    if (!code || adding) return;
+    adding = true;
+    addError = '';
+    const r = await fetch('/api/screens/add', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code }),
+    }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    if (!r?.ok || !j?.screen) {
+      adding = false;
+      addError = j?.error ?? 'Couldn’t reach Air Clock. Try again.';
+      return;
+    }
+    name = j.screen.name;
+    conn?.close();
+    role = 'owner';
+    history.replaceState(history.state, '', ownerUrl(code));
+    conn = connect(code, 'owner', handlers());
+    adding = false;
+    say(`Added to My screens as ${name}`);
+  }
+
+  function leave() {
+    conn?.close();
+    conn = undefined;
+    location.replace(role === 'owner' ? '/screens' : '/');
   }
 
   $effect(() => {
@@ -129,19 +224,22 @@
     addEventListener('ac:pair', show);
     if (!code) return () => removeEventListener('ac:pair', show);
     remember();
-    conn = connect(code, remote ? 'remote' : 'screen', {
-      welcome: (link, k) => void welcome(link, k),
-      design: (link) => void take(link),
-      status: (s) => (status = s),
-      peers: (p) => {
-        if (!remote && p.remotes > remotes) {
-          say(p.remotes > 1 ? `${p.remotes} phones are connected` : 'A phone is connected');
-          if (open) setTimeout(() => dialog?.close(), 1200);
-        }
-        screens = p.screens;
-        remotes = p.remotes;
-      },
-    });
+    const kind = isRemote
+      ? undefined
+      : deviceOf(document.documentElement.classList.contains('tv'), matchMedia('(pointer: coarse)').matches, Math.min(screen.width, screen.height));
+    conn = connect(code, role, handlers(), { key: () => key, kind });
+    // The phone: whether it's signed in (to offer Add to My screens), or the screen's name.
+    if (role === 'remote') {
+      fetch('/api/me')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => (signedIn = !!j?.signedIn))
+        .catch(() => {});
+    } else if (role === 'owner') {
+      fetch('/api/screens')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => (name = j?.screens?.find((s: { code: string }) => s.code === code)?.name ?? ''))
+        .catch(() => {});
+    }
     return () => {
       removeEventListener('ac:pair', show);
       conn?.close();
@@ -151,15 +249,20 @@
   });
 
   const where = `${location.host}/pair`;
+  const mine = `${location.host}/screens`;
+  const called = $derived(name || 'The screen');
 </script>
 
 {#if remote}
-  {#if !code || !got}
+  {#if !code || !got || gone}
     <div class="cover" role="dialog" aria-modal="true" aria-labelledby="pair-wait">
       <div class="card ed">
         {#if !code}
           <h2 id="pair-wait">That pairing code isn’t right</h2>
           <p>Codes are 8 letters and numbers, like {showCode('7KQ2M9XD')}. The screen shows its code under Customize, Edit from your phone.</p>
+        {:else if gone}
+          <h2 id="pair-wait">{gone.title}</h2>
+          <p>{gone.text}</p>
         {:else if status === 'offline'}
           <h2 id="pair-wait">Can’t reach Air Clock</h2>
           <p>Check this phone's connection. Trying again…</p>
@@ -167,14 +270,18 @@
           <h2 id="pair-wait">No screen uses {showCode(code)}</h2>
           <p>Check the code on the screen, or type it again.</p>
         {:else if status === 'open' && !screens}
-          <h2 id="pair-wait">Waiting for the screen</h2>
+          <h2 id="pair-wait">Waiting for {name || 'the screen'}</h2>
           <p>Turn it on, or open Air Clock on it. This page carries on when it does.</p>
         {:else}
-          <h2 id="pair-wait">Connecting to the screen…</h2>
+          <h2 id="pair-wait">Connecting to {name || 'the screen'}…</h2>
           <p>Code {showCode(code)}</p>
         {/if}
         <div class="row">
-          <a class="ui-btn" href="/pair">Type a code</a>
+          {#if role === 'owner'}
+            <a class="ui-btn" href="/screens">My screens</a>
+          {:else}
+            <a class="ui-btn" href="/pair">Type a code</a>
+          {/if}
           <a class="ui-btn" href="/">Use this phone as a clock</a>
         </div>
       </div>
@@ -182,11 +289,23 @@
   {:else}
     <div class="bar ed" role="status">
       <span class={['dot', status === 'open' && screens ? 'on' : status === 'open' ? 'idle' : 'off']}></span>
-      <span>
-        {status !== 'open' ? 'Reconnecting…' : screens ? 'Editing the screen' : 'The screen is offline'}
+      <span class="what">
+        {#if status !== 'open'}
+          Reconnecting…
+        {:else if role === 'owner'}
+          {screens ? `Editing ${name || 'the screen'}` : `${called} is off. It changes when it’s on.`}
+        {:else}
+          {screens ? 'Editing the screen' : 'The screen is offline'}
+        {/if}
       </span>
-      <button class="ui-btn" onclick={() => (end(), location.replace('/'))}>Stop</button>
+      {#if role === 'remote' && signedIn}
+        <button class="ui-btn" onclick={addToMine} disabled={adding}>{adding ? 'Adding…' : 'Add to My screens'}</button>
+      {/if}
+      <button class="ui-btn" onclick={leave}>{role === 'owner' ? 'Done' : 'Stop'}</button>
     </div>
+    {#if addError}
+      <div class="note ed" role="alert">{addError}</div>
+    {/if}
   {/if}
 {:else}
   {#if open && code}
@@ -196,34 +315,52 @@
           <h2 id="pair-title">Edit from your phone</h2>
           <button class="ui-btn primary" onclick={() => dialog?.close()}>Done</button>
         </header>
-        <div class="body">
-          <Qr text={remoteUrl(code)} label="QR code that opens this screen's editor on a phone" />
+        {#if key}
           <div class="how">
-            <p>Point your phone’s camera at the code.</p>
-            <p>Or open <b>{where}</b> and type</p>
-            <p class="code" aria-label={code.split('').join(' ')}>{showCode(code)}</p>
+            <p><b>This screen is in My screens.</b></p>
+            <p>Change it from <b>{mine}</b> on any phone or computer signed in to that account. Its code doesn’t change it any more.</p>
             <p class="status" role="status">
               <span class={['dot', status === 'open' ? (remotes ? 'on' : 'idle') : 'off']}></span>
               {#if status !== 'open'}
                 {status === 'offline' ? "Can’t reach Air Clock. Trying again…" : 'Connecting…'}
               {:else if remotes}
-                {remotes === 1 ? 'A phone is connected' : `${remotes} phones are connected`}
+                {remotes === 1 ? 'Someone is editing it' : `${remotes} people are editing it`}
               {:else}
-                Waiting for a phone
+                Connected
               {/if}
             </p>
           </div>
-        </div>
-        <p class="ui-hint">The phone changes this screen as you edit. It stays paired: open the link again any time. Anyone with the code can edit it, so stop pairing to change the code.</p>
+          <p class="ui-hint">Stop pairing takes it out of My screens.</p>
+        {:else}
+          <div class="body">
+            <Qr text={remoteUrl(code)} label="QR code that opens this screen's editor on a phone" />
+            <div class="how">
+              <p>Point your phone’s camera at the code.</p>
+              <p>Or open <b>{where}</b> and type</p>
+              <p class="code" aria-label={code.split('').join(' ')}>{showCode(code)}</p>
+              <p class="status" role="status">
+                <span class={['dot', status === 'open' ? (remotes ? 'on' : 'idle') : 'off']}></span>
+                {#if status !== 'open'}
+                  {status === 'offline' ? "Can’t reach Air Clock. Trying again…" : 'Connecting…'}
+                {:else if remotes}
+                  {remotes === 1 ? 'A phone is connected' : `${remotes} phones are connected`}
+                {:else}
+                  Waiting for a phone
+                {/if}
+              </p>
+            </div>
+          </div>
+          <p class="ui-hint">The phone changes this screen as you edit. It stays paired: open the link again any time. Anyone with the code can edit it, so stop pairing to change the code. Signed in on the phone? Add it to My screens to keep it for good.</p>
+        {/if}
         <div class="foot">
           <button class="ui-btn" onclick={end}>Stop pairing</button>
         </div>
       </div>
     </dialog>
   {/if}
-  {#if note}
-    <div class="note ed" role="status">{note}</div>
-  {/if}
+{/if}
+{#if note}
+  <div class="note ed" role="status">{note}</div>
 {/if}
 
 <style>
@@ -313,4 +450,6 @@
     white-space: nowrap;
   }
   .bar .ui-btn { height: 28px; padding: 0 12px; }
+  .bar .what { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .bar { max-width: calc(100vw - 16px); }
 </style>
