@@ -87,6 +87,17 @@ async function open(url, options = {}) {
   return { context, page, errors };
 }
 const link = (page) => page.evaluate(() => location.search + location.hash);
+/** The screen's buttons show when the mouse moves, once the clock has started: on a cold
+ *  Worker the first moves can come before that, so keep moving until the button shows. */
+async function phoneButton(page) {
+  const button = page.getByRole('button', { name: 'Edit from your phone' });
+  let n = 0;
+  await until(async () => {
+    await page.mouse.move(600 + (n % 2) * 40, 300 + (n++ % 2) * 20);
+    return button.isVisible();
+  }, 20000);
+  return button;
+}
 async function until(fn, ms = 5000) {
   const end = Date.now() + ms;
   for (;;) {
@@ -100,9 +111,7 @@ try {
   // ---- a screen pairs
   const screen = await open('?p=desk', { viewport: { width: 1280, height: 720 } });
   const sp = screen.page;
-  await sp.mouse.move(600, 300);
-  await sp.mouse.move(640, 320);
-  await sp.getByRole('button', { name: 'Edit from your phone' }).click();
+  await (await phoneButton(sp)).click();
   const sheet = sp.getByRole('dialog', { name: 'Edit from your phone' });
   await sheet.waitFor();
   const shown = (await sheet.locator('.code').textContent()).trim();
@@ -156,9 +165,7 @@ try {
   await stray.context.close();
 
   // ---- stop pairing
-  await sp.mouse.move(600, 300);
-  await sp.mouse.move(640, 320);
-  await sp.getByRole('button', { name: 'Edit from your phone' }).click();
+  await (await phoneButton(sp)).click();
   await sp.getByRole('button', { name: 'Stop pairing' }).click();
   check('stop pairing forgets the code', (await sp.evaluate(() => localStorage.getItem('ac:pair'))) === null);
   check('and the phone sees the screen go', await until(() => pp.getByText('The screen is offline').isVisible()));
