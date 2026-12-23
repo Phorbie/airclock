@@ -17,6 +17,8 @@
 //   /api/calendars  Your calendars: .ics addresses and Google Calendar kept with an
 //                   account, read here into one list for the Events widget
 //                   (calendars.ts). Also needs the CALENDAR_KEY secret.
+//   /api/designs/sync  Synced designs: a signed-in browser's saved designs merged
+//                   with the account's (designs.ts, design-sync.ts).
 
 import { DurableObject } from 'cloudflare:workers';
 import { BUDGET, hourOf, rateFor, readPing, summarize, type Ping, type Report, type Row } from './stats';
@@ -24,6 +26,7 @@ import { calendarUrl } from './urls';
 import { fetchIcs, icsResponse } from './feeds';
 import { accounts, type AccountEnv } from './accounts';
 import { calendars } from './calendars';
+import { designs } from './designs';
 
 export { Account, Directory } from './accounts';
 
@@ -53,6 +56,7 @@ export default {
       return accounts(req, env, url);
     }
     if (url.pathname === '/api/calendars' || url.pathname.startsWith('/api/calendars/')) return calendars(req, env, url, ctx);
+    if (url.pathname.startsWith('/api/designs/')) return designs(req, env, url);
     if (url.pathname.startsWith('/api/')) return text('Not found', 404);
     return env.ASSETS.fetch(req);
   },

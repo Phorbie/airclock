@@ -13,6 +13,8 @@
   } from '@simplewebauthn/browser';
   import type { Summary } from '../../../worker/auth';
   import Calendars from './Calendars.svelte';
+  import { readSaved, syncedAccount } from '../../lib/saved-store';
+  import { adopt, detach, forget } from '../../lib/sync';
 
   type Config = { on: boolean; google: boolean; email: boolean; calendars?: boolean; googleCalendar?: boolean };
   type Me = ({ signedIn: true } & Summary) | { signedIn: false };
@@ -21,6 +23,8 @@
   let me = $state<Me | null>(null);
   let problem = $state('');
   let notice = $state('');
+  /** How many designs the account keeps, once synced. */
+  let designs = $state<number | null>(null);
   let busy = $state(false);
 
   // Email sign-in: the address, then the code.
@@ -52,9 +56,25 @@
       const c = await fetch('/api/auth/config', { cache: 'no-store' });
       config = c.ok ? await c.json() : { on: false, google: false, email: false };
       if (config?.on) me = await (await fetch('/api/me', { cache: 'no-store' })).json();
+      // Accounts switched off: designs kept for one stay, as this browser's own.
+      else if (c.ok && syncedAccount()) detach();
     } catch {
       problem = 'Couldn’t reach Air Clock. Check the connection and try again.';
+      return;
     }
+    if (me) await keepDesigns(me);
+  }
+
+  /** Signed in: this browser's designs sync with the account. Signed out: the account's leave it. */
+  async function keepDesigns(m: Me) {
+    if (!m.signedIn) {
+      if (syncedAccount()) forget();
+      designs = null;
+      return;
+    }
+    const { joined } = await adopt(m.id);
+    designs = readSaved().length;
+    if (joined) notice = `${joined === 1 ? 'One design' : `${joined} designs`} saved in this browser ${joined === 1 ? 'is' : 'are'} now in your account.`;
   }
 
   // Google sends people back here with ?error= or ?added=; say it once, then tidy the address.
@@ -161,6 +181,7 @@
   const signOut = (everywhere: boolean) =>
     run(async () => {
       await api('/api/auth/signout', { everywhere });
+      forget();
       await load();
       notice = everywhere ? 'Signed out on every device.' : 'Signed out.';
     });
@@ -168,6 +189,8 @@
   const deleteAccount = () =>
     run(async () => {
       await api('/api/account/delete');
+      // The account's designs are gone; this browser keeps its copy.
+      detach();
       confirmDelete = false;
       await load();
       notice = 'Your account is deleted.';
@@ -276,6 +299,15 @@
       </div>
     </section>
 
+    <section aria-labelledby="designs-h">
+      <h2 id="designs-h">Your designs</h2>
+      <p>
+        {designs === null ? 'Checking…' : designs === 0 ? 'None saved yet.' : `${designs === 1 ? 'One design' : `${designs} designs`} in your account.`}
+        {#if designs}<a href="/presets">See {designs === 1 ? 'it' : 'them'} in the gallery</a>{/if}
+      </p>
+      <p class="hint">Save a design in Customize and it appears under Your designs on every browser you sign in on.</p>
+    </section>
+
     {#if config.calendars}
       <Calendars google={!!config.googleCalendar} />
     {/if}
@@ -286,12 +318,12 @@
         <button type="button" disabled={busy} onclick={() => signOut(false)}>Sign out</button>
         <button type="button" disabled={busy} onclick={() => signOut(true)}>Sign out everywhere</button>
       </div>
-      <p class="hint">Sign out everywhere signs out every device signed in to this account, this one too.</p>
+      <p class="hint">Signing out takes your designs off this browser; they stay in your account. Sign out everywhere signs out every device signed in to this account, this one too, and the others let go of your designs the next time they open them.</p>
     </section>
 
     <section>
       <h2>Delete account</h2>
-      <p class="hint">Deletes the account and everything it keeps. Designs saved on your devices stay there.</p>
+      <p class="hint">Deletes the account and everything it keeps, your designs and calendars too. This browser keeps a copy of your designs.</p>
       {#if !confirmDelete}
         <div class="ways">
           <button type="button" disabled={busy} onclick={() => (confirmDelete = true)}>Delete my account</button>

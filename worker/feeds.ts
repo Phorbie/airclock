@@ -58,7 +58,8 @@ export function calendarName(body: string): string {
     .slice(0, 80);
 }
 
-async function readCapped(res: Response, max: number): Promise<string | null> {
+/** A body as text, or null past max bytes. Stops reading there. */
+export async function readCapped(res: { body: ReadableStream<Uint8Array> | null }, max: number): Promise<string | null> {
   if (!res.body) return '';
   const reader = res.body.getReader();
   const parts: Uint8Array[] = [];

@@ -47,6 +47,8 @@ import {
 } from './auth';
 import { googleOn, googleUrls, revokeToken, tokenContext } from './google';
 import { goodKey, unseal } from './seal';
+import { readCapped } from './feeds';
+import { mergeDesigns, type DesignItem, type DesignRow, type Gone } from './design-sync';
 
 export interface AccountEnv {
   ACCOUNT: DurableObjectNamespace<Account>;
@@ -87,9 +89,10 @@ export const redirect = (to: string, cookies: string[] = []) => {
 const clearSession = () => cookie(SESSION_COOKIE, '', 0);
 export const clearFlow = () => cookie(FLOW_COOKIE, '', 0);
 
-export async function body<T>(req: Request): Promise<T | null> {
-  const raw = await req.text();
-  if (raw.length > 32_768) return null;
+/** A JSON request body, or null when it isn't JSON or is past max bytes. */
+export async function body<T>(req: Request, max = 32_768): Promise<T | null> {
+  const raw = await readCapped(req, max);
+  if (raw === null) return null;
   try {
     return JSON.parse(raw) as T;
   } catch {
@@ -668,6 +671,8 @@ export class Account extends DurableObject<AccountEnv> {
         conn TEXT, gid TEXT, color TEXT, added INTEGER NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS gcal (sub TEXT PRIMARY KEY, email TEXT NOT NULL, refresh TEXT NOT NULL, access TEXT,
         expires INTEGER NOT NULL, broken INTEGER NOT NULL, added INTEGER NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS designs (id TEXT PRIMARY KEY, name TEXT NOT NULL, d TEXT NOT NULL, at INTEGER NOT NULL,
+        up INTEGER NOT NULL, gone INTEGER NOT NULL) WITHOUT ROWID;
     `);
   }
 
@@ -764,6 +769,19 @@ export class Account extends DurableObject<AccountEnv> {
 
   async removeGoogle(sub: string): Promise<boolean> {
     return this.sql.exec('DELETE FROM google WHERE sub = ?', sub).rowsWritten > 0;
+  }
+
+  // ---- synced designs (designs.ts, with design-sync.ts's rules)
+
+  /** Merges a browser's changes and answers the designs the account keeps. */
+  async syncDesigns(items: DesignItem[], gone: Gone[], now: number): Promise<DesignItem[]> {
+    const rows = this.sql.exec<DesignRow>('SELECT id, name, d, at, up, gone FROM designs').toArray();
+    const m = mergeDesigns(rows, items, gone, now);
+    this.ctx.storage.transactionSync(() => {
+      for (const r of m.write) this.sql.exec('INSERT OR REPLACE INTO designs VALUES (?, ?, ?, ?, ?, ?)', r.id, r.name, r.d, r.at, r.up, r.gone);
+      for (const id of m.drop) this.sql.exec('DELETE FROM designs WHERE id = ?', id);
+    });
+    return m.designs;
   }
 
   // ---- calendars (calendars.ts). Addresses and tokens arrive sealed.

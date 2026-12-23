@@ -23,6 +23,14 @@ const check = (name, ok, detail = '') => {
   if (!ok) failed++;
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms = 5000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await wait(150)) {
+    try {
+      if (await fn()) return true;
+    } catch {}
+  }
+  return false;
+};
 const shot = async (page, name) => process.env.SHOTS && page.screenshot({ path: `screens/account-${name}.png`, fullPage: true });
 
 async function freePort() {
@@ -464,6 +472,112 @@ try {
   check('no page errors with calendars', calErrors.length === 0, calErrors.join('; '));
   await calx.close();
 
+  // ---------------------------------------------------------------- synced designs
+
+  const fresh = async () => {
+    const c = await browser.newContext({ locale: 'en-US', serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
+    await c.addInitScript(() => localStorage.setItem('ac:seen', '1'));
+    await c.route('https://api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: '{"current":{}}' }));
+    const p = await c.newPage();
+    p.on('pageerror', (e) => calErrors.push(e.message));
+    p.syncs = 0;
+    p.on('request', (r) => r.url().includes('/api/designs/') && p.syncs++);
+    return { c, p };
+  };
+  const signIn = async (p, email) => {
+    await p.goto(base + 'account');
+    const at = printed.length;
+    await p.getByLabel(/code by email/).fill(email);
+    await p.getByRole('button', { name: 'Email me a code' }).click();
+    await p.getByLabel(/Enter the code/).fill((await codeFor(email, at)) ?? '');
+    await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await p.getByText('Signed in as').waitFor();
+  };
+  const saveInEditor = async (p) => {
+    await p.locator('.screen [data-wid]').first().waitFor();
+    const editor = p.getByRole('complementary', { name: 'Editor' });
+    if (!(await seen(editor, 1500))) await p.keyboard.press('e');
+    await editor.waitFor();
+    await p.getByRole('button', { name: 'Save', exact: true }).click();
+    await p.getByRole('button', { name: 'Saved', exact: true }).waitFor();
+  };
+  const yourDesigns = (p) => p.locator('h2', { hasText: 'Your designs' }).locator('xpath=following-sibling::ul[1]').locator('li strong');
+  const namesIn = async (p) => (await yourDesigns(p).allTextContents()).sort().join(', ');
+  const DES = 'des@example.com';
+
+  const A = await fresh();
+  await A.p.goto(base, { waitUntil: 'load' });
+  await saveInEditor(A.p);
+  await A.p.goto(base + 'presets');
+  await A.p.getByText('Saved in this browser.').waitFor();
+  check('signed out, saving designs sends nothing', A.p.syncs === 0, String(A.p.syncs));
+
+  await signIn(A.p, DES);
+  check('signing in brings this browser’s designs into the account', await seen(A.p.getByText('One design saved in this browser is now in your account.')));
+  check('and the Account page counts them', await seen(A.p.getByText('One design in your account.')));
+  await shot(A.p, 'designs');
+
+  const B = await fresh();
+  await signIn(B.p, DES);
+  check('another browser signed in to the account gets them', await seen(B.p.getByText('One design in your account.')));
+  check('without saying any joined from it', !(await B.p.getByText(/now in your account/).count()));
+  await B.p.goto(base + 'presets');
+  check('the gallery shows them under Your designs, from the account', (await seen(B.p.getByText('Saved in your account, on every browser you sign in on.'))) && (await namesIn(B.p)) === 'My clock', await namesIn(B.p));
+
+  const sync = (data) => B.p.request.post(base + 'api/designs/sync', { headers: { origin: base.slice(0, -1) }, data });
+  check('a sync for another account is refused', (await sync({ account: 'someone-else', items: [] })).status() === 409);
+  const big = await (await sync({ items: [{ id: 'sbig01', name: 'Big', d: { t: 'x'.repeat(20_000) }, at: Date.now() }] })).json();
+  check('a design too big to keep is left out', Array.isArray(big.designs) && big.designs.every((d) => d.id !== 'sbig01'), JSON.stringify(big).slice(0, 200));
+  check('and a request too big is refused', (await sync({ items: [], pad: 'x'.repeat(1_100_000) })).status() === 400);
+
+  // B saves another design: a preset, remixed.
+  await B.p.locator('a[aria-label^="Remix "]').last().click();
+  const pushed = B.p.waitForResponse((r) => r.url().includes('/api/designs/sync') && r.request().postData()?.includes('My clock 2'), { timeout: 10_000 }).catch(() => null);
+  await saveInEditor(B.p);
+  check('a design saved while signed in goes to the account', (await pushed)?.ok() === true);
+  await A.p.goto(base + 'presets');
+  check('and the first browser gets it', await until(async () => (await namesIn(A.p)) === 'My clock, My clock 2', 8000), await namesIn(A.p));
+
+  const deleted = A.p.waitForResponse((r) => r.url().includes('/api/designs/sync') && r.request().postData()?.includes('"gone":[{'), { timeout: 10_000 }).catch(() => null);
+  await A.p.getByRole('button', { name: 'Delete My clock', exact: true }).click();
+  await deleted;
+  await B.p.goto(base + 'presets');
+  check('a design deleted in one browser goes from the other', await until(async () => (await namesIn(B.p)) === 'My clock 2', 8000), await namesIn(B.p));
+  await B.p.reload();
+  await B.p.getByText('Saved in your account').waitFor();
+  await wait(800);
+  check('and doesn’t come back', (await namesIn(B.p)) === 'My clock 2', await namesIn(B.p));
+
+  await A.p.goto(base + 'account');
+  await A.p.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await A.p.getByText('Signed out.').waitFor();
+  await A.p.goto(base + 'presets');
+  await wait(500);
+  check('signing out takes the account’s designs off the browser', !(await A.p.locator('h2', { hasText: 'Your designs' }).count()));
+
+  await signIn(A.p, DES);
+  check('signing in again brings them back', await seen(A.p.getByText('One design in your account.')));
+  await A.p.getByRole('button', { name: 'Sign out everywhere' }).click();
+  await A.p.getByText('Signed out on every device').waitFor();
+  await B.p.goto(base + 'presets');
+  check('Sign out everywhere takes them off the other browser when it next looks', await until(async () => !(await B.p.locator('h2', { hasText: 'Your designs' }).count()), 8000));
+
+  const C = await fresh();
+  await signIn(C.p, 'keep@example.com');
+  await C.p.goto(base, { waitUntil: 'load' });
+  const kept = C.p.waitForResponse((r) => r.url().includes('/api/designs/sync') && r.request().postData()?.includes('My clock'), { timeout: 10_000 }).catch(() => null);
+  await saveInEditor(C.p);
+  await kept;
+  await C.p.goto(base + 'account');
+  await C.p.getByText('One design in your account.').waitFor();
+  await C.p.getByRole('button', { name: 'Delete my account' }).click();
+  await C.p.getByRole('button', { name: 'Delete for good' }).click();
+  await C.p.getByText('Your account is deleted').waitFor();
+  await C.p.goto(base + 'presets');
+  check('deleting the account leaves this browser its copy', (await seen(C.p.getByText('Saved in this browser.'))) && (await namesIn(C.p)) === 'My clock', await namesIn(C.p));
+  check('no page errors with synced designs', calErrors.length === 0, calErrors.join('; '));
+  await Promise.all([A.c.close(), B.c.close(), C.c.close()]);
+
   // ---------------------------------------------------------------- the rules, without a browser
 
   const post = (path, body, headers = {}) =>
@@ -473,6 +587,9 @@ try {
       (await post('/api/account/delete', {}, { origin: 'https://evil.example' })).status === 403 &&
       (await post('/api/auth/email/start', { email: ADA }, { origin: 'http://127.0.0.1:' + port })).status === 403);
   const origin = { origin: base.replace(/\/$/, '') };
+  const design = { id: 'sabcd1', name: 'X', d: { v: 2 }, at: Date.now(), up: Date.now() };
+  check('syncing designs needs a session', (await post('/api/designs/sync', { items: [design] }, { origin: base.slice(0, -1) })).status === 401);
+  check('and this site’s Origin', (await post('/api/designs/sync', { items: [design] })).status === 403);
   check('calendars need a session', (await fetch(base + 'api/calendars')).status === 401 && (await fetch(base + 'api/calendars/events')).status === 401);
   check('and their changes this site’s Origin', (await post('/api/calendars/ics/add', { url: 'https://example.com/a.ics' })).status === 403);
   check('a made-up session is not signed in',

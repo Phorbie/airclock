@@ -7,7 +7,7 @@
   picks the first link in view.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { GROUPS, presetById } from '../lib/presets';
   import type { Saved } from '../lib/saved';
   import Thumb from './Thumb.svelte';
@@ -15,6 +15,8 @@
   const spatial = import('../lib/spatial');
 
   let saved = $state<(Saved & { href: string })[]>([]);
+  let inAccount = $state(false);
+  let stop: (() => void) | undefined;
   let live = $state(false);
 
   /** Adds ?edit to a link, keeping any #d= part after it. */
@@ -38,10 +40,18 @@
   onMount(async () => {
     live = true;
     void spatial.then((m) => m.installArrows());
-    const [{ listSaved }, { toUrl }] = await Promise.all([import('../lib/saved'), import('../lib/link')]);
-    const list = listSaved();
-    saved = await Promise.all(list.map(async (s) => ({ ...s, href: await toUrl(s.design) })));
+    const [{ listSaved, onSavedChange, syncSaved, syncedAccount }, { toUrl }] = await Promise.all([import('../lib/saved'), import('../lib/link')]);
+    const show = async () => {
+      const list = listSaved();
+      inAccount = !!syncedAccount();
+      saved = await Promise.all(list.map(async (s) => ({ ...s, href: await toUrl(s.design) })));
+    };
+    await show();
+    // Signed in: the account's designs, from every browser signed in to it.
+    stop = onSavedChange(() => void show());
+    void syncSaved();
   });
+  onDestroy(() => stop?.());
 
   async function forget(id: string) {
     const { deleteSaved } = await import('../lib/saved');
@@ -54,7 +64,7 @@
 
 {#if saved.length}
   <h2>Your designs</h2>
-  <p class="sub">Saved in this browser.</p>
+  <p class="sub">{inAccount ? 'Saved in your account, on every browser you sign in on.' : 'Saved in this browser.'}</p>
   <ul class="gallery">
     {#each saved as s (s.id)}
       <li>

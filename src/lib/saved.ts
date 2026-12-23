@@ -1,11 +1,17 @@
 /**
- * Designs you saved, kept in this browser (localStorage). Stored minified, so
- * they stay small and pick up new defaults.
+ * Designs you saved, kept in this browser (saved-store.ts) and, while it is
+ * signed in, in your account too (sync.ts). Stored minified, so they stay small
+ * and pick up new defaults.
  */
 import { minify, validate, type Design } from './schema';
 import './schema-more';
 // Designs here are validated without withWidgets: the options of every face must be known.
 import './schema-faces';
+import { readGone, readSaved, syncedAccount, writeGone, writeSaved, type Stored } from './saved-store';
+import { pushSoon } from './sync';
+
+export { onSavedChange, syncedAccount } from './saved-store';
+export { syncSaved } from './sync';
 
 export interface Saved {
   id: string;
@@ -14,58 +20,49 @@ export interface Saved {
   at: number;
 }
 
-const KEY = 'ac:saved';
-const MAX = 60;
+const asSaved = (s: Stored): Saved => ({ id: s.id, name: String(s.name || 'Untitled'), design: validate(s.d), at: Number(s.at) || 0 });
 
-interface Stored {
-  id: string;
-  name: string;
-  d: unknown;
-  at: number;
-}
-
-function read(): Stored[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-    return Array.isArray(list) ? list.filter((s) => s && typeof s.id === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-function write(list: Stored[]) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX)));
-  } catch {}
+/** A change here: marked to send while signed in, and sent soon. */
+function changed(s: Stored): Stored {
+  return syncedAccount() ? { ...s, dirty: 1 } : s;
 }
 
 /** Newest first. */
 export function listSaved(): Saved[] {
-  return read().map((s) => ({ id: s.id, name: String(s.name || 'Untitled'), design: validate(s.d), at: Number(s.at) || 0 }));
+  return readSaved().map(asSaved);
 }
 
 export function saveDesign(name: string, design: Design): Saved {
-  const s: Stored = {
-    id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+  const now = Date.now();
+  const s = changed({
+    id: 's' + now.toString(36) + Math.random().toString(36).slice(2, 6),
     name: name.trim().slice(0, 60) || 'Untitled',
     d: minify(design),
-    at: Date.now(),
-  };
-  write([s, ...read()]);
-  return { id: s.id, name: s.name, design: validate(s.d), at: s.at };
+    at: now,
+    up: now,
+  });
+  writeSaved([s, ...readSaved()]);
+  pushSoon();
+  return asSaved(s);
 }
 
 export function renameSaved(id: string, name: string) {
-  write(read().map((s) => (s.id === id ? { ...s, name: name.trim().slice(0, 60) || s.name } : s)));
+  const now = Date.now();
+  writeSaved(readSaved().map((s) => (s.id === id ? changed({ ...s, name: name.trim().slice(0, 60) || s.name, up: now }) : s)));
+  pushSoon();
 }
 
 export function deleteSaved(id: string) {
-  write(read().filter((s) => s.id !== id));
+  writeSaved(readSaved().filter((s) => s.id !== id));
+  if (syncedAccount()) {
+    writeGone([...readGone().filter((g) => g.id !== id), { id, up: Date.now() }]);
+    pushSoon();
+  }
 }
 
 /** A name not yet used: "My clock", "My clock 2", … */
 export function freshName(base = 'My clock'): string {
-  const names = new Set(read().map((s) => s.name));
+  const names = new Set(readSaved().map((s) => s.name));
   if (!names.has(base)) return base;
   for (let i = 2; ; i++) if (!names.has(`${base} ${i}`)) return `${base} ${i}`;
 }

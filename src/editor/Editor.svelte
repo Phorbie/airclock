@@ -26,7 +26,7 @@
     setDisplay,
     sizeOf,
   } from '../lib/edit';
-  import { freshName, listSaved, saveDesign, type Saved } from '../lib/saved';
+  import { freshName, listSaved, onSavedChange, saveDesign, syncSaved, syncedAccount, type Saved } from '../lib/saved';
   import { sameDesign, type Design, type WidgetType } from '../lib/schema';
   // Every widget type, whatever the design on screen uses, and scenes.
   import '../lib/schema-more';
@@ -83,6 +83,15 @@
   let movable = $state(false);
   let view = $state<'none' | 'share' | 'devices' | 'help'>('none');
   let saved = $state<Saved[]>(listSaved());
+  // Signed in: Your designs come from the account too, and follow it.
+  let inAccount = $state(!!syncedAccount());
+  $effect(() => {
+    void syncSaved();
+    return onSavedChange(() => {
+      saved = listSaved();
+      inAccount = !!syncedAccount();
+    });
+  });
   // Save beside Share: one tap keeps the design under Your designs (a name can be set in Share).
   const isSaved = $derived(saved.some((s) => sameDesign(s.design, design)));
   function save() {
@@ -332,7 +341,7 @@
       <button class="ui-icon" onclick={() => (view = 'devices')} aria-label="Preview on devices" title="Preview on devices">
         <Icon name="devices" />
       </button>
-      <button class="ui-btn" onclick={save} aria-pressed={isSaved} title={isSaved ? 'Saved under Your designs' : 'Save to Your designs, in this browser'}>
+      <button class="ui-btn" onclick={save} aria-pressed={isSaved} title={isSaved ? 'Saved under Your designs' : inAccount ? 'Save to Your designs, in your account' : 'Save to Your designs, in this browser'}>
         <Icon name={isSaved ? 'check' : 'save'} size={16} />{isSaved ? 'Saved' : 'Save'}
       </button>
       <button class="ui-btn" onclick={() => (view = 'share')}><Icon name="share" size={16} />Share</button>
