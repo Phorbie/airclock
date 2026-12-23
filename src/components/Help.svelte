@@ -113,7 +113,7 @@
           <a href="/presets">All the looks</a>
           <a href="/reference">Every option</a>
           <a href="/privacy">Privacy</a>
-          {#if SUPPORT_URL}<a href={SUPPORT_URL}>Support Air Clock</a>{/if}
+          {#if SUPPORT_URL}<a href={SUPPORT_URL} target="_blank" rel="noopener">Support Air Clock</a>{/if}
           <a href="mailto:{CONTACT}">{CONTACT}</a>
         </p>
       {:else if tab === 'keys'}

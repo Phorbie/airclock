@@ -259,9 +259,10 @@ v2 is a rewrite. Compared with v1:
     Until the secret exists, `/api/stats` answers 404.
   - **Privacy** at `/privacy` says all of this in plain words and has the switch
     that stops counting a screen. Linked from Help and every site page's footer.
-  - **Support Air Clock.** Set `SUPPORT_URL` in `src/lib/support.ts` and a quiet
-    link appears in Help and the site pages' footers; never on the clock itself.
-    Empty, it shows nowhere.
+  - **Support Air Clock.** `SUPPORT_URL` in `src/lib/support.ts` puts a quiet
+    link in Help and the site pages' footers; never on the clock itself. Empty,
+    it shows nowhere. It is a Stripe pay-what-you-want link on the Air Clock
+    account ($5 suggested, $3 to $300), set up in Stripe's dashboard.
   - **Contact.** `CONTACT` in the same file is the address shown in Help, on the
     privacy page and in the site pages' footers (hello@airclock.net, forwarded by
     Cloudflare Email Routing).

@@ -7,4 +7,5 @@
  * Empty hides the link everywhere.
  */
 export const CONTACT = 'hello@airclock.net';
-export const SUPPORT_URL = '';
+// A Stripe pay-what-you-want link on the Air Clock account: $5 suggested, $3 to $300.
+export const SUPPORT_URL = 'https://buy.stripe.com/dRm28t66z7XDdKT6J65Vu00';
