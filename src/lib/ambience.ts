@@ -46,10 +46,11 @@ export function moodFor(code: number, isDay: boolean, wind = 0, from = 270): Moo
   else if (code >= 51 && code <= 55) set({ rain: 0.15 + (code - 51) * 0.05, clouds: 0.8 });
   else if (code === 56 || code === 57) set({ rain: 0.3, snow: 0.1, clouds: 0.8 });
   else if (code >= 61 && code <= 65) set({ rain: 0.45 + (code - 61) * 0.14, clouds: 0.9 });
-  else if (code === 66 || code === 67) set({ rain: 0.6, snow: 0.2, clouds: 0.9 });
+  else if (code >= 66 && code <= 69) set({ rain: 0.6, snow: code > 67 ? 0.35 : 0.2, clouds: 0.9 });
   else if (code >= 71 && code <= 75) set({ snow: 0.35 + (code - 71) * 0.16, clouds: 0.9 });
   else if (code === 77) set({ snow: 0.3, clouds: 0.8 });
   else if (code >= 80 && code <= 82) set({ rain: 0.5 + (code - 80) * 0.25, clouds: 0.7 });
+  else if (code === 83 || code === 84) set({ rain: 0.5, snow: 0.35, clouds: 0.75 });
   else if (code === 85 || code === 86) set({ snow: code === 85 ? 0.6 : 1, clouds: 0.8 });
   else if (code >= 95) set({ rain: 0.85, clouds: 1, storm: true });
   // Stars where the sky is clear enough to see them.

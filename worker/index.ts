@@ -1,6 +1,6 @@
 // The airclock.net Worker. The site itself is static files that Cloudflare serves
 // without running this code; only /api/* reaches it (see run_worker_first in
-// wrangler.jsonc). Three jobs:
+// wrangler.jsonc). Its jobs:
 //
 //   /api/pair/CODE  A phone edits a wall screen. Both open a WebSocket to the same
 //                   room, a Durable Object, which passes the design link between them
@@ -22,30 +22,36 @@
 //                   with the account's (designs.ts, design-sync.ts).
 //   /api/screens    My screens: pairing rooms kept for good by an account, named,
 //                   shown on or off and changed from anywhere (screens.ts, room.ts).
+//   /api/weather    The forecast for a place, from MET Norway and OpenWeather, in the
+//   /api/weather/air  shape screens already read from Open-Meteo (weather.ts). Every
+//                   hour, scheduled() asks both ours and Open-Meteo about a set of
+//                   cities and keeps the answers for the stats page (weather-compare.ts).
 
 import { DurableObject } from 'cloudflare:workers';
-import { BUDGET, hourOf, rateFor, readPing, summarize, type Ping, type Report, type Row } from './stats';
+import { BUDGET, hourOf, rateFor, readPing, summarize, type Ping, type Report, type Row, type WeatherStats } from './stats';
 import { calendarUrl } from './urls';
 import { fetchIcs, icsResponse } from './feeds';
 import { accounts, type AccountEnv } from './accounts';
 import { calendars } from './calendars';
 import { designs } from './designs';
 import { screens } from './screens';
+import { readingFor, weather, type Source, type WeatherEnv } from './weather';
+import { COMPARE_CITIES, openMeteoUrl, sampleOf, summarizeCompare, type Sample } from './weather-compare';
 import { CODE, OWNER_HEADER } from './room';
 
 export { Account, Directory } from './accounts';
 export { Room } from './room';
 
-export interface Env extends AccountEnv {
+export interface Env extends AccountEnv, Omit<WeatherEnv, 'STATS'> {
   ASSETS: Fetcher;
   STATS: DurableObjectNamespace<Stats>;
-  /** '1' lets /api/ics fetch localhost and private addresses: only for local tests. */
+  /** '1' lets /api/ics fetch localhost and private addresses, and the weather use stand-ins: only for local tests. */
   ALLOW_PRIVATE?: string;
   /** The password for /api/stats, set as a secret in Cloudflare. Without it the stats stay closed. */
   STATS_KEY?: string;
+  /** Local tests only: a stand-in for Open-Meteo in the hourly comparison. */
+  OPEN_METEO_BASE?: string;
 }
-
-
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -53,6 +59,7 @@ export default {
     const pair = url.pathname.match(/^\/api\/pair\/([^/]+)$/);
     if (pair) return room(req, env, pair[1].toUpperCase());
     if (url.pathname === '/api/ics') return ics(req, env, ctx, url);
+    if (url.pathname === '/api/weather' || url.pathname.startsWith('/api/weather/')) return weather(req, env as unknown as WeatherEnv, ctx, url);
     if (url.pathname === '/api/count') return count(req, env);
     if (url.pathname === '/api/stats') return stats(req, env);
     if (url.pathname.startsWith('/api/auth/') || url.pathname === '/api/me' || url.pathname.startsWith('/api/account/')) {
@@ -64,7 +71,37 @@ export default {
     if (url.pathname.startsWith('/api/')) return text('Not found', 404);
     return env.ASSETS.fetch(req);
   },
+
+  /** Every hour (wrangler.jsonc's crons): weather beside Open-Meteo, for the stats page. */
+  async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(compareWeather(env, ctx));
+  },
 } satisfies ExportedHandler<Env>;
+
+/** Asks our weather and Open-Meteo's about each comparison city, and keeps both answers. */
+async function compareWeather(env: Env, ctx: ExecutionContext) {
+  const wenv = env as unknown as WeatherEnv;
+  const hour = hourOf(Date.now());
+  const om = env.ALLOW_PRIVATE === '1' && env.OPEN_METEO_BASE ? env.OPEN_METEO_BASE : undefined;
+  const each = await Promise.all(
+    COMPARE_CITIES.map(async (c) => {
+      const out: Sample[] = [];
+      const ours = await readingFor(c, 'c', wenv, ctx).catch(() => null);
+      const a = ours && sampleOf(ours, hour, c.name, 'ours');
+      if (a) out.push(a);
+      try {
+        ctx.waitUntil(stats1(env).called('open-meteo').catch(() => 0));
+        const res = await fetch(openMeteoUrl(c, om), { signal: AbortSignal.timeout(10_000) });
+        const b = res.ok ? sampleOf(await res.json(), hour, c.name, 'open-meteo') : null;
+        if (b) out.push(b);
+      } catch {
+        // missed this hour
+      }
+      return out;
+    }),
+  );
+  await stats1(env).record(each.flat());
+}
 
 function text(body: string, status = 200, headers: Record<string, string> = {}) {
   return new Response(body, {
@@ -140,6 +177,10 @@ async function same(a: string, b: string) {
 }
 
 const KEEP_DAYS = 400;
+/** Comparison samples are kept two weeks. */
+const COMPARE_DAYS = 14;
+/** OpenWeather's free plan: a million calls a month. */
+const OW_LIMIT = 1_000_000;
 
 /**
  * The counts: one row per hour and kind of ping, in this object's SQLite. One
@@ -161,6 +202,56 @@ export class Stats extends DurableObject<Env> {
       pings INTEGER NOT NULL, weight REAL NOT NULL,
       PRIMARY KEY (hour, kind, device, look, country, open, legacy)
     ) WITHOUT ROWID`);
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS calls (
+      day TEXT NOT NULL, source TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, source)
+    ) WITHOUT ROWID`);
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS compare (
+      hour TEXT NOT NULL, city TEXT NOT NULL, source TEXT NOT NULL,
+      temp REAL NOT NULL, code INTEGER NOT NULL, feels REAL NOT NULL, wind REAL NOT NULL,
+      hi REAL NOT NULL, lo REAL NOT NULL, dayCode INTEGER NOT NULL, chance INTEGER NOT NULL,
+      PRIMARY KEY (hour, city, source)
+    ) WITHOUT ROWID`);
+  }
+
+  /** Counts a call to a weather source; answers OpenWeather's calls this month (UTC). */
+  async called(source: Source, at = Date.now()): Promise<number> {
+    const day = new Date(at).toISOString().slice(0, 10);
+    this.ctx.storage.sql.exec('INSERT INTO calls VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET n = n + 1', day, source);
+    await this.keepTidy(at);
+    return this.ctx.storage.sql
+      .exec<{ n: number | null }>("SELECT SUM(n) AS n FROM calls WHERE day >= ? AND source LIKE 'openweather%'", day.slice(0, 8) + '01')
+      .one().n ?? 0;
+  }
+
+  /** Keeps one hour's comparison samples (weather-compare.ts). */
+  async record(samples: Sample[], at = Date.now()) {
+    for (const x of samples) {
+      this.ctx.storage.sql.exec(
+        'INSERT OR REPLACE INTO compare VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        x.hour, x.city, x.source, x.temp, x.code, x.feels, x.wind, x.hi, x.lo, x.dayCode, x.chance,
+      );
+    }
+    await this.keepTidy(at);
+  }
+
+  private async keepTidy(at: number) {
+    if (this.alarmSet) return;
+    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(at + 24 * 3600_000);
+    this.alarmSet = true;
+  }
+
+  private weatherStats(at: number): WeatherStats {
+    const day = new Date(at).toISOString().slice(0, 10);
+    const calls = new Map<string, { source: string; today: number; month: number }>();
+    for (const r of this.ctx.storage.sql.exec<{ day: string; source: string; n: number }>('SELECT * FROM calls WHERE day >= ?', day.slice(0, 8) + '01')) {
+      const c = calls.get(r.source) ?? { source: r.source, today: 0, month: 0 };
+      c.month += r.n;
+      if (r.day === day) c.today += r.n;
+      calls.set(r.source, c);
+    }
+    const since = hourOf(at - COMPARE_DAYS * 24 * 3600_000);
+    const rows = this.ctx.storage.sql.exec<Sample & Record<string, SqlStorageValue>>('SELECT * FROM compare WHERE hour >= ?', since).toArray();
+    return { calls: [...calls.values()].sort((a, b) => a.source.localeCompare(b.source)), owLimit: OW_LIMIT, compare: summarizeCompare(rows) };
   }
 
   /** Counts a ping; answers the rate screens should ping at from now on. */
@@ -180,21 +271,20 @@ export class Stats extends DurableObject<Env> {
       hour, p.kind, p.device, p.look, country, p.open, p.legacy, p.weight,
     );
     this.now += p.weight;
-    if (!this.alarmSet) {
-      if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(at + 24 * 3600_000);
-      this.alarmSet = true;
-    }
+    await this.keepTidy(at);
     return rateFor(this.now, this.last, (at % 3600_000) / 3600_000, BUDGET);
   }
 
   async report(at: number): Promise<Report> {
     const since = hourOf(at - 31 * 24 * 3600_000);
     const rows = this.ctx.storage.sql.exec<Row & Record<string, SqlStorageValue>>('SELECT * FROM counts WHERE hour >= ?', since).toArray();
-    return summarize(rows, at);
+    return { ...summarize(rows, at), weather: this.weatherStats(at) };
   }
 
   async alarm() {
     this.ctx.storage.sql.exec('DELETE FROM counts WHERE hour < ?', hourOf(Date.now() - KEEP_DAYS * 24 * 3600_000));
+    this.ctx.storage.sql.exec('DELETE FROM calls WHERE day < ?', new Date(Date.now() - KEEP_DAYS * 24 * 3600_000).toISOString().slice(0, 10));
+    this.ctx.storage.sql.exec('DELETE FROM compare WHERE hour < ?', hourOf(Date.now() - COMPARE_DAYS * 24 * 3600_000));
     await this.ctx.storage.setAlarm(Date.now() + 24 * 3600_000);
   }
 }

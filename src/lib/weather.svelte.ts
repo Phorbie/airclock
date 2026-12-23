@@ -6,6 +6,7 @@
 import type { Location, Place } from './schema';
 import { CITIES, cityPlace } from './cities';
 import { localZone } from './time';
+import { fromAirClock } from './weather-source';
 
 export type Status = 'loading' | 'ok' | 'stale' | 'error' | 'denied';
 
@@ -171,9 +172,11 @@ export class Feed {
       this.place = this.#place;
     }
     const p = this.#place;
-    // One richer request for every widget, whatever each shows.
-    const url =
-      `${API}?latitude=${p.lat}&longitude=${p.lon}&timezone=auto&forecast_days=8&forecast_hours=24` +
+    // One richer request for every widget, whatever each shows. Ours needs the
+    // place's time zone; Open-Meteo works it out.
+    const url = fromAirClock()
+      ? `/api/weather?lat=${p.lat}&lon=${p.lon}&tz=${encodeURIComponent(p.tz || localZone())}` + (this.#units === 'f' ? '&units=f' : '')
+      : `${API}?latitude=${p.lat}&longitude=${p.lon}&timezone=auto&forecast_days=8&forecast_hours=24` +
       `&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_direction_10m` +
       `&hourly=temperature_2m,precipitation_probability,uv_index` +
       `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset` +

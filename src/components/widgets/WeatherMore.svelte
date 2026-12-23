@@ -5,6 +5,7 @@
 -->
 <script module lang="ts">
   import type { Place } from '../../lib/schema';
+  import { fromAirClock } from '../../lib/weather-source';
 
   const AIR = 'https://air-quality-api.open-meteo.com/v1/air-quality';
   const airCache = new Map<string, { v: number | null; at: number }>();
@@ -15,7 +16,10 @@
     const hit = airCache.get(key);
     if (hit && Date.now() - hit.at < 30 * 60000) return hit.v;
     try {
-      const j = await (await fetch(`${AIR}?latitude=${place.lat}&longitude=${place.lon}&current=${us ? 'us_aqi' : 'european_aqi'}`)).json();
+      const url = fromAirClock()
+        ? `/api/weather/air?lat=${place.lat}&lon=${place.lon}`
+        : `${AIR}?latitude=${place.lat}&longitude=${place.lon}&current=${us ? 'us_aqi' : 'european_aqi'}`;
+      const j = await (await fetch(url)).json();
       const v = j.current?.[us ? 'us_aqi' : 'european_aqi'];
       const out = typeof v === 'number' ? Math.round(v) : null;
       airCache.set(key, { v: out, at: Date.now() });

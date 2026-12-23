@@ -123,7 +123,19 @@ export interface Report {
   };
   /** True when any count is an estimate from sampled pings. */
   sampled: boolean;
+  /** Calls to the weather sources, and how ours compares with Open-Meteo. */
+  weather?: WeatherStats;
 }
+
+export interface WeatherStats {
+  /** Calls to each source today and this month (UTC). */
+  calls: { source: string; today: number; month: number }[];
+  /** OpenWeather's free monthly allowance. */
+  owLimit: number;
+  compare: CompareReport;
+}
+
+import type { CompareReport } from './weather-compare';
 
 const round = (n: number) => Math.round(n * 10) / 10;
 

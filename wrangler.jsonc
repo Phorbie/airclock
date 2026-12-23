@@ -25,6 +25,8 @@
   // Sign-in codes, from hello@airclock.net (Cloudflare Email Service; the domain
   // must be set up for sending). wrangler dev only pretends to send them.
   "send_email": [{ "name": "EMAIL" }],
+  // Hourly: our weather beside Open-Meteo's for a set of cities, shown on /stats.
+  "triggers": { "crons": ["17 * * * *"] },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
     { "tag": "v2", "new_sqlite_classes": ["Stats"] },

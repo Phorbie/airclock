@@ -147,6 +147,18 @@
     if (!c.ordered) list.sort((a, b) => b[c.by] - a[c.by]);
     return { total, list: list.map((s) => ({ ...s, label: c.name(s.key), share: total ? s[c.by] / total : 0 })) };
   }
+
+  // Weather: calls to each source, and ours beside Open-Meteo's.
+  const SOURCE: Record<string, string> = {
+    met: 'MET Norway',
+    openweather: 'OpenWeather, now',
+    'openweather-air': 'OpenWeather, air',
+    'open-meteo': 'Open-Meteo, comparing',
+  };
+  const wx = $derived(report?.weather ?? null);
+  const owMonth = $derived((wx?.calls ?? []).filter((c) => c.source.startsWith('openweather')).reduce((n, c) => n + c.month, 0));
+  const deg = (n: number) => `${n.toFixed(1)}°`;
+  const signed = (n: number) => (n > 0 ? `+${n.toFixed(1)}°` : n < 0 ? `−${Math.abs(n).toFixed(1)}°` : '0.0°');
 </script>
 
 <div class="stats">
@@ -247,6 +259,72 @@
             {/each}
           </div>
         </section>
+        {#if wx}
+          <section>
+            <h2>Weather</h2>
+            <p class="say">Calls from the Worker to each source, by the UTC calendar.</p>
+            <dl class="tiles">
+              {#each wx.calls as c (c.source)}
+                <div><dt>{SOURCE[c.source] ?? c.source}</dt><dd>{num.format(c.month)}</dd><span class="sub">this month · {num.format(c.today)} today</span></div>
+              {:else}
+                <div><dt>Calls this month</dt><dd>0</dd></div>
+              {/each}
+            </dl>
+            <div class="allow">
+              <span class="label">OpenWeather’s free allowance this month</span>
+              <span class="track" aria-hidden="true"><span class="fill" style:width="{Math.min(1, owMonth / wx.owLimit) * 100}%"></span></span>
+              <span class="sub">{num.format(owMonth)} of {num.format(wx.owLimit)} ({pct.format(owMonth / wx.owLimit)}). Refreshes stretch past 80%.</span>
+            </div>
+
+            <h3 class="sub-head">Ours beside Open-Meteo</h3>
+            {#if !wx.compare.all}
+              <p class="say">Nothing to compare yet. Every hour the Worker asks both about the same 15 cities; the first answers come within the hour.</p>
+            {:else}
+              {const all = $derived(wx.compare.all)}
+              <p class="say">
+                Since {hourLabel.format(at(wx.compare.since ?? ''))}, {num.format(all.hours)} city-hours. Now is OpenWeather’s when it has a key, else MET’s.
+                Temperatures in °C; “sky” is the icon a screen shows.
+              </p>
+              <dl class="tiles">
+                <div><dt>Temperature now, apart by</dt><dd>{deg(all.tempAbs)}</dd><span class="sub">ours {signed(all.temp)} on average</span></div>
+                <div><dt>Same sky now</dt><dd>{pct.format(all.sameSky)}</dd></div>
+                <div><dt>Tomorrow’s high, apart by</dt><dd>{deg(all.hiAbs)}</dd><span class="sub">low {deg(all.loAbs)}</span></div>
+                <div><dt>Same sky tomorrow</dt><dd>{pct.format(all.sameDay)}</dd><span class="sub">rain chance {all.chanceAbs} points apart</span></div>
+              </dl>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">City</th><th scope="col" class="num">Hours</th><th scope="col" class="num">Now, apart</th><th scope="col" class="num">Ours</th>
+                      <th scope="col" class="num">Feels, apart</th><th scope="col" class="num">Same sky</th><th scope="col" class="num">High, apart</th>
+                      <th scope="col" class="num">Low, apart</th><th scope="col" class="num">Same sky tomorrow</th><th scope="col" class="num">Rain chance, apart</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {#each wx.compare.cities as c (c.city)}
+                      <tr>
+                        <td>{c.city}</td><td class="num">{num.format(c.hours)}</td><td class="num">{deg(c.tempAbs)}</td><td class="num">{signed(c.temp)}</td>
+                        <td class="num">{deg(c.feelsAbs)}</td><td class="num">{pct.format(c.sameSky)}</td><td class="num">{deg(c.hiAbs)}</td>
+                        <td class="num">{deg(c.loAbs)}</td><td class="num">{pct.format(c.sameDay)}</td><td class="num">{c.chanceAbs}</td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+              {#if wx.compare.apart.length}
+                <h3 class="sub-head">Furthest apart</h3>
+                <ul class="apart">
+                  {#each wx.compare.apart as a (a.hour + a.city)}
+                    <li>
+                      <span class="when">{hourLabel.format(at(a.hour))}</span> <strong>{a.city}</strong>:
+                      ours {deg(a.ours.temp)} {a.ours.sky.toLowerCase()}, Open-Meteo {deg(a.theirs.temp)} {a.theirs.sky.toLowerCase()}
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            {/if}
+          </section>
+        {/if}
         <p class="say foot">
           Counted without cookies or IDs: what kind of screen, its look, how long it has been open and the country.
           Your own screens count too; to leave one out, open <a href="/privacy">Privacy</a> on it.
@@ -314,4 +392,13 @@
   th { font-weight: 600; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .foot { margin-top: 40px; }
+  .sub-head { margin-top: 32px; }
+  .allow { display: grid; gap: 4px; margin-top: 20px; max-width: 520px; }
+  .allow .track { background: var(--grid); border-radius: 4px; overflow: hidden; }
+  .allow .fill { border-radius: 0 4px 4px 0; }
+  .wide { overflow-x: auto; margin-top: 16px; font-size: 14px; }
+  .wide table { min-width: 760px; }
+  .wide th { font-size: 13px; vertical-align: bottom; }
+  .apart { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; font-size: 14px; }
+  .apart .when { color: var(--muted); font-variant-numeric: tabular-nums; }
 </style>
