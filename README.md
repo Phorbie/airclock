@@ -54,7 +54,9 @@ v2 is a rewrite. Compared with v1:
   - Options are generated from the schema: the common ones first, the rest
     under "More options".
   - Places come from a search over about 540 bundled cities, aliases (Bombay,
-    Saigon) and IANA zones, plus Open-Meteo geocoding for anything smaller.
+    Saigon) and IANA zones, plus every town of 5,000 people or more from
+    airclock.net's own list (`public/places`, built from GeoNames by
+    `node scripts/places.mjs`), fetched by first letters.
     A clock keeps the name you picked.
   - Color palettes, swatches and a contrast check with a one-tap fix.
   - Live thumbnails of every preset and widget, a preview on six device
@@ -419,17 +421,19 @@ doesn't send email but prints each one, code included, when run with
 
 | Script | What it does |
 | --- | --- |
-| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks, counting pings, sampling rates, the stats report, and the sign-in helpers (codes, cookies, sessions, same-origin checks, the Google ID token, PKCE, rate limits), Your calendars' helpers (sealing, Google's events and scopes, merging calendars, a calendar's name), synced designs' rules (checking a sync, the latest change winning, deletions that stay deleted, the most kept), and My screens' small rules (codes as typed, naming a new screen, design links) |
+| `npm test` | Unit tests (Vitest): schema, links, time zones, cities, sun, moon, presets, edit operations, undo, contrast, place search, countdowns, calendars, timelines, timers, scenes, weather moods, alarms across simulated nights, planets, moonrise, golden hour, eclipses, text values, Surprise me, old-browser stylesheet fallbacks, counting pings, sampling rates, the stats report, and the sign-in helpers (codes, cookies, sessions, same-origin checks, the Google ID token, PKCE, rate limits), Your calendars' helpers (sealing, Google's events and scopes, merging calendars, a calendar's name), synced designs' rules (checking a sync, the latest change winning, deletions that stay deleted, the most kept), and My screens' small rules (codes as typed, naming a new screen, design links), and weather through airclock.net (MET symbols and OpenWeather conditions to weather codes, the US and European air indexes, feels like, sunrise and sunset, the forecast in a place's time and units, the comparison with Open-Meteo) and searching the town list (first letters, regions, plain spellings) |
 | `npm run size` | Fails when the JS the clock page loads exceeds 48 KB gzipped; lists the lazy chunks and the old-browser runtime. A tripwire for code that should load on demand |
 | `npm run speed` | Opens seven kinds of page fresh with the processor slowed 6×, and fails when one takes over 2 s to show the time |
 | `npm run smoke` | The start screen, keyboard shortcuts, quick params, the editor's presets, `#d=` links, weather, offline, the gallery, the reference and help |
 | `npm run editor` | Builds World clocks from the default clock with mouse and keyboard, then with taps on a phone, and checks undo, drag, arrow keys, wheel resize, contrast fix, share and save; then a free layout: switching to it in place, drag, edge resize, keys, line up, a new widget in a free spot, undo, and back to Auto. `SHOTS=1` also writes `screens/editor/*.png` |
 | `npm run pair` | Starts the Worker locally (`wrangler dev`) and checks pairing with two browsers (a screen and a phone, both ways, through a reload, wrong codes, stop pairing and the old code no longer working), `/api/ics`, and the Events widget added in the editor with a calendar served locally, also offline after a reload; then counting: what an open screen sends and an hour later, refused pings, Global Privacy Control and the privacy switch, and the stats page with a wrong key and the right one; and that accounts stay off without `ACCOUNTS`, and the editor doesn't offer Your calendars |
 | `npm run accounts` | Starts the Worker locally with accounts on, a stand-in for Google and Chromium's virtual passkey, and walks `/account`: a code by email (read from what `wrangler dev` prints), a wrong code, adding a passkey and signing in with it, adding Google and signing in with it, a second Google account joining by email, one Google account refused for two accounts, deleting an account, removing a passkey (and the device being told to forget it), Sign out everywhere; then the rules: requests from other origins, made-up sessions, five wrong tries, the hourly limit and a Google reply that wasn't started here; and Your calendars: adding an address (and refusing a page that isn't a calendar), connecting Google Calendar (and refused without the calendar permission), choosing calendars, one list of events with an expired token renewed, an Events widget set to Your calendars in the editor (and the same link not signed in), a token Google stopped, disconnecting and deleting (each revoking at the stand-in Google); and synced designs with three browsers: nothing sent while signed out, a browser's designs joining the account at sign-in, another browser getting them, a save and a deletion reaching the other browser and staying, signing out, Sign out everywhere, deleting the account (the browser keeps its copy), and syncs refused for another account or too big; and My screens: a phone with just the code (not offered My screens), a signed-in phone adding the screen and editing it through the account, the phone with just the code let go and new ones turned away, the screen's key kept through a reload, sockets without the key, with a wrong one or from another account refused, naming, adding by code (and a code no screen uses), one design sent to two screens, a closed screen shown off and still editable, taking screens out (one off, which stops pairing when it next opens, and one on, at once) and deleting an account letting its screens go. `SHOTS=1` also writes `screens/account-*.png` |
+| `npm run weather` | Starts the Worker locally with stand-ins for MET Norway, OpenWeather and Open-Meteo, and checks `/api/weather`: the shape screens read, places rounded before any source sees them, MET told who is asking, now from OpenWeather and from MET without it, Fahrenheit, a nearby screen sharing the cached answers, no forecast without MET, bad requests, air quality on both scales; the hourly comparison (fired by hand) with each call counted, and the stats page showing it; and a screen reading Open-Meteo until the switch and ours once a device is switched |
 | `npm run screens` | Every preset at six viewports (phone, phone landscape, tablet, Pi 800×480, TV, ultrawide) with a fixed time and mocked weather; checks for console errors, widgets off screen or overlapping, and a center that fills too little. Writes `screens/*.png`, contact sheets and `report.json` |
 | `npm run icons` | Renders the app icons |
 | `npm run card` | Draws the social card (`public/card.png`) from a preset on the built site |
 | `npm run cities` | Regenerates the bundled city list (`src/editor/world-cities.ts`) from Natural Earth data |
+| `node scripts/places.mjs` | Regenerates the town list for place search (`public/places/*.json`) from GeoNames' towns of 5,000 people or more |
 | `node scripts/space-data.mjs` | Regenerates the packed stars, constellations, coastlines and city lights (`src/lib/space/*-data.ts`) from d3-celestial and Natural Earth |
 
 ### Layout of the code
@@ -478,7 +482,8 @@ src/lib/docs.ts          one line of help per option, for the editor and /refere
 src/lib/ticker.svelte.ts the shared clock, and a once-a-minute one for previews
 src/lib/sizes.ts         one ResizeObserver for everything that measures itself
 src/lib/spatial.ts       arrow keys for TV remotes: focus moves to the nearest control
-src/lib/weather.svelte.ts Open-Meteo feeds, shared per place, cached offline
+src/lib/weather.svelte.ts weather feeds, shared per place, cached offline; from
+                         Open-Meteo, or airclock.net once weather-source.ts says
 src/lib/awake.ts         Keep this screen on: the wake lock, also held by kiosk mode
 src/lib/kiosk.ts         kiosk mode: cursor hiding, fullscreen gestures
 src/lib/keys.ts          the one-letter shortcuts that change the design (lazy)
@@ -514,13 +519,16 @@ worker/                  the Cloudflare Worker for /api/*: pairing rooms (room.t
                          calendars (calendars.ts; google.ts and gcal.ts for Google
                          Calendar, feeds.ts for fetching .ics files, seal.ts for
                          sealing addresses and tokens), synced designs
-                         (designs.ts, with design-sync.ts's rules) and My screens
-                         (screens.ts)
+                         (designs.ts, with design-sync.ts's rules), My screens
+                         (screens.ts) and weather (weather.ts, with weather-shape.ts
+                         turning MET and OpenWeather into one shape, and
+                         weather-compare.ts for the hourly comparison)
 src/legacy/              old browsers: the loader in the page's head, the runtime it
                          loads, and the build step that adds stylesheet fallbacks
 ```
 
 Weather comes from [Open-Meteo](https://open-meteo.com) and needs no key.
+Place search uses towns from [GeoNames](https://www.geonames.org) (CC BY 4.0).
 
 Star positions, magnitudes, colors and constellation figures come from
 [d3-celestial](https://github.com/ofrohn/d3-celestial) (BSD 3-Clause,

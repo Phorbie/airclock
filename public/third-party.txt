@@ -38,5 +38,10 @@ Natural Earth (coastlines; populated places) - https://www.naturalearthdata.com
 Public domain.
 
 ----------------------------------------------------------------------
+GeoNames (towns for place search, public/places) - https://www.geonames.org
+Data under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+Reduced to name, region, country, rounded coordinates and time zone.
+
+----------------------------------------------------------------------
 Open-Meteo (weather, fetched at run time) - https://open-meteo.com
 Data under CC BY 4.0.

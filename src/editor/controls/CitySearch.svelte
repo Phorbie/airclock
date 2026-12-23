@@ -1,6 +1,6 @@
 <!--
-  Pick a place by typing: bundled cities answer at once, Open-Meteo's geocoder
-  adds the rest of the world a moment later. The chosen name is kept, so
+  Pick a place by typing: bundled cities answer at once, airclock.net's list of
+  towns (from GeoNames) adds the rest of the world a moment later. The chosen name is kept, so
   Mumbai stays Mumbai, not "Kolkata time".
 -->
 <script lang="ts">

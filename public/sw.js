@@ -21,8 +21,9 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname === '/version.json') return;
-  // Pairing and calendars are live: never from the cache.
-  if (url.pathname.startsWith('/api/')) return;
+  // Pairing and calendars are live: never from the cache. Place search files
+  // keep a day in the browser's own cache.
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/places/')) return;
 
   if (url.pathname.startsWith('/_astro/')) {
     e.respondWith(

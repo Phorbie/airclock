@@ -27,8 +27,7 @@ async function open(options) {
   const context = await browser.newContext({ locale: 'en-US', timezoneId: 'America/New_York', serviceWorkers: 'block', ...options });
   // Past the start screen (smoke.mjs checks it).
   await context.addInitScript(() => localStorage.setItem('ac:seen', '1'));
-  // No network in tests: the place search answers from the bundled cities.
-  await context.route('https://geocoding-api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: '{}' }));
+  // No network in tests: places come from the bundled cities and this server's /places files.
   await context.route('https://api.open-meteo.com/**', (r) =>
     r.fulfill({ contentType: 'application/json', body: JSON.stringify({ current: { temperature_2m: 3, weather_code: 2, is_day: 0 }, daily: {} }) }),
   );
@@ -93,6 +92,27 @@ async function pickCity(page, name, tap) {
   await page.keyboard.press('Control+Shift+z');
   await settle(page);
   check('redo removes it again', (await link(page)) === built, await link(page));
+
+  // A town too small for the bundled cities comes from airclock.net's own list.
+  const asked = [];
+  page.on('request', (q) => q.url().includes('/places/') && asked.push(new URL(q.url()).pathname));
+  const first = await page.locator('.screen .widget.clock').first().boundingBox();
+  await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
+  const box = page.getByRole('combobox');
+  if (!(await box.count())) await page.getByRole('button', { name: /^Time zone:/ }).click();
+  await box.fill('Bozeman');
+  const town = page.getByRole('option', { name: /Bozeman/ }).first();
+  await town.waitFor({ timeout: 5000 }).catch(() => {});
+  check('a small town is found from the first letters, with its state', /Montana, United States/.test(await town.innerText().catch(() => '')) && asked.join() === '/places/bo.json', asked.join(' '));
+  await page.keyboard.press('Enter');
+  await settle(page);
+  const zoneButton = await page.getByRole('button', { name: /^Time zone:/ }).first().getAttribute('aria-label').catch(() => null)
+    ?? (await page.getByRole('button', { name: /^Time zone:/ }).first().innerText().catch(() => ''));
+  check('and becomes the clock’s place', /Bozeman/.test(zoneButton) && (await link(page)) !== built, zoneButton);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  await settle(page);
+  check('undo puts the city back', (await link(page)) === built, await link(page));
 
   // Drag the logo from the top left to the bottom right.
   const logo = await page.locator('.screen .widget.logo').boundingBox();
