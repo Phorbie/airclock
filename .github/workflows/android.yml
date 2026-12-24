@@ -63,6 +63,9 @@ jobs:
           disable-animations: true
           working-directory: android
           script: adb reverse tcp:4321 tcp:4321 && ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.base=http://localhost:4321/
+      - name: Device test totals
+        if: always()
+        run: grep -ho '<testsuite [^>]*>' android/app/build/outputs/androidTest-results/connected/*/*.xml android/app/build/outputs/androidTest-results/connected/*.xml 2>/dev/null || echo "no device test results"
       - name: Keep the device test report
         if: always()
         uses: actions/upload-artifact@v4
