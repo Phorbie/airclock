@@ -208,6 +208,16 @@ await help.waitFor({ timeout: 5000 }).catch(() => {});
 check('help in an app has no Support link', (await help.getByRole('link', { name: 'Support Air Clock' }).count()) === 0);
 await help.getByRole('tab', { name: 'Set up a screen' }).click();
 check('and sets up the TV from a phone', await help.getByText('Edit from your phone').first().isVisible());
+// The app's Back (Android's Back key never reaches the page): closes what is
+// open, and says when nothing was, so the app can leave.
+const backs = () => ap.evaluate(() => window.AirClock?.back() ?? null);
+check("the app's Back closes help", (await backs()) === true && (await help.count()) === 0);
+await ap.keyboard.press('e');
+await ap.locator('dialog.ed[open]').waitFor({ timeout: 5000 }).catch(() => {});
+check('and the editor', (await backs()) === true && (await until(async () => (await ap.locator('dialog.ed[open]').count()) === 0)));
+await ap.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+await ap.waitForTimeout(3200);
+check('and with nothing open, lets the app leave', (await backs()) === false);
 await ap.goto(base + 'privacy/', { waitUntil: 'networkidle' });
 check('the footer hides Support Air Clock in an app', !(await ap.locator('footer').getByRole('link', { name: 'Support Air Clock' }).isVisible()));
 await ap.goto(base + '?app=web', { waitUntil: 'networkidle' });

@@ -14,11 +14,18 @@ const hand = (deg, len, w) => {
 };
 
 let n = 0;
-/** The dial, centered on 0,0 and 200 units to its outer edge. */
-function dial() {
+/**
+ * The dial, centered on 0,0 and 200 units to its outer edge. `mono` leaves out
+ * the sky: just the ring and hands, for icons a launcher tints (Android 13's
+ * themed icons).
+ */
+function dial(mono = false) {
   const id = `ac-sky-${n++}`;
-  return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${SKY.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient></defs>
-    <circle r="192" fill="url(#${id})"/><circle r="192" fill="none" stroke="#fff" stroke-width="16"/>
+  const face = mono
+    ? ''
+    : `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${SKY.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient></defs>
+    <circle r="192" fill="url(#${id})"/>`;
+  return `${face}<circle r="192" fill="none" stroke="#fff" stroke-width="16"/>
     ${hand(304, 100, 24)}${hand(48, 140, 16)}<circle r="15" fill="#fff"/>`;
 }
 
@@ -34,3 +41,12 @@ export const iconSvg = (pad, size = 512, corner = 0) => `<svg xmlns="http://www.
 
 /** The dial with no background, for lockups beside the name. */
 export const markSvg = (size) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-200 -200 400 400" width="${size}" height="${size}">${dial()}</svg>`;
+
+/**
+ * The dial alone on a clear square `size` wide, its outer edge `share` of the
+ * width across: Android's adaptive icon layers (the launcher supplies the
+ * background and the mask).
+ */
+export const dialSvg = (size, share, mono = false) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}">
+  <g transform="translate(256 256) scale(${((512 * share) / 400).toFixed(4)})">${dial(mono)}</g>
+</svg>`;

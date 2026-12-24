@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The screensaver's settings open the app, where the design is changed. -->
+<dream xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="net.airclock.app/net.airclock.app.MainActivity" />

@@ -16,6 +16,15 @@
  * AirClockApp.post, iOS's message handler "airclock", Vega's React Native
  * WebView). The messages:
  *   { t: 'awake', on: true | false }   keep the screen on, or let it sleep
+ *
+ * The other way, an app calls into the page:
+ *   AirClock.back()   Back was pressed: closes what is open and returns true, or
+ *                     returns false when nothing was, and the app goes back a
+ *                     page or leaves (lib/spatial.ts). Missing on a page that has
+ *                     nothing to close.
+ *
+ * The design lives in the address (lib/link.ts), so an app reopens the clock's
+ * last address to bring back the last design.
  */
 
 import { isApp, type AppId } from './app-ids';

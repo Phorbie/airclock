@@ -5,7 +5,7 @@
  * and sliders keep Left and Right, a list of choices handles its own and lets the
  * rest through, and Left and Right step a drop-down. Focus on the page itself is
  * left to the screen: the clock calls up its buttons, the editor moves a widget.
- * A TV's Back key works as Esc.
+ * A TV's Back key works as Esc, and so does an app's Back (see back()).
  *
  * The launcher, the editor and the gallery install it when they load.
  */
@@ -135,13 +135,42 @@ export function go(el: HTMLElement): void {
   el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
+/** Whether `el` can be seen: buttons that faded away keep focus but don't count. */
+function seen(el: Element): boolean {
+  if (!placed(el)) return false;
+  for (let at: Element | null = el; at; at = at.parentElement) if (Number(getComputedStyle(at).opacity) < 0.05) return false;
+  return true;
+}
+
+/**
+ * Back, from a TV remote or an app: closes the open dialog, or sends Esc to what
+ * is showing (a sheet, the start screen, the clock's buttons). False when
+ * nothing was open, so an app can go back a page or leave.
+ */
+export function back(): boolean {
+  const at = document.activeElement as HTMLElement | null;
+  const dialog = (at?.closest('dialog[open]') ?? document.querySelector('dialog[open]')) as HTMLDialogElement | null;
+  if (dialog) {
+    dialog.close();
+    return true;
+  }
+  const modal = document.querySelector<HTMLElement>('[aria-modal="true"]');
+  const to = modal ? (at && modal.contains(at) ? at : modal) : at && at !== document.body && seen(at) ? at : null;
+  if (!to) return false;
+  to.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  return true;
+}
+
+/** Lets the app around the page ask it to go back (lib/app.ts). */
+export function exposeBack(): void {
+  if (document.documentElement.classList.contains('app')) (window as { AirClock?: { back(): boolean } }).AirClock = { back };
+}
+
 function onKey(e: KeyboardEvent) {
   const at = document.activeElement as HTMLElement | null;
   if (BACK.has(e.key) || BACK_CODES.has(e.keyCode)) {
     e.preventDefault();
-    const dialog = at?.closest('dialog[open]') as HTMLDialogElement | null;
-    if (dialog) dialog.close();
-    else (at ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    back();
     return;
   }
   if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !at || at === document.body) return;
@@ -184,4 +213,5 @@ export function installArrows(): void {
   if (installed) return;
   installed = true;
   addEventListener('keydown', onKey);
+  exposeBack();
 }

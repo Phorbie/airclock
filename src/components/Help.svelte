@@ -143,6 +143,9 @@
           <li>Pick <strong>Nightstand</strong>, or any look you like, and plug the device in.</li>
           <li>Turn on <strong>Keep this screen on</strong>, the button beside Customize.</li>
           <li>Set alarms with the clock button beside Customize.</li>
+          {#if app === 'android'}
+            <li>Or let it take over while the device charges: in Settings, Display, Screen saver, choose <strong>Air Clock</strong>. It shows the look you last chose here.</li>
+          {/if}
         </ol>
         <p class="ui-hint">An alarm rings only while Air Clock is open and the screen is on.</p>
       {:else}

@@ -4,12 +4,13 @@
  * made-up weather. Sizes are each store's own; see docs/store.md for where each
  * goes. Run after a build:
  *
- *   npm run build && npm run store        → screens/store/<store>/…, screens/store/index.html
+ *   npm run build && npm run store        → screens/store/<store>/…, screens/store/index.html,
+ *                                          and the Android app's TV banner (android/…/drawable-xhdpi/banner.png)
  *
  * The Roku screenshots wait for the Roku app itself: it draws its own looks.
  */
 import { chromium } from 'playwright';
-import { mkdir, readdir, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, stat, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { serve } from './serve.mjs';
 import { INK, PAPER, iconSvg, markSvg } from './brand.mjs';
@@ -225,6 +226,9 @@ await writeFile(out + 'index.html', `<!doctype html><meta charset="utf-8"><title
 figure{margin:0}img{max-width:100%;max-height:420px;display:block;background:repeating-conic-gradient(#555 0 25%,#444 0 50%) 0 0/16px 16px}</style>
 ${rows.join('\n')}`);
 
+// The Android app's TV launcher banner is the small one (160×90dp at xhdpi).
+await copyFile(out + 'google-play/tv-banner-320x180.png', fileURLToPath(new URL('../android/app/src/main/res/drawable-xhdpi/banner.png', import.meta.url)));
+
 await browser.close();
 server.close();
-console.log(`${made.length} pictures in screens/store/ (look them over: screens/store/index.html)`);
+console.log(`${made.length} pictures in screens/store/ (look them over: screens/store/index.html), and the Android app's TV banner`);

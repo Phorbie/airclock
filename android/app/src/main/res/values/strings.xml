@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Air Clock</string>
+    <string name="offline_title">Can’t reach airclock.net</string>
+    <string name="offline_body">Air Clock needs the internet the first time it opens. It will try again by itself.</string>
+    <string name="no_browser">There’s no browser on this screen to open that link.</string>
+</resources>

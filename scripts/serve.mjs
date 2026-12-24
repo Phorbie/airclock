@@ -34,3 +34,10 @@ export function serve(root, port = 0) {
   });
   return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
 }
+
+// node scripts/serve.mjs [port]: serves dist/ until stopped (the Android app's device tests).
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const port = Number(process.argv[2] ?? 4321);
+  await serve(new URL('../dist/', import.meta.url).pathname, port);
+  console.log(`dist/ on http://127.0.0.1:${port}/`);
+}

@@ -185,6 +185,8 @@
         launcher = true;
       }
     } catch {}
+    // An app's Back closes what is open first (lib/spatial.ts).
+    if (document.documentElement.dataset.app) void import('../lib/spatial').then((s) => s.exposeBack());
     const onNav = () => void load();
     const onPlace = (e: Event) => edit('design', (e as CustomEvent<string | undefined>).detail);
     addEventListener('ac:place', onPlace);
