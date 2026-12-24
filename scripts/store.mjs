@@ -151,11 +151,12 @@ for (const [store, sets] of Object.entries(SHOTS)) {
 }
 
 // ---- icons, banners, posters and splash screens
-// A banner's backdrop: the aurora look's sky, with its clock taken away.
+// A banner's backdrop: the Sky look at dusk in New York, the mark's own colors, with its clock taken away.
+const DUSK = new Date('2026-12-19T21:30:00Z');
 const sky = await (async () => {
   const c = await context({ width: 1920, height: 1080 }, 1);
   const page = await c.newPage();
-  await look(page, '?p=aurora', MORNING);
+  await look(page, '?p=sky', DUSK);
   await page.addStyleTag({ content: '.stage > :not(.backdrop) { opacity: 0 !important; }' });
   await page.waitForTimeout(300);
   const png = (await page.screenshot()).toString('base64');

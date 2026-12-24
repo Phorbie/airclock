@@ -38,7 +38,7 @@ const { title, description, here = '', noindex = false } = Astro.props;
   <body>
     <main>
       <nav class="top" aria-label="Air Clock">
-        <a class="brand" href="/">Air<span>:</span>Clock</a>
+        <a class="brand" href="/"><img src="/favicon.svg" alt="" width="22" height="22" />Air<span>:</span>Clock</a>
         <a href="/presets" aria-current={here === 'gallery' ? 'page' : undefined}>Gallery</a>
         <a href="/reference" aria-current={here === 'reference' ? 'page' : undefined}>Every option</a>
       </nav>
@@ -75,10 +75,11 @@ const { title, description, here = '', noindex = false } = Astro.props;
   html.doc kbd { display: inline-block; min-width: 24px; padding: 1px 7px; border: 1px solid var(--faint); border-radius: 5px; font: 13px/1.5 var(--ui-font); text-align: center; }
 </style>
 <style>
-  .top { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; font-size: 15px; }
+  .top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; font-size: 15px; }
   .top a { text-underline-offset: 4px; text-decoration-color: transparent; }
   .top a:hover, .top a[aria-current] { text-decoration-color: currentColor; }
-  .brand { margin-right: auto; font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; text-decoration: none; }
+  .brand { margin-right: auto; display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; text-decoration: none; }
+  .brand img { margin-right: 10px; border-radius: 5px; }
   .brand span { color: var(--accent); padding: 0 0.06em; }
   .more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
   footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--faint); color: var(--muted); font-size: 14px; }
