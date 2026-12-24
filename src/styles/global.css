@@ -84,3 +84,6 @@ noscript {
    any background, and thicker on TVs. The editor and sheets draw their own. */
 :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 html.tv :focus-visible { outline-width: 4px; outline-offset: 4px; }
+
+/* Inside a store app (src/lib/app.ts): what the store forbids or the app does itself. */
+html.app .web-only { display: none !important; }

@@ -2,8 +2,10 @@
  * Fullscreen on and off, and the double tap that toggles it. Kept apart from
  * kiosk.ts so the F key works at once while kiosk mode loads only when on.
  * Safari before 16.4 (and so iPads before iPadOS 16.4) knows only the
- * webkit-prefixed names; iPhones cannot put a page fullscreen at all.
+ * webkit-prefixed names; iPhones cannot put a page fullscreen at all. Inside a
+ * store app (lib/app.ts) the app already fills the screen, so none of it applies.
  */
+import { currentApp } from './app';
 type Doc = Document & {
   webkitFullscreenElement?: Element | null;
   webkitFullscreenEnabled?: boolean;
@@ -23,12 +25,14 @@ export function isFullscreen() {
  * already fills the screen (only the browser can leave that).
  */
 export function canFullscreen() {
+  if (currentApp()) return false;
   const d = doc();
   if (!(d.fullscreenEnabled || d.webkitFullscreenEnabled)) return false;
   return isFullscreen() || !matchMedia('(display-mode: fullscreen)').matches;
 }
 
 export async function toggleFullscreen() {
+  if (currentApp()) return;
   const d = doc();
   const root = document.documentElement as Root;
   try {

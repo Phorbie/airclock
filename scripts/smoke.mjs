@@ -4,7 +4,8 @@
  * load, the clock ticks, fullscreen comes and goes by its button and by a
  * double-click, the service worker installs, /presets renders, a face drawn
  * as a picture tells its time and shows it on a tap. A first visit to the
- * plain address gets the start screen, once.
+ * plain address gets the start screen, once. Inside a store app (?app=) the
+ * page hides what only a browser needs and asks the app to keep the screen on.
  *
  *   node scripts/smoke.mjs
  */
@@ -166,6 +167,53 @@ check('Chroma washes the whole screen in its color', washed[0] && washed[1] !== 
 await page.keyboard.press('?');
 await page.waitForTimeout(500);
 check('? opens help', (await page.locator('dialog[open][aria-labelledby=help-title]').count()) === 1);
+
+// Inside a store app: ?app= is remembered, a TV app gets the TV interface, the
+// browser-only bits go, and Keep this screen on asks the app.
+const inApp = await browser.newContext({ locale: 'en-US', timezoneId: 'Europe/London', viewport: { width: 1280, height: 720 } });
+await inApp.route('https://api.open-meteo.com/**', (r) =>
+  r.fulfill({ contentType: 'application/json', body: JSON.stringify({ current: { temperature_2m: 12, weather_code: 61, is_day: 0 }, daily: {} }) }),
+);
+await inApp.addInitScript(() => {
+  localStorage.setItem('ac:seen', '1');
+  window.told = [];
+  window.AirClockApp = { post: (s) => window.told.push(JSON.parse(s)) };
+});
+const ap = await inApp.newPage();
+ap.on('pageerror', (e) => errors.push(String(e)));
+ap.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+const html = () => ap.evaluate(() => [document.documentElement.className, document.documentElement.dataset.app ?? '']);
+await ap.goto(base + '?app=androidtv&p=desk', { waitUntil: 'networkidle' });
+let [cls, app] = await html();
+check('?app= marks the page as in an app', /\bapp\b/.test(cls) && app === 'androidtv', `${cls} ${app}`);
+check('a TV app gets the TV interface', /\btv\b/.test(cls), cls);
+check('and ?app= leaves the address', (await ap.evaluate(() => location.search)) === '?p=desk', await ap.evaluate(() => location.search));
+await ap.goto(base + '?p=desk', { waitUntil: 'networkidle' });
+[cls, app] = await html();
+check('the app is remembered without ?app=', app === 'androidtv', app);
+await ap.keyboard.press('ArrowDown');
+const keep = ap.getByRole('button', { name: 'Keep this screen on' });
+await keep.waitFor({ timeout: 5000 }).catch(() => {});
+check('an app has no Fullscreen button', (await ap.getByRole('button', { name: 'Fullscreen' }).count()) === 0);
+await keep.click();
+check('Keep this screen on asks the app', await until(() => ap.evaluate(() => window.told.some((m) => m.t === 'awake' && m.on === true))), JSON.stringify(await ap.evaluate(() => window.told)));
+await keep.click();
+check('and lets it go', await until(() => ap.evaluate(() => window.told.at(-1)?.on === false)), JSON.stringify(await ap.evaluate(() => window.told)));
+await ap.keyboard.press('f');
+await ap.waitForTimeout(300);
+check('F does nothing in an app', !(await ap.evaluate(() => !!document.fullscreenElement)));
+await ap.keyboard.press('?');
+const help = ap.locator('dialog[open][aria-labelledby=help-title]');
+await help.waitFor({ timeout: 5000 }).catch(() => {});
+check('help in an app has no Support link', (await help.getByRole('link', { name: 'Support Air Clock' }).count()) === 0);
+await help.getByRole('tab', { name: 'Set up a screen' }).click();
+check('and sets up the TV from a phone', await help.getByText('Edit from your phone').first().isVisible());
+await ap.goto(base + 'privacy/', { waitUntil: 'networkidle' });
+check('the footer hides Support Air Clock in an app', !(await ap.locator('footer').getByRole('link', { name: 'Support Air Clock' }).isVisible()));
+await ap.goto(base + '?app=web', { waitUntil: 'networkidle' });
+[cls, app] = await html();
+check('?app=web forgets the app', !/\bapp\b/.test(cls) && !app && (await ap.evaluate(() => localStorage.getItem('ac:app'))) === null, `${cls} ${app}`);
+await inApp.close();
 
 check('no console errors', errors.length === 0, errors.join(' | '));
 await browser.close();

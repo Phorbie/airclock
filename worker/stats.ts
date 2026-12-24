@@ -2,7 +2,8 @@
 // computers, tablets or phones, which looks people keep up, and for how long.
 //
 // No cookies, no IDs, no addresses: a ping says only what kind of screen sent it,
-// its look, roughly how long it has been open, and (from Cloudflare) its country.
+// its look, roughly how long it has been open, whether it runs in one of the store
+// apps, and (from Cloudflare) its country.
 // Nothing in it tells one screen from another. Rows are counts per hour.
 //
 // A screen pings once when it opens and once an hour while it stays open and in
@@ -10,6 +11,8 @@
 // in it. When there are many, screens ping only some of the time (the rate) and
 // each ping counts for 1/rate, which keeps the totals right and the Worker within
 // its free daily requests.
+
+import { isApp } from '../src/lib/app-ids';
 
 export const DEVICES = ['tv', 'computer', 'tablet', 'phone'] as const;
 /** open: a screen loaded. hour: still open an hour later, and in view. remote: a phone opened to edit a screen. */
@@ -29,6 +32,8 @@ export interface Ping {
   open: string;
   /** 1 on browsers that need the compatibility script. */
   legacy: 0 | 1;
+  /** The store app it runs in (src/lib/app-ids.ts), or 'web'. */
+  app: string;
   /** How many screens this ping stands for: 1/rate. */
   weight: number;
 }
@@ -56,6 +61,7 @@ export function readPing(body: unknown): Ping | string {
     look: kind === 'remote' ? '-' : look,
     open: kind === 'hour' && h >= 0 ? openFor(h) : '-',
     legacy: b.v === 1 ? 1 : 0,
+    app: isApp(b.a) ? b.a : 'web',
     weight: 1 / r,
   };
 }
@@ -93,6 +99,15 @@ export interface Row {
   weight: number;
 }
 
+/** Counts by store app, kept apart from the main rows (added later, when the apps began). */
+export interface AppRow {
+  hour: string;
+  app: string;
+  kind: string;
+  pings: number;
+  weight: number;
+}
+
 export interface Share {
   key: string;
   /** Hours of screen time (hour pings, counted). */
@@ -120,6 +135,8 @@ export interface Report {
     country: Share[];
     openFor: Share[];
     legacy: Share[];
+    /** The web or a store app, counted since the apps began. */
+    app: Share[];
   };
   /** True when any count is an estimate from sampled pings. */
   sampled: boolean;
@@ -139,7 +156,7 @@ import type { CompareReport } from './weather-compare';
 
 const round = (n: number) => Math.round(n * 10) / 10;
 
-function shares(rows: Row[], key: (r: Row) => string, limit = Infinity): Share[] {
+function shares<R extends { kind: string; weight: number }>(rows: R[], key: (r: R) => string, limit = Infinity): Share[] {
   const m = new Map<string, Share>();
   for (const r of rows) {
     if (r.kind !== 'open' && r.kind !== 'hour') continue;
@@ -156,7 +173,7 @@ function shares(rows: Row[], key: (r: Row) => string, limit = Infinity): Share[]
 }
 
 /** What the stats page shows, from the rows of the last 30 days. */
-export function summarize(rows: Row[], now: number): Report {
+export function summarize(rows: Row[], now: number, apps: AppRow[] = []): Report {
   const H = 3600_000;
   const thisHour = Math.floor(now / H) * H;
   const by = new Map<string, { screens: number; opens: number; remotes: number }>();
@@ -188,6 +205,7 @@ export function summarize(rows: Row[], now: number): Report {
       country: shares(week, (r) => r.country, 15),
       openFor: shares(week.filter((r) => r.kind === 'hour'), (r) => r.open),
       legacy: shares(week, (r) => (r.legacy ? 'old' : 'current')),
+      app: shares(apps.filter((r) => r.hour >= since), (r) => r.app),
     },
     sampled: rows.some((r) => r.weight > r.pings),
   };

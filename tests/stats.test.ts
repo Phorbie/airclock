@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { BUDGET, MIN_RATE, hourOf, openFor, rateFor, readPing, summarize, type Row } from '../worker/stats';
 import { deviceOf, lookOf } from '../src/lib/count';
+import type { AppRow } from '../worker/stats';
 
 describe('a ping', () => {
   const ok = { k: 'hour', d: 'tv', l: 'desk', h: 30, r: 0.25, v: 0 };
 
   it('says what kind of screen, its look and how long it has been open, and stands for 1/rate screens', () => {
-    expect(readPing(ok)).toEqual({ kind: 'hour', device: 'tv', look: 'desk', open: '24-167', legacy: 0, weight: 4 });
-    expect(readPing({ ...ok, k: 'open', h: 0, r: 1, v: 1 })).toEqual({ kind: 'open', device: 'tv', look: 'desk', open: '-', legacy: 1, weight: 1 });
+    expect(readPing(ok)).toEqual({ kind: 'hour', device: 'tv', look: 'desk', open: '24-167', legacy: 0, app: 'web', weight: 4 });
+    expect(readPing({ ...ok, k: 'open', h: 0, r: 1, v: 1 })).toEqual({ kind: 'open', device: 'tv', look: 'desk', open: '-', legacy: 1, app: 'web', weight: 1 });
+  });
+
+  it('says which store app it runs in, if any, and files anything else as the web', () => {
+    expect(readPing({ ...ok, a: 'firetv' })).toMatchObject({ app: 'firetv' });
+    expect(readPing({ ...ok, a: 'ios' })).toMatchObject({ app: 'ios' });
+    expect(readPing({ ...ok, a: 'fridge' })).toMatchObject({ app: 'web' });
+    expect(readPing({ ...ok, a: 42 })).toMatchObject({ app: 'web' });
   });
 
   it('keeps no look for a phone editing a screen', () => {
@@ -89,6 +97,22 @@ describe('the report', () => {
       { key: '1', hours: 4, opens: 0 },
     ]);
     expect(r.week.legacy.find((s) => s.key === 'old')).toEqual({ key: 'old', hours: 0, opens: 1 });
+  });
+
+  it('splits the last week by website or app, from the app rows', () => {
+    const app = (over: Partial<AppRow>): AppRow => ({ hour: '2026-12-23T14', app: 'web', kind: 'hour', pings: 1, weight: 1, ...over });
+    const withApps = summarize(rows, now, [
+      app({ weight: 6, pings: 6 }),
+      app({ app: 'firetv', weight: 3, pings: 3 }),
+      app({ app: 'firetv', kind: 'open', weight: 2, pings: 2 }),
+      app({ app: 'ios', kind: 'remote' }),
+      app({ hour: '2026-12-10T09', app: 'tizen', weight: 5, pings: 5 }),
+    ]);
+    expect(withApps.week.app).toEqual([
+      { key: 'web', hours: 6, opens: 0 },
+      { key: 'firetv', hours: 3, opens: 2 },
+    ]);
+    expect(r.week.app).toEqual([]);
   });
 
   it('says when counts are estimates', () => {

@@ -8,6 +8,11 @@
 // (screens.ts) has an owner and keeps for good. Its screen holds a key of its own,
 // given when it was linked, and only that screen and the owner's account reach
 // it: the code no longer does.
+//
+// A screen that can't hold a WebSocket (Roku) asks over plain HTTP instead
+// (poll, through /api/pair/CODE/now): it gets the latest design and how many
+// phones are in the room, and counts as a connected screen for a while after.
+// It asks every few seconds while a phone is in the room, and rarely otherwise.
 
 import { DurableObject } from 'cloudflare:workers';
 import { sha256, token } from './auth';
@@ -37,11 +42,21 @@ type Role = 'screen' | 'remote' | 'owner';
 type Message = { t: 'design'; link: string } | { t: 'stop' } | { t: string };
 
 const IDLE = 30 * 24 * 3600_000;
+/** A screen that asked over HTTP this recently still counts as connected. */
+export const POLL_FRESH = 30_000;
+/** How often an asking screen's visit is written down (as seen), at most. */
+const POLL_WRITE = 60_000;
 
 const json = (o: unknown) => JSON.stringify(o);
 const TAKEN = 'This screen is in someone’s My screens now, so its code no longer changes it.';
 
+export type Poll = { ok: true; link: string | null; remotes: number } | { ok: false; error: string };
+
 export class Room extends DurableObject {
+  /** When a screen last asked over HTTP, and when that was last written down. Lost if the room sleeps, which is fine. */
+  private polled = 0;
+  private pollWritten = 0;
+
   constructor(ctx: DurableObjectState, env: unknown) {
     super(ctx, env as never);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
@@ -125,6 +140,24 @@ export class Room extends DurableObject {
     else await this.ctx.storage.deleteAll();
   }
 
+  // ---- Screens without WebSockets
+
+  /** A screen asks over HTTP for the latest design (index.ts, /api/pair/CODE/now). */
+  async poll(kind: string | null, at = Date.now()): Promise<Poll> {
+    if (await this.get('owner')) return { ok: false, error: TAKEN };
+    const fresh = at - this.polled < POLL_FRESH;
+    this.polled = at;
+    if (at - this.pollWritten > POLL_WRITE) {
+      this.pollWritten = at;
+      await this.ctx.storage.put({ screen: true, seen: at, ...(KINDS.includes(kind as Kind) ? { kind } : {}) });
+      await this.ctx.storage.setAlarm(at + IDLE);
+    }
+    // Phones hear that a screen came; they aren't told when it stops asking, only at their next change.
+    if (!fresh) this.peers();
+    const link = (await this.get<string>('link')) ?? null;
+    return { ok: true, link, remotes: this.ctx.getWebSockets('phone').length };
+  }
+
   // ---- My screens (screens.ts)
 
   /**
@@ -163,7 +196,7 @@ export class Room extends DurableObject {
     return {
       known: !!got.get('screen'),
       owner: (got.get('owner') as string) ?? null,
-      online: this.ctx.getWebSockets('screen').length > 0,
+      online: this.ctx.getWebSockets('screen').length > 0 || Date.now() - this.polled < POLL_FRESH,
       seen: (got.get('seen') as number) ?? null,
       kind: (got.get('kind') as Kind) ?? null,
     };
@@ -202,8 +235,9 @@ export class Room extends DurableObject {
   /** Tells everyone how many screens and phones are in the room. */
   private peers(leaving?: WebSocket) {
     const all = this.ctx.getWebSockets().filter((w) => w !== leaving && w.readyState === WebSocket.OPEN);
-    const screens = all.filter((w) => this.ctx.getTags(w).includes('screen')).length;
-    const msg = json({ t: 'peers', screens, remotes: all.length - screens });
+    const sockets = all.filter((w) => this.ctx.getTags(w).includes('screen')).length;
+    const screens = sockets + (Date.now() - this.polled < POLL_FRESH ? 1 : 0);
+    const msg = json({ t: 'peers', screens, remotes: all.length - sockets });
     for (const w of all) send(w, msg);
   }
 }

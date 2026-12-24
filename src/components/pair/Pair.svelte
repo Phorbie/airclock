@@ -101,6 +101,12 @@
     if (!isRemote && key && !linked) return left('This screen was taken out of My screens.', true);
     if (!got) {
       if (link) await take(link);
+      else if (k && isRemote) {
+        // A screen that asks over plain HTTP (a Roku) has no design to give: the
+        // phone starts it with the one it has.
+        await take(await toUrl(snap()));
+        send(last!);
+      }
       return;
     }
     const mine = await toUrl(snap());

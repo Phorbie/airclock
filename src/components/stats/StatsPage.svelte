@@ -118,6 +118,10 @@
   const LOOK: Record<string, string> = { default: 'No look chosen', custom: 'Their own design', other: 'Other' };
   const OPEN: Record<string, string> = { '1': '1 hour', '2-7': '2–7 hours', '8-23': '8–23 hours', '24-167': '1–7 days', '168+': 'A week or more' };
   const BROWSER: Record<string, string> = { current: 'Current', old: 'Older' };
+  const APP: Record<string, string> = {
+    web: 'The website', android: 'Android phone or tablet', androidtv: 'Google TV or Android TV', firetv: 'Fire TV',
+    vega: 'Fire TV (Vega OS)', tizen: 'Samsung TV', webos: 'LG TV', ios: 'iPhone or iPad',
+  };
   const looks = (k: string) => LOOK[k] ?? k.charAt(0).toUpperCase() + k.slice(1).replace(/-/g, ' ');
   const country = (k: string) => (k === 'XX' ? 'Unknown' : (region?.of(k) ?? k));
 
@@ -139,6 +143,7 @@
       { title: 'Country', shares: w.country, name: country, by: measure },
       { title: 'How long screens stay open', note: 'Screen time only: a screen counts here once it has been open an hour.', shares: ord, name: (k) => OPEN[k] ?? k, by: 'hours', ordered: true },
       { title: 'Browser', note: 'Older browsers get the compatibility build.', shares: w.legacy, name: (k) => BROWSER[k] ?? k, by: measure },
+      ...(w.app?.length ? [{ title: 'Website or app', note: 'Counted since the store apps began.', shares: w.app, name: (k: string) => APP[k] ?? k, by: measure }] : []),
     ];
   });
   function rows(c: Card) {

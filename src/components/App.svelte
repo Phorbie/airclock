@@ -159,10 +159,11 @@
     if (!ready) void load();
     // ?edit (the gallery's Remix links) opens the editor; it is not part of the design.
     const params = new URLSearchParams(location.search);
-    const plain = !location.hash && [...params.keys()].every((k) => k === 'tv');
-    if (params.has('tv')) {
+    const plain = !location.hash && [...params.keys()].every((k) => k === 'tv' || k === 'app');
+    if (params.has('tv') || params.has('app')) {
       // Read by the head loader already.
       params.delete('tv');
+      params.delete('app');
       const rest = params.toString();
       history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
     }

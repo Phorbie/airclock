@@ -4,7 +4,8 @@
 //
 //   /api/pair/CODE  A phone edits a wall screen. Both open a WebSocket to the same
 //                   room, a Durable Object, which passes the design link between them
-//                   (room.ts).
+//                   (room.ts). A screen without WebSockets (Roku) asks
+//                   /api/pair/CODE/now over plain HTTP instead.
 //   /api/ics?url=   Fetches a calendar file for the Events widget. Browsers can't
 //                   read most calendar feeds themselves (no CORS headers), so this
 //                   fetches it, checks it is a calendar, and caches it for 5 minutes.
@@ -31,7 +32,7 @@
 //                   cities and keeps the answers for the stats page (weather-compare.ts).
 
 import { DurableObject } from 'cloudflare:workers';
-import { BUDGET, hourOf, rateFor, readPing, summarize, type Ping, type Report, type Row, type WeatherStats } from './stats';
+import { BUDGET, hourOf, rateFor, readPing, summarize, type AppRow, type Ping, type Report, type Row, type WeatherStats } from './stats';
 import { calendarUrl } from './urls';
 import { fetchIcs, icsResponse } from './feeds';
 import { accounts, type AccountEnv } from './accounts';
@@ -62,6 +63,8 @@ export default {
     const url = new URL(req.url);
     const pair = url.pathname.match(/^\/api\/pair\/([^/]+)$/);
     if (pair) return room(req, env, pair[1].toUpperCase());
+    const asks = url.pathname.match(/^\/api\/pair\/([^/]+)\/now$/);
+    if (asks) return pollRoom(req, env, asks[1].toUpperCase(), url);
     if (url.pathname === '/api/ics') return ics(req, env, ctx, url);
     if (url.pathname === '/api/weather' || url.pathname.startsWith('/api/weather/')) return weather(req, env as unknown as WeatherEnv, ctx, url);
     if (url.pathname === '/api/count') return count(req, env);
@@ -128,6 +131,18 @@ async function room(req: Request, env: Env, code: string) {
   const headers = new Headers(req.headers);
   headers.delete(OWNER_HEADER);
   return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(new Request(to, { headers }));
+}
+
+/** A screen without WebSockets asks for the latest design: { link, remotes }, or 403 with why. */
+async function pollRoom(req: Request, env: Env, code: string, url: URL) {
+  if (req.method !== 'GET') return text('Method not allowed', 405);
+  if (!CODE.test(code)) return text('Bad pairing code', 400);
+  const got = await env.ROOMS.get(env.ROOMS.idFromName(code)).poll(url.searchParams.get('kind'));
+  const body = got.ok ? { link: got.link, remotes: got.remotes } : { error: got.error };
+  return new Response(JSON.stringify(body), {
+    status: got.ok ? 200 : 403,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+  });
 }
 
 function sameSite(origin: string, url: string) {
@@ -207,6 +222,10 @@ export class Stats extends DurableObject<Env> {
       pings INTEGER NOT NULL, weight REAL NOT NULL,
       PRIMARY KEY (hour, kind, device, look, country, open, legacy)
     ) WITHOUT ROWID`);
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS apps (
+      hour TEXT NOT NULL, app TEXT NOT NULL, kind TEXT NOT NULL, pings INTEGER NOT NULL, weight REAL NOT NULL,
+      PRIMARY KEY (hour, app, kind)
+    ) WITHOUT ROWID`);
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS calls (
       day TEXT NOT NULL, source TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, source)
     ) WITHOUT ROWID`);
@@ -275,6 +294,10 @@ export class Stats extends DurableObject<Env> {
        ON CONFLICT DO UPDATE SET pings = pings + 1, weight = weight + excluded.weight`,
       hour, p.kind, p.device, p.look, country, p.open, p.legacy, p.weight,
     );
+    this.ctx.storage.sql.exec(
+      'INSERT INTO apps VALUES (?, ?, ?, 1, ?) ON CONFLICT DO UPDATE SET pings = pings + 1, weight = weight + excluded.weight',
+      hour, p.app, p.kind, p.weight,
+    );
     this.now += p.weight;
     await this.keepTidy(at);
     return rateFor(this.now, this.last, (at % 3600_000) / 3600_000, BUDGET);
@@ -283,11 +306,13 @@ export class Stats extends DurableObject<Env> {
   async report(at: number): Promise<Report> {
     const since = hourOf(at - 31 * 24 * 3600_000);
     const rows = this.ctx.storage.sql.exec<Row & Record<string, SqlStorageValue>>('SELECT * FROM counts WHERE hour >= ?', since).toArray();
-    return { ...summarize(rows, at), weather: this.weatherStats(at) };
+    const apps = this.ctx.storage.sql.exec<AppRow & Record<string, SqlStorageValue>>('SELECT * FROM apps WHERE hour >= ?', since).toArray();
+    return { ...summarize(rows, at, apps), weather: this.weatherStats(at) };
   }
 
   async alarm() {
     this.ctx.storage.sql.exec('DELETE FROM counts WHERE hour < ?', hourOf(Date.now() - KEEP_DAYS * 24 * 3600_000));
+    this.ctx.storage.sql.exec('DELETE FROM apps WHERE hour < ?', hourOf(Date.now() - KEEP_DAYS * 24 * 3600_000));
     this.ctx.storage.sql.exec('DELETE FROM calls WHERE day < ?', new Date(Date.now() - KEEP_DAYS * 24 * 3600_000).toISOString().slice(0, 10));
     this.ctx.storage.sql.exec('DELETE FROM compare WHERE hour < ?', hourOf(Date.now() - COMPARE_DAYS * 24 * 3600_000));
     await this.ctx.storage.setAlarm(Date.now() + 24 * 3600_000);

@@ -1,7 +1,8 @@
 /**
  * The Worker's features end to end, against it running on this machine (wrangler
  * dev, which also serves dist/): a screen pairs, a phone types its code and edits
- * it, and each sees the other's changes, also after the screen reloads. Then the
+ * it, and each sees the other's changes, also after the screen reloads; and a
+ * screen without WebSockets (a Roku) gets a phone's changes over plain HTTP. Then the
  * Events widget reads a calendar this script serves, through /api/ics. Last, an
  * open screen is counted (/api/count) and the count read back (/api/stats).
  *
@@ -172,6 +173,27 @@ try {
   const again = await open(`?remote=${code}`, devices['iPhone 13']);
   check('and the old code no longer reaches a screen', await until(() => again.page.getByText(`No screen uses ${shown}`).isVisible()));
   await again.context.close();
+
+  // ---- a screen without WebSockets (Roku) asks over plain HTTP
+  const now = async (c) => {
+    const r = await fetch(new URL(`api/pair/${c}/now?kind=tv`, base));
+    return { status: r.status, body: r.headers.get('content-type')?.includes('json') ? await r.json() : {} };
+  };
+  const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  const tvCode = Array.from({ length: 8 }, () => ALPHA[Math.floor(Math.random() * 32)]).join('');
+  let asked = await now(tvCode);
+  check('a screen asking over HTTP finds an empty room', asked.status === 200 && asked.body.link === null && asked.body.remotes === 0, JSON.stringify(asked));
+  check('a broken code is refused', (await now('abc')).status === 400);
+  const tvPhone = await open(`?remote=${tvCode}`, devices['iPhone 13']);
+  const tp = tvPhone.page;
+  await tp.getByRole('complementary', { name: 'Editor' }).waitFor({ timeout: 8000 });
+  check('a phone finds the asking screen', await until(() => tp.getByText('Editing the screen').isVisible()));
+  asked = await now(tvCode);
+  check('which gets the phone’s design', typeof asked.body.link === 'string' && asked.body.remotes === 1, JSON.stringify(asked.body));
+  await tp.getByRole('button', { name: 'Preview of Flip' }).click();
+  check('and the phone’s changes', await until(async () => (await now(tvCode)).body.link === '?p=flip'));
+  check('no errors on that phone', !tvPhone.errors.length, tvPhone.errors.join(' | '));
+  await tvPhone.context.close();
 
   check('no errors on the screen', !screen.errors.length, screen.errors.join(' | '));
   check('no errors on the phone', !phone.errors.length, phone.errors.join(' | '));

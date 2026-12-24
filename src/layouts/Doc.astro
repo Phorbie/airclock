@@ -52,7 +52,7 @@ const { title, description, here = '', noindex = false } = Astro.props;
           <a href="/third-party.txt">Notices</a>.</p>
         <p class="more">
           <a href="/privacy">Privacy</a>
-          {SUPPORT_URL && <a href={SUPPORT_URL}>Support Air Clock</a>}
+          {SUPPORT_URL && <a class="web-only" href={SUPPORT_URL}>Support Air Clock</a>}
           <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
         </p>
       </footer>

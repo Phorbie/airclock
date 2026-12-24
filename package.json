@@ -25,7 +25,8 @@
     "card": "node scripts/card.mjs",
     "pair": "node scripts/pair.mjs",
     "accounts": "node scripts/accounts.mjs",
-    "weather": "node scripts/weather.mjs"
+    "weather": "node scripts/weather.mjs",
+    "store": "node scripts/store.mjs"
   },
   "dependencies": {
     "@astrojs/svelte": "^9.1.7",

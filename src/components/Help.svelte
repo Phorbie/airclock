@@ -2,6 +2,8 @@
   Help: how the clock works, its keys (and a TV remote's), and short guides
   for setting up a TV, an iPad by the bed and a kiosk screen. Opened with ?
   on the clock or the help button in the editor. Loaded only when opened.
+  Inside a store app (lib/app.ts) it leaves out what the app does itself
+  (fullscreen) and the Support link, and its guide is for that screen.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -9,19 +11,22 @@
   import Icon from '../editor/Icon.svelte';
   import { installArrows } from '../lib/spatial';
   import { CONTACT, SUPPORT_URL } from '../lib/support';
+  import { TV_APPS, currentApp } from '../lib/app';
 
   let { onclose }: { onclose: () => void } = $props();
   type Tab = 'basics' | 'keys' | 'guides';
   let tab = $state<Tab>('basics');
   let guide = $state<'tv' | 'ipad' | 'kiosk' | ''>('');
   let dialog = $state<HTMLDialogElement>();
+  const app = currentApp();
+  const tvApp = !!app && TV_APPS.includes(app);
 
   const TABS: [Tab, string][] = [
     ['basics', 'How it works'],
     ['keys', 'Keys and remote'],
     ['guides', 'Set up a screen'],
   ];
-  const CLOCK_KEYS = [
+  const ALL_CLOCK_KEYS = [
     ['E', 'Customize'],
     ['P', 'Customize, at the starting looks'],
     ['A', 'Bedside: alarms and sleep sounds'],
@@ -36,6 +41,7 @@
     ['Tap', 'On a face drawn as a picture: see it in digits'],
     ['?', 'This help'],
   ];
+  const CLOCK_KEYS = app ? ALL_CLOCK_KEYS.filter(([k]) => k !== 'F') : ALL_CLOCK_KEYS;
   const EDITOR_KEYS = [
     ['Click', 'Pick a widget on the clock'],
     ['Drag', 'Move it to another spot'],
@@ -94,8 +100,10 @@
           <dd>Press <strong>Customize</strong> (or <kbd>E</kbd>). Start from a look, then click anything on the clock to change it, or drag it to another spot. Undo is always there.</dd>
           <dt>Your design is the link</dt>
           <dd>Every change is written into the page’s address. Bookmark it, or use <strong>Share</strong> for a link and a QR code that open the same clock on another screen. <strong>Save</strong> keeps it under Your designs in this browser.</dd>
-          <dt>Fill the screen</dt>
-          <dd>Press the fullscreen button beside Customize, double-click (or double-tap) the clock, or press <kbd>F</kbd>. Do the same to leave. An iPhone can’t put a page fullscreen: tap Share, then <strong>Add to Home Screen</strong>, and open Air Clock from there.</dd>
+          {#if !app}
+            <dt>Fill the screen</dt>
+            <dd>Press the fullscreen button beside Customize, double-click (or double-tap) the clock, or press <kbd>F</kbd>. Do the same to leave. An iPhone can’t put a page fullscreen: tap Share, then <strong>Add to Home Screen</strong>, and open Air Clock from there.</dd>
+          {/if}
           <dt>Edit a screen from your phone</dt>
           <dd>The phone button beside Customize shows a QR code. Scan it, or type its code at <strong>airclock.net/pair</strong>, and every change you make on the phone shows on the screen at once. The screen stays paired until you stop it.</dd>
           <dt>Your calendar</dt>
@@ -113,7 +121,7 @@
           <a href="/presets">All the looks</a>
           <a href="/reference">Every option</a>
           <a href="/privacy">Privacy</a>
-          {#if SUPPORT_URL}<a href={SUPPORT_URL} target="_blank" rel="noopener">Support Air Clock</a>{/if}
+          {#if SUPPORT_URL && !app}<a href={SUPPORT_URL} target="_blank" rel="noopener">Support Air Clock</a>{/if}
           <a href="mailto:{CONTACT}">{CONTACT}</a>
         </p>
       {:else if tab === 'keys'}
@@ -123,6 +131,20 @@
         {@render keys(EDITOR_KEYS)}
         <h3>With a TV remote</h3>
         {@render keys(REMOTE_KEYS)}
+      {:else if tvApp}
+        <ol>
+          <li>Press an arrow or OK to bring up the clock’s buttons, then choose the phone button, <strong>Edit from your phone</strong>, and scan its code: your phone is now the TV’s editor. Or use <strong>Customize</strong> on the TV itself: the arrows move between controls, OK presses, and Back goes back.</li>
+          <li>Turn on <strong>Keep this screen on</strong>, the button beside Customize, or <strong>Kiosk mode</strong> under Screen.</li>
+          <li>In the TV’s own settings, turn off the screen saver, auto power off and any sleep or eco timer. They can switch the screen off whatever Air Clock asks.</li>
+        </ol>
+        <p class="ui-hint">The TV stays paired: change it from your phone again any time with the same code.</p>
+      {:else if app}
+        <ol>
+          <li>Pick <strong>Nightstand</strong>, or any look you like, and plug the device in.</li>
+          <li>Turn on <strong>Keep this screen on</strong>, the button beside Customize.</li>
+          <li>Set alarms with the clock button beside Customize.</li>
+        </ol>
+        <p class="ui-hint">An alarm rings only while Air Clock is open and the screen is on.</p>
       {:else}
         <div class="guides">
           {#each [['tv', 'A TV'], ['ipad', 'An iPad by the bed'], ['kiosk', 'A kiosk or wall screen']] as [id, label] (id)}
